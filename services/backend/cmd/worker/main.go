@@ -7,7 +7,7 @@ import (
 	"os/signal"
 	"syscall"
 
-	redisadapter "github.com/vivek6201/biolynq/internal/adapters/redis"
+	"github.com/vivek6201/biolynq/internal/adapters/cache"
 	"github.com/vivek6201/biolynq/internal/config"
 	"github.com/vivek6201/biolynq/internal/db"
 )
@@ -36,14 +36,14 @@ func main() {
 		}
 	}()
 
-	rdb, err := redisadapter.Connect(ctx, cfg.RedisURL)
+	cacheClient, err := cache.Connect(ctx, cfg.RedisURL)
 	if err != nil {
-		slog.Error("failed to connect redis", "error", err)
+		slog.Error("failed to connect cache", "error", err)
 		os.Exit(1)
 	}
 	defer func() {
-		if err := rdb.Close(); err != nil {
-			slog.Error("failed to close redis", "error", err)
+		if err := cacheClient.Close(); err != nil {
+			slog.Error("failed to close cache", "error", err)
 		}
 	}()
 

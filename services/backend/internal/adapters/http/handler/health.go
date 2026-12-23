@@ -7,7 +7,7 @@ import (
 	"github.com/gofiber/fiber/v2"
 	"gorm.io/gorm"
 
-	"github.com/vivek6201/biolynq/internal/adapters/redis"
+	"github.com/vivek6201/biolynq/internal/adapters/cache"
 	"github.com/vivek6201/biolynq/internal/db"
 	"github.com/vivek6201/biolynq/internal/utils"
 )
@@ -15,12 +15,12 @@ import (
 // HealthHandler serves liveness and readiness probes.
 type HealthHandler struct {
 	db    *gorm.DB
-	redis *redis.Client
+	cache *cache.Client
 }
 
 // NewHealthHandler constructs a HealthHandler.
-func NewHealthHandler(gdb *gorm.DB, rdb *redis.Client) *HealthHandler {
-	return &HealthHandler{db: gdb, redis: rdb}
+func NewHealthHandler(gdb *gorm.DB, cacheClient *cache.Client) *HealthHandler {
+	return &HealthHandler{db: gdb, cache: cacheClient}
 }
 
 // Liveness responds immediately when the HTTP server is up.
@@ -37,7 +37,7 @@ func (h *HealthHandler) Readiness(c *fiber.Ctx) error {
 		return utils.FailMessage(c, fiber.StatusServiceUnavailable, "POSTGRES_UNAVAILABLE", "postgres unavailable")
 	}
 
-	if err := h.redis.Ping(ctx); err != nil {
+	if err := h.cache.Ping(ctx); err != nil {
 		return utils.FailMessage(c, fiber.StatusServiceUnavailable, "REDIS_UNAVAILABLE", "redis unavailable")
 	}
 

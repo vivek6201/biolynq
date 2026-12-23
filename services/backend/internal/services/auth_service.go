@@ -9,7 +9,7 @@ import (
 
 	"github.com/google/uuid"
 
-	redisadapter "github.com/vivek6201/biolynq/internal/adapters/redis"
+	"github.com/vivek6201/biolynq/internal/adapters/cache"
 	"github.com/vivek6201/biolynq/internal/models"
 	"github.com/vivek6201/biolynq/internal/repository"
 	"github.com/vivek6201/biolynq/internal/utils"
@@ -69,8 +69,8 @@ type AuthService struct {
 	users      repository.UserRepository
 	sessions   repository.SessionRepository
 	profiles   repository.ProfileRepository
-	cache      redisadapter.Store
-	keys       redisadapter.Keys
+	cache      cache.Store
+	keys       cache.Keys
 	sessionTTL time.Duration
 }
 
@@ -79,13 +79,13 @@ func NewAuthService(
 	users repository.UserRepository,
 	sessions repository.SessionRepository,
 	profiles repository.ProfileRepository,
-	cache redisadapter.Store,
+	store cache.Store,
 ) *AuthService {
 	return &AuthService{
 		users:      users,
 		sessions:   sessions,
 		profiles:   profiles,
-		cache:      cache,
+		cache:      store,
 		sessionTTL: defaultSessionTTL,
 	}
 }

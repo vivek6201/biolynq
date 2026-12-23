@@ -1,15 +1,15 @@
-package redis_test
+package cache_test
 
 import (
 	"testing"
 
 	"github.com/google/uuid"
 
-	redisadapter "github.com/vivek6201/biolynq/internal/adapters/redis"
+	"github.com/vivek6201/biolynq/internal/adapters/cache"
 )
 
 func TestKeys(t *testing.T) {
-	var k redisadapter.Keys
+	var k cache.Keys
 	uid := uuid.MustParse("11111111-1111-1111-1111-111111111111")
 
 	if got, want := k.Build("forms", uid, "sub:1"), "bl:v1:forms:11111111-1111-1111-1111-111111111111:sub_1"; got != want {

@@ -11,7 +11,7 @@ import (
 	"github.com/gofiber/fiber/v2"
 	goredis "github.com/redis/go-redis/v9"
 
-	redisadapter "github.com/vivek6201/biolynq/internal/adapters/redis"
+	"github.com/vivek6201/biolynq/internal/adapters/cache"
 	"github.com/vivek6201/biolynq/internal/utils"
 )
 
@@ -51,11 +51,11 @@ type RateLimitPolicy struct {
 }
 
 // RateLimit enforces both per-device and per-IP sliding-window limits using Redis.
-func RateLimit(rdb *redisadapter.Client, p RateLimitPolicy) fiber.Handler {
-	var keys redisadapter.Keys
+func RateLimit(store *cache.Client, p RateLimitPolicy) fiber.Handler {
+	var keys cache.Keys
 
 	return func(c *fiber.Ctx) error {
-		if rdb == nil || rdb.Raw == nil {
+		if store == nil || store.Raw == nil {
 			return c.Next()
 		}
 
@@ -78,7 +78,7 @@ func RateLimit(rdb *redisadapter.Client, p RateLimitPolicy) fiber.Handler {
 		for _, chk := range checks {
 			res, err := slidingWindowLua.Run(
 				c.UserContext(),
-				rdb.Raw,
+				store.Raw,
 				[]string{chk.key},
 				nowMs,
 				winMs,
@@ -112,7 +112,7 @@ func RateLimit(rdb *redisadapter.Client, p RateLimitPolicy) fiber.Handler {
 	}
 }
 
-func extractDeviceKey(c *fiber.Ctx, keys redisadapter.Keys) string {
+func extractDeviceKey(c *fiber.Ctx, keys cache.Keys) string {
 	if did := strings.TrimSpace(c.Cookies(DeviceCookieName)); did != "" {
 		return did
 	}

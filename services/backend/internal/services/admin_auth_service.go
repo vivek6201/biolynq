@@ -8,7 +8,7 @@ import (
 
 	"github.com/google/uuid"
 
-	redisadapter "github.com/vivek6201/biolynq/internal/adapters/redis"
+	"github.com/vivek6201/biolynq/internal/adapters/cache"
 	"github.com/vivek6201/biolynq/internal/models"
 	"github.com/vivek6201/biolynq/internal/repository"
 	"github.com/vivek6201/biolynq/internal/utils"
@@ -37,8 +37,8 @@ type AdminAuthResult struct {
 type AdminAuthService struct {
 	admins     repository.AdminRepository
 	sessions   repository.AdminSessionRepository
-	cache      redisadapter.Store
-	keys       redisadapter.Keys
+	cache      cache.Store
+	keys       cache.Keys
 	sessionTTL time.Duration
 }
 
@@ -46,12 +46,12 @@ type AdminAuthService struct {
 func NewAdminAuthService(
 	admins repository.AdminRepository,
 	sessions repository.AdminSessionRepository,
-	cache redisadapter.Store,
+	store cache.Store,
 ) *AdminAuthService {
 	return &AdminAuthService{
 		admins:     admins,
 		sessions:   sessions,
-		cache:      cache,
+		cache:      store,
 		sessionTTL: defaultAdminSessionTTL,
 	}
 }

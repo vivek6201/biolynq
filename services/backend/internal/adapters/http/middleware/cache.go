@@ -8,7 +8,7 @@ import (
 
 	"github.com/gofiber/fiber/v2"
 
-	redisadapter "github.com/vivek6201/biolynq/internal/adapters/redis"
+	"github.com/vivek6201/biolynq/internal/adapters/cache"
 )
 
 type cachedHTTPResponse struct {
@@ -26,7 +26,7 @@ type ResponseCacheConfig struct {
 
 // ResponseCache caches successful GET/HEAD endpoint responses in Redis.
 // It fails open on Redis errors so endpoints remain available if Redis hiccups.
-func ResponseCache(cache *redisadapter.Cache, cfg ResponseCacheConfig) fiber.Handler {
+func ResponseCache(store *cache.Cache, cfg ResponseCacheConfig) fiber.Handler {
 	if cfg.TTL <= 0 {
 		cfg.TTL = 60 * time.Second
 	}
@@ -34,7 +34,7 @@ func ResponseCache(cache *redisadapter.Cache, cfg ResponseCacheConfig) fiber.Han
 		cfg.KeyPrefix = "bl:v1:http:"
 	}
 
-	var keys redisadapter.Keys
+	var keys cache.Keys
 
 	return func(c *fiber.Ctx) error {
 		method := c.Method()
@@ -49,7 +49,7 @@ func ResponseCache(cache *redisadapter.Cache, cfg ResponseCacheConfig) fiber.Han
 			key = keys.Hash("http", method, c.OriginalURL())
 		}
 
-		if raw, err := cache.Get(c.UserContext(), key); err == nil {
+		if raw, err := store.Get(c.UserContext(), key); err == nil {
 			var entry cachedHTTPResponse
 			if err := json.Unmarshal(raw, &entry); err == nil {
 				c.Set(fiber.HeaderContentType, entry.ContentType)
@@ -72,7 +72,7 @@ func ResponseCache(cache *redisadapter.Cache, cfg ResponseCacheConfig) fiber.Han
 				Body:        body,
 			}
 			if encoded, err := json.Marshal(entry); err == nil {
-				if err := cache.Set(c.UserContext(), key, encoded, cfg.TTL); err != nil {
+				if err := store.Set(c.UserContext(), key, encoded, cfg.TTL); err != nil {
 					slog.Warn("failed to write response cache", "key", key, "error", err)
 				}
 			}
