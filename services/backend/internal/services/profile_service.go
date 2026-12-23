@@ -1,0 +1,243 @@
+package services
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"strings"
+	"time"
+
+	"github.com/google/uuid"
+
+	"github.com/vivek6201/biolynq/internal/adapters/cache"
+	"github.com/vivek6201/biolynq/internal/models"
+	"github.com/vivek6201/biolynq/internal/repository"
+	"github.com/vivek6201/biolynq/internal/utils"
+)
+
+var ErrProfileNotFound = errors.New("profile not found")
+
+const (
+	publicProfileCacheTTL    = 5 * time.Minute
+	publicProfileNegativeTTL = 60 * time.Second
+)
+
+// UpdateProfileInput holds optional fields for updating a creator's profile.
+type UpdateProfileInput struct {
+	Username    *string         `json:"username" validate:"omitempty,username"`
+	DisplayName *string         `json:"display_name" validate:"omitempty,min=1,max=120"`
+	Bio         *string         `json:"bio" validate:"omitempty,max=500"`
+	AvatarURL   *string         `json:"avatar_url" validate:"omitempty,url,max=2048"`
+	ThemeConfig json.RawMessage `json:"theme_config"`
+	IsPublished *bool           `json:"is_published"`
+}
+
+// PublicBioLink is the public-facing projection of an active bio link.
+type PublicBioLink struct {
+	ID             uuid.UUID       `json:"id"`
+	Title          string          `json:"title"`
+	URL            string          `json:"url"`
+	Position       int             `json:"position"`
+	ShortCode      string          `json:"short_code,omitempty"`
+	DeepLinkConfig json.RawMessage `json:"deep_link_config,omitempty"`
+}
+
+// PublicProfile is the public-facing projection of a published bio page.
+type PublicProfile struct {
+	ID          uuid.UUID       `json:"id"`
+	Username    string          `json:"username"`
+	DisplayName string          `json:"display_name"`
+	Bio         string          `json:"bio"`
+	AvatarURL   string          `json:"avatar_url"`
+	ThemeConfig json.RawMessage `json:"theme_config"`
+	Links       []PublicBioLink `json:"links"`
+}
+
+// ProfileService manages creator profile reads, updates, and public bio caching.
+type ProfileService struct {
+	profiles repository.ProfileRepository
+	cache    *cache.Cache
+	keys     cache.Keys
+}
+
+// NewProfileService constructs a ProfileService.
+func NewProfileService(profiles repository.ProfileRepository, cacheStore *cache.Cache) *ProfileService {
+	return &ProfileService{
+		profiles: profiles,
+		cache:    cacheStore,
+	}
+}
+
+// GetMyProfile returns the authenticated user's profile.
+func (s *ProfileService) GetMyProfile(ctx context.Context, userID uuid.UUID) (*models.Profile, error) {
+	profile, err := s.profiles.FindByUserID(ctx, userID)
+	if err != nil {
+		if errors.Is(err, repository.ErrNotFound) {
+			return nil, ErrProfileNotFound
+		}
+		return nil, err
+	}
+	return profile, nil
+}
+
+// UpdateMyProfile validates and applies partial profile updates, invalidating public cache.
+func (s *ProfileService) UpdateMyProfile(ctx context.Context, userID uuid.UUID, in UpdateProfileInput) (*models.Profile, error) {
+	if in.Username != nil {
+		u := strings.ToLower(strings.TrimSpace(*in.Username))
+		in.Username = &u
+	}
+	if in.DisplayName != nil {
+		d := strings.TrimSpace(*in.DisplayName)
+		in.DisplayName = &d
+	}
+	if in.Bio != nil {
+		b := strings.TrimSpace(*in.Bio)
+		in.Bio = &b
+	}
+	if in.AvatarURL != nil {
+		a := strings.TrimSpace(*in.AvatarURL)
+		in.AvatarURL = &a
+	}
+
+	if errs := utils.ValidateStruct(&in); errs != nil {
+		return nil, fmt.Errorf("%w: %v", ErrInvalidInput, errs)
+	}
+
+	if len(in.ThemeConfig) > 0 && !json.Valid(in.ThemeConfig) {
+		return nil, fmt.Errorf("%w: theme_config must be valid JSON", ErrInvalidInput)
+	}
+
+	profile, err := s.profiles.FindByUserID(ctx, userID)
+	if err != nil {
+		if errors.Is(err, repository.ErrNotFound) {
+			return nil, ErrProfileNotFound
+		}
+		return nil, err
+	}
+
+	oldUsername := profile.Username
+
+	if in.Username != nil && *in.Username != profile.Username {
+		exists, err := s.profiles.ExistsByUsername(ctx, *in.Username)
+		if err != nil {
+			return nil, err
+		}
+		if exists {
+			return nil, ErrUsernameNotAvailable
+		}
+		profile.Username = *in.Username
+	}
+	if in.DisplayName != nil {
+		profile.DisplayName = *in.DisplayName
+	}
+	if in.Bio != nil {
+		profile.Bio = *in.Bio
+	}
+	if in.AvatarURL != nil {
+		profile.AvatarURL = *in.AvatarURL
+	}
+	if len(in.ThemeConfig) > 0 {
+		profile.ThemeConfig = in.ThemeConfig
+	}
+	if in.IsPublished != nil {
+		profile.IsPublished = *in.IsPublished
+	}
+
+	if err := s.profiles.Update(ctx, profile); err != nil {
+		if errors.Is(err, repository.ErrConflict) {
+			return nil, ErrUsernameNotAvailable
+		}
+		return nil, err
+	}
+
+	s.invalidatePublicCache(ctx, oldUsername, profile.Username)
+	return profile, nil
+}
+
+// GetPublicProfile returns a published bio page by username, using cache + singleflight when configured.
+func (s *ProfileService) GetPublicProfile(ctx context.Context, username string) (*PublicProfile, error) {
+	normalized := strings.ToLower(strings.TrimSpace(username))
+	if normalized == "" {
+		return nil, ErrProfileNotFound
+	}
+
+	loader := func(loadCtx context.Context) (PublicProfile, error) {
+		profile, err := s.profiles.FindPublicByUsername(loadCtx, normalized)
+		if err != nil {
+			if errors.Is(err, repository.ErrNotFound) {
+				return PublicProfile{}, cache.ErrCacheNotFound
+			}
+			return PublicProfile{}, err
+		}
+		return toPublicProfile(profile), nil
+	}
+
+	var out PublicProfile
+	var err error
+	if s.cache != nil {
+		key := s.keys.Build("pub", "profile", normalized)
+		out, err = cache.GetOrSet(ctx, s.cache, key, publicProfileCacheTTL, publicProfileNegativeTTL, loader)
+	} else {
+		out, err = loader(ctx)
+	}
+	if err != nil {
+		if errors.Is(err, cache.ErrCacheNotFound) {
+			return nil, ErrProfileNotFound
+		}
+		return nil, err
+	}
+	return &out, nil
+}
+
+func (s *ProfileService) invalidatePublicCache(ctx context.Context, usernames ...string) {
+	if s.cache == nil {
+		return
+	}
+	seen := make(map[string]struct{}, len(usernames))
+	keysToDelete := make([]string, 0, len(usernames))
+	for _, u := range usernames {
+		u = strings.ToLower(strings.TrimSpace(u))
+		if u == "" {
+			continue
+		}
+		if _, ok := seen[u]; ok {
+			continue
+		}
+		seen[u] = struct{}{}
+		keysToDelete = append(keysToDelete, s.keys.Build("pub", "profile", u))
+	}
+	_ = s.cache.Delete(ctx, keysToDelete...)
+}
+
+func toPublicProfile(p *models.Profile) PublicProfile {
+	links := make([]PublicBioLink, 0, len(p.BioLinks))
+	for _, l := range p.BioLinks {
+		item := PublicBioLink{
+			ID:             l.ID,
+			Title:          l.Title,
+			URL:            l.URL,
+			Position:       l.Position,
+			DeepLinkConfig: l.DeepLinkConfig,
+		}
+		if l.ShortLink != nil && l.ShortLink.IsActive {
+			item.ShortCode = l.ShortLink.Code
+		}
+		links = append(links, item)
+	}
+
+	theme := p.ThemeConfig
+	if len(theme) == 0 {
+		theme = json.RawMessage(`{}`)
+	}
+
+	return PublicProfile{
+		ID:          p.ID,
+		Username:    p.Username,
+		DisplayName: p.DisplayName,
+		Bio:         p.Bio,
+		AvatarURL:   p.AvatarURL,
+		ThemeConfig: theme,
+		Links:       links,
+	}
+}

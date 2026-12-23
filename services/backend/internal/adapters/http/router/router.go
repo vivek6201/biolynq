@@ -8,9 +8,9 @@ import (
 	"github.com/gofiber/fiber/v2/middleware/recover"
 	"github.com/gofiber/fiber/v2/middleware/requestid"
 
+	"github.com/vivek6201/biolynq/internal/adapters/cache"
 	"github.com/vivek6201/biolynq/internal/adapters/http/handler"
 	"github.com/vivek6201/biolynq/internal/adapters/http/middleware"
-	redisadapter "github.com/vivek6201/biolynq/internal/adapters/redis"
 	"github.com/vivek6201/biolynq/internal/services"
 )
 
@@ -19,10 +19,11 @@ type Dependencies struct {
 	Health       *handler.HealthHandler
 	Auth         *handler.AuthHandler
 	AdminAuth    *handler.AdminAuthHandler
+	Profile      *handler.ProfileHandler
 	AuthService  *services.AuthService
 	AdminService *services.AdminAuthService
-	Redis        *redisadapter.Client
-	Cache        *redisadapter.Cache
+	CacheClient  *cache.Client
+	Cache        *cache.Cache
 	AllowOrigins string
 }
 
@@ -52,7 +53,7 @@ func New(deps Dependencies) *fiber.App {
 		AllowCredentials: true,
 	}))
 
-	authLimiter := middleware.RateLimit(deps.Redis, middleware.RateLimitPolicy{
+	authLimiter := middleware.RateLimit(deps.CacheClient, middleware.RateLimitPolicy{
 		Group:       "auth",
 		Window:      time.Minute,
 		DeviceLimit: 10,
@@ -66,6 +67,7 @@ func New(deps Dependencies) *fiber.App {
 	v1 := app.Group("/v1")
 	RegisterAuthRoutes(v1, deps.Auth, deps.AuthService, authLimiter)
 	RegisterAdminRoutes(v1, deps.AdminAuth, deps.AdminService, authLimiter)
+	RegisterProfileRoutes(v1, deps.Profile, deps.AuthService)
 
 	return app
 }

@@ -8,9 +8,9 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/vivek6201/biolynq/internal/adapters/cache"
 	"github.com/vivek6201/biolynq/internal/adapters/http/handler"
 	"github.com/vivek6201/biolynq/internal/adapters/http/router"
-	redisadapter "github.com/vivek6201/biolynq/internal/adapters/redis"
 	"github.com/vivek6201/biolynq/internal/config"
 	"github.com/vivek6201/biolynq/internal/db"
 	"github.com/vivek6201/biolynq/internal/repository"
@@ -41,18 +41,18 @@ func main() {
 		}
 	}()
 
-	rdb, err := redisadapter.Connect(ctx, cfg.RedisURL)
+	cacheClient, err := cache.Connect(ctx, cfg.RedisURL)
 	if err != nil {
-		slog.Error("failed to connect redis", "error", err)
+		slog.Error("failed to connect cache", "error", err)
 		os.Exit(1)
 	}
 	defer func() {
-		if err := rdb.Close(); err != nil {
-			slog.Error("failed to close redis", "error", err)
+		if err := cacheClient.Close(); err != nil {
+			slog.Error("failed to close cache", "error", err)
 		}
 	}()
 
-	cache := redisadapter.NewCache(rdb)
+	cacheStore := cache.NewCache(cacheClient)
 
 	// Repositories
 	userRepo := repository.NewUserRepository(gdb)
@@ -62,18 +62,20 @@ func main() {
 	adminSessionRepo := repository.NewAdminSessionRepository(gdb)
 
 	// Services
-	authSvc := services.NewAuthService(userRepo, sessionRepo, profileRepo, cache)
-	adminAuthSvc := services.NewAdminAuthService(adminRepo, adminSessionRepo, cache)
+	authSvc := services.NewAuthService(userRepo, sessionRepo, profileRepo, cacheStore)
+	adminAuthSvc := services.NewAdminAuthService(adminRepo, adminSessionRepo, cacheStore)
+	profileSvc := services.NewProfileService(profileRepo, cacheStore)
 
 	// HTTP Adapter
 	app := router.New(router.Dependencies{
-		Health:       handler.NewHealthHandler(gdb, rdb),
+		Health:       handler.NewHealthHandler(gdb, cacheClient),
 		Auth:         handler.NewAuthHandler(authSvc),
 		AdminAuth:    handler.NewAdminAuthHandler(adminAuthSvc),
+		Profile:      handler.NewProfileHandler(profileSvc),
 		AuthService:  authSvc,
 		AdminService: adminAuthSvc,
-		Redis:        rdb,
-		Cache:        cache,
+		CacheClient:  cacheClient,
+		Cache:        cacheStore,
 	})
 
 	go func() {
