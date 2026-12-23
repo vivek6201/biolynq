@@ -1,21 +1,149 @@
-# shadcn/ui monorepo template
+# BioLynq
 
-This is a Next.js monorepo template with shadcn/ui.
+A high-throughput **Link-in-Bio, URL Shortener, Telemetry, and Custom Bio-Forms** platform with an isolated **Admin Portal** and future **Mobile Deep-Linking** support.
 
-## Adding components
+---
 
-To add components to your app, run the following command at the root of your `web` app:
+## Vision & Planned Features
 
+- **Public Bio Pages (`/<username>`):** Fast, customizable creator pages with dynamic themes and active links.
+- **Creator Studio (`apps/web`):** Manage bio links, drag-and-drop ordering, profile customization, and analytics dashboards.
+- **Inline Link Shortener:** When creating a bio link, toggle **Convert to Short Link** with an optional custom alias (checked for availability in real time).
+- **Click & Page-View Telemetry:** Non-blocking click ingestion via Redis Streams and background batch workers into PostgreSQL (`click_events` + `daily_link_stats` rollups).
+- **Custom Bio Forms:** Attachable lead/contact forms with server-side validation, CSV exports, and HMAC-signed webhooks.
+- **Separate Admin Panel (`apps/admin`):** Isolated admin authentication (`admin` / `super_admin`), user/link moderation, platform telemetry, and immutable `admin_audit_logs`.
+- **Native Mobile Deep-Linking:** Universal Links (iOS) / App Links (Android) with in-app WebView fallback for a future mobile app.
+
+---
+
+## Tech Stack
+
+| Layer | Technology |
+| :--- | :--- |
+| **Frontend & Monorepo** | Next.js 16 (App Router), React 19, TypeScript, Tailwind CSS, shadcn/ui, Bun, Turborepo |
+| **Backend API & Worker** | Go 1.26, Fiber v2, `go-playground/validator/v10`, Argon2id, `singleflight` |
+| **Database & Migrations** | PostgreSQL 16, GORM, Atlas (`atlas-provider-gorm`) |
+| **Cache, Sessions & Rate Limit** | Redis 7 (`go-redis/v9`), Redis Lua sliding-window rate limiter |
+| **Infrastructure & Dev** | Docker, Docker Compose, `air` (Go hot-reload), `golangci-lint`, `Makefile` |
+
+---
+
+## Architecture & Repository Layout
+
+```text
+biolynq/
+├── apps/
+│   ├── web/                       # Next.js app (Public bio pages + Creator dashboard, :3000)
+│   └── admin/                     # Separate Next.js app (Admin portal, :3001)
+├── services/
+│   └── backend/                   # Go + Fiber backend (Adapter + Service + Repository)
+│       ├── cmd/
+│       │   ├── api/               # HTTP API composition root (:8080)
+│       │   └── worker/            # Background worker composition root
+│       ├── internal/
+│       │   ├── adapters/
+│       │   │   ├── cache/         # Generic cache adapter (Store, GetOrSet + singleflight, dynamic Keys)
+│       │   │   └── http/          # Fiber inbound adapter (handler/, middleware/, router/)
+│       │   ├── config/            # .env + environment config loader
+│       │   ├── db/                # GORM PostgreSQL connection & pool tuning
+│       │   ├── models/            # GORM schema structs (source of truth for Atlas)
+│       │   ├── repository/        # Persistence interfaces & GORM implementations
+│       │   ├── services/          # Business logic (auth, admin auth, profile)
+│       │   └── utils/             # Unified APIResponse envelope & validator
+│       └── tests/                 # Modular test suite mirroring internal/
+├── packages/
+│   ├── ui/                        # Shared UI components
+│   ├── eslint-config/             # Shared ESLint config
+│   └── typescript-config/         # Shared TypeScript config
+├── infra/
+│   ├── atlas/                     # atlas.hcl & versioned SQL migrations
+│   └── docker/                    # Multi-stage Dockerfiles (backend, web, admin)
+├── docker-compose.yml
+├── Makefile
+└── .env.example
+```
+
+---
+
+## What Is Built So Far
+
+### Database Schema (10 Migrated Tables via GORM + Atlas)
+- `users`, `profiles`, `sessions`
+- `admins`, `admin_sessions`, `admin_audit_logs`
+- `bio_links` (with optional `short_link_id`), `short_links`
+- `click_events`, `daily_link_stats`
+
+### Backend Endpoints (**13 Implemented**)
+- **Health:** `GET /healthz`, `GET /readyz`
+- **User Auth:** `POST /v1/auth/register`, `POST /v1/auth/login`, `POST /v1/auth/logout`, `POST /v1/auth/logout-all`, `GET /v1/auth/me`
+- **Admin Auth:** `POST /v1/admin/auth/login`, `POST /v1/admin/auth/logout`, `GET /v1/admin/auth/me`
+- **Profile:** `GET /v1/profile`, `PATCH /v1/profile`, `GET /v1/public/profiles/:username`
+
+### Core Engineering Implemented
+- Stateful `HttpOnly` cookie + `Bearer` session auth (Argon2id passwords, SHA-256-hashed tokens in Postgres + cached in Redis).
+- Dual **IP + Device** sliding-window Redis Lua rate limiter on auth endpoints.
+- Generic `cache` adapter with `singleflight` stampede protection, negative caching (`60s`), and dynamic key builder (`Build`, `BuildWithParams`, `Hash`).
+- Unified `{success, data, error, response_id}` JSON response envelope and `go-playground/validator/v10` request validation.
+- Modular unit and HTTP tests (`tests/adapters/cache`, `tests/adapters/http`, `tests/services`, `tests/utils`).
+
+---
+
+## Setup & Running Locally
+
+### Prerequisites
+- [Docker & Docker Compose](https://www.docker.com/)
+- [Go 1.26+](https://go.dev/)
+- [Bun 1.3+](https://bun.sh/)
+- [Atlas CLI](https://atlasgo.io/) (for generating/applying migrations locally)
+- Optional: `air` for local Go hot-reload (`go install github.com/air-verse/air@latest`)
+
+### 1. Environment Configuration
 ```bash
-pnpm dlx shadcn@latest add button -c apps/web
+cp .env.example .env
 ```
 
-This will place the ui components in the `packages/ui/src/components` directory.
-
-## Using components
-
-To use the components in your app, import them from the `ui` package.
-
-```tsx
-import { Button } from "@workspace/ui/components/button";
+### 2. Option A — Run Everything with Docker Compose
+Starts PostgreSQL, Redis, runs Atlas migrations, and boots `api` (`:8080`), `worker`, `web` (`:3000`), and `admin` (`:3001`) with live hot-reload:
+```bash
+docker compose up --build
 ```
+
+### 2. Option B — Run Infrastructure in Docker & Apps Locally
+1. Start Postgres, Redis, and apply migrations:
+   ```bash
+   docker compose up -d postgres redis
+   make db-apply
+   ```
+2. Start the Go API & Worker (uses `air` if installed, otherwise `go run`):
+   ```bash
+   make api-dev
+   make worker-dev
+   ```
+3. Start the Next.js apps:
+   ```bash
+   bun install
+   bun run dev
+   ```
+
+### Useful Commands
+```bash
+make help          # List all Make targets
+make api-test      # Run Go tests with -race
+make api-vet       # Run go vet
+make api-lint      # Run golangci-lint
+make api-build     # Build bin/api and bin/worker
+make db-diff name=<migration_name>  # Generate Atlas migration from GORM models
+make db-apply      # Apply pending Atlas migrations
+make db-status     # Check migration status
+make db-validate   # Validate migration checksums & SQL
+```
+
+---
+
+## Next Steps
+- [ ] Bio Links & Link Shortener CRUD (`POST /v1/links` with short-link toggle + alias check)
+- [ ] Sub-10ms Redirect Engine (`/s/:code`, `/l/:linkId`) + Redis Streams telemetry worker
+- [ ] Analytics overview & per-link breakdown endpoints
+- [ ] Admin moderation endpoints + `AdminAuditLog` recording
+- [ ] Frontend integration (`apps/web`, `apps/admin`, `packages/api-client`)
+- [ ] Custom Bio Forms, Prometheus + Grafana observability, and Mobile Deep-Linking
