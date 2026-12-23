@@ -80,7 +80,7 @@ services:
     volumes:
       - ./services/backend:/app
       - gomodcache:/go/pkg/mod
-    command: ["go", "run", "./cmd/api"]
+    command: ["air", "-c", ".air.api.toml"]
     restart: unless-stopped
 
   worker:
@@ -104,7 +104,7 @@ services:
     volumes:
       - ./services/backend:/app
       - gomodcache:/go/pkg/mod
-    command: ["go", "run", "./cmd/worker"]
+    command: ["air", "-c", ".air.worker.toml"]
     restart: unless-stopped
 
   web:

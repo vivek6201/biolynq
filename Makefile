@@ -13,11 +13,21 @@ help: ## Show available Make targets
 
 # --- Go Backend (services/backend) ---
 
-api-dev: ## Run the Go API server
-	cd $(BACKEND_DIR) && go run ./cmd/api
+api-dev: ## Run the Go API server with hot reload (air if installed, else go run)
+	@if command -v air >/dev/null 2>&1; then \
+		cd $(BACKEND_DIR) && air -c .air.api.toml; \
+	else \
+		echo "air not found (install: go install github.com/air-verse/air@latest); falling back to go run"; \
+		cd $(BACKEND_DIR) && go run ./cmd/api; \
+	fi
 
-worker-dev: ## Run the Go background worker
-	cd $(BACKEND_DIR) && go run ./cmd/worker
+worker-dev: ## Run the Go background worker with hot reload (air if installed, else go run)
+	@if command -v air >/dev/null 2>&1; then \
+		cd $(BACKEND_DIR) && air -c .air.worker.toml; \
+	else \
+		echo "air not found (install: go install github.com/air-verse/air@latest); falling back to go run"; \
+		cd $(BACKEND_DIR) && go run ./cmd/worker; \
+	fi
 
 api-build: ## Build api and worker binaries into services/backend/bin
 	cd $(BACKEND_DIR) && go build -o bin/api ./cmd/api && go build -o bin/worker ./cmd/worker

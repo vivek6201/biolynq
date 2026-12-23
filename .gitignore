@@ -21,6 +21,7 @@ out/
 build
 dist
 services/backend/bin/
+services/backend/tmp/
 
 # turbo
 .turbo
