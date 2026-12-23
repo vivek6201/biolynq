@@ -92,7 +92,7 @@ func (s *stubSessionRepo) RevokeAllByUser(_ context.Context, uid uuid.UUID, at t
 func TestAuthHTTPRoutes(t *testing.T) {
 	uRepo := &stubUserRepo{byEmail: map[string]*models.User{}, byID: map[uuid.UUID]*models.User{}}
 	sRepo := &stubSessionRepo{byHash: map[string]*models.Session{}}
-	authSvc := services.NewAuthService(uRepo, sRepo, nil)
+	authSvc := services.NewAuthService(uRepo, sRepo, nil, nil)
 
 	app := router.New(router.Dependencies{
 		Health:      handler.NewHealthHandler(nil, nil),
@@ -104,7 +104,7 @@ func TestAuthHTTPRoutes(t *testing.T) {
 	regBody, _ := json.Marshal(map[string]string{
 		"email":    "creator@biolynq.app",
 		"password": "password123",
-		"handle":   "creator1",
+		"username": "creator1",
 	})
 	req := httptest.NewRequest(http.MethodPost, "/v1/auth/register", bytes.NewReader(regBody))
 	req.Header.Set("Content-Type", "application/json")
@@ -145,7 +145,7 @@ func TestAuthHTTPRoutes(t *testing.T) {
 	if err := json.NewDecoder(meResp.Body).Decode(&env); err != nil {
 		t.Fatalf("decode /me: %v", err)
 	}
-	if !env.Success || env.Data.Handle != "creator1" || env.ResponseID == "" {
+	if !env.Success || env.Data.Username != "creator1" || env.ResponseID == "" {
 		t.Fatalf("unexpected /me envelope: %+v", env)
 	}
 }

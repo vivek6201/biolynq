@@ -15,7 +15,7 @@ import (
 type samplePayload struct {
 	Email    string `json:"email" validate:"required,email"`
 	Password string `json:"password" validate:"required,min=8"`
-	Handle   string `json:"handle" validate:"required,handle"`
+	Username string `json:"username" validate:"required,username"`
 }
 
 func TestParseAndValidate(t *testing.T) {
@@ -31,7 +31,7 @@ func TestParseAndValidate(t *testing.T) {
 	badBody, _ := json.Marshal(map[string]string{
 		"email":    "not-an-email",
 		"password": "123",
-		"handle":   "ab",
+		"username": "ab",
 	})
 	req := httptest.NewRequest(http.MethodPost, "/test", bytes.NewReader(badBody))
 	req.Header.Set("Content-Type", "application/json")

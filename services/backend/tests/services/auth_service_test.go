@@ -14,16 +14,16 @@ import (
 )
 
 type memUserRepo struct {
-	byEmail map[string]*models.User
-	byID    map[uuid.UUID]*models.User
-	handles map[string]struct{}
+	byEmail   map[string]*models.User
+	byID      map[uuid.UUID]*models.User
+	usernames map[string]struct{}
 }
 
 func newMemUserRepo() *memUserRepo {
 	return &memUserRepo{
-		byEmail: make(map[string]*models.User),
-		byID:    make(map[uuid.UUID]*models.User),
-		handles: make(map[string]struct{}),
+		byEmail:   make(map[string]*models.User),
+		byID:      make(map[uuid.UUID]*models.User),
+		usernames: make(map[string]struct{}),
 	}
 }
 
@@ -31,7 +31,7 @@ func (m *memUserRepo) CreateWithProfile(_ context.Context, u *models.User, p *mo
 	if _, exists := m.byEmail[u.Email]; exists {
 		return repository.ErrConflict
 	}
-	if _, exists := m.handles[p.Handle]; exists {
+	if _, exists := m.usernames[p.Username]; exists {
 		return repository.ErrConflict
 	}
 	u.ID = uuid.New()
@@ -40,7 +40,7 @@ func (m *memUserRepo) CreateWithProfile(_ context.Context, u *models.User, p *mo
 	u.Profile = p
 	m.byEmail[u.Email] = u
 	m.byID[u.ID] = u
-	m.handles[p.Handle] = struct{}{}
+	m.usernames[p.Username] = struct{}{}
 	return nil
 }
 
@@ -102,6 +102,15 @@ func (m *memSessionRepo) RevokeAllByUser(_ context.Context, userID uuid.UUID, re
 	return hashes, nil
 }
 
+type memProfileRepo struct {
+	users *memUserRepo
+}
+
+func (m *memProfileRepo) ExistsByUsername(_ context.Context, username string) (bool, error) {
+	_, exists := m.users.usernames[username]
+	return exists, nil
+}
+
 func TestPasswordHashAndVerify(t *testing.T) {
 	hash, err := services.HashPassword("supersecret123")
 	if err != nil {
@@ -121,24 +130,34 @@ func TestAuthServiceLifecycle(t *testing.T) {
 	ctx := context.Background()
 	users := newMemUserRepo()
 	sessions := newMemSessionRepo()
-	svc := services.NewAuthService(users, sessions, nil)
+	profiles := &memProfileRepo{users: users}
+	svc := services.NewAuthService(users, sessions, profiles, nil)
 
 	reg, err := svc.Register(ctx, services.RegisterInput{
 		Email:       "Alex@Example.com",
 		Password:    "password123",
-		Handle:      "alexdev",
+		Username:    "alexdev",
 		DisplayName: "Alex",
 	}, services.ClientMeta{DeviceID: "dev-1", IPAddress: "127.0.0.1"})
 	if err != nil {
 		t.Fatalf("Register: %v", err)
 	}
-	if reg.RawToken == "" || reg.User.Profile.Handle != "alexdev" {
+	if reg.RawToken == "" || reg.User.Profile.Username != "alexdev" {
 		t.Fatalf("unexpected register result: %+v", reg)
+	}
+
+	// Duplicate username on profiles returns ErrUsernameNotAvailable
+	if _, err := svc.Register(ctx, services.RegisterInput{
+		Email:    "other@example.com",
+		Password: "password123",
+		Username: "alexdev",
+	}, services.ClientMeta{}); !errors.Is(err, services.ErrUsernameNotAvailable) {
+		t.Fatalf("expected ErrUsernameNotAvailable, got %v", err)
 	}
 
 	// Authenticate with issued token
 	p, err := svc.Authenticate(ctx, reg.RawToken)
-	if err != nil || p.Handle != "alexdev" {
+	if err != nil || p.Username != "alexdev" {
 		t.Fatalf("Authenticate: %v, principal=%+v", err, p)
 	}
 
