@@ -1,0 +1,172 @@
+package services_test
+
+import (
+	"context"
+	"errors"
+	"testing"
+	"time"
+
+	"github.com/google/uuid"
+
+	"github.com/vivek6201/biolynq/internal/models"
+	"github.com/vivek6201/biolynq/internal/repository"
+	"github.com/vivek6201/biolynq/internal/services"
+)
+
+type memUserRepo struct {
+	byEmail map[string]*models.User
+	byID    map[uuid.UUID]*models.User
+	handles map[string]struct{}
+}
+
+func newMemUserRepo() *memUserRepo {
+	return &memUserRepo{
+		byEmail: make(map[string]*models.User),
+		byID:    make(map[uuid.UUID]*models.User),
+		handles: make(map[string]struct{}),
+	}
+}
+
+func (m *memUserRepo) CreateWithProfile(_ context.Context, u *models.User, p *models.Profile) error {
+	if _, exists := m.byEmail[u.Email]; exists {
+		return repository.ErrConflict
+	}
+	if _, exists := m.handles[p.Handle]; exists {
+		return repository.ErrConflict
+	}
+	u.ID = uuid.New()
+	p.ID = uuid.New()
+	p.UserID = u.ID
+	u.Profile = p
+	m.byEmail[u.Email] = u
+	m.byID[u.ID] = u
+	m.handles[p.Handle] = struct{}{}
+	return nil
+}
+
+func (m *memUserRepo) FindByEmail(_ context.Context, email string) (*models.User, error) {
+	u, ok := m.byEmail[email]
+	if !ok {
+		return nil, repository.ErrNotFound
+	}
+	return u, nil
+}
+
+func (m *memUserRepo) FindByID(_ context.Context, id uuid.UUID) (*models.User, error) {
+	u, ok := m.byID[id]
+	if !ok {
+		return nil, repository.ErrNotFound
+	}
+	return u, nil
+}
+
+type memSessionRepo struct {
+	byHash map[string]*models.Session
+}
+
+func newMemSessionRepo() *memSessionRepo {
+	return &memSessionRepo{byHash: make(map[string]*models.Session)}
+}
+
+func (m *memSessionRepo) Create(_ context.Context, s *models.Session) error {
+	s.ID = uuid.New()
+	m.byHash[s.TokenHash] = s
+	return nil
+}
+
+func (m *memSessionRepo) FindByTokenHash(_ context.Context, hash string) (*models.Session, error) {
+	s, ok := m.byHash[hash]
+	if !ok {
+		return nil, repository.ErrNotFound
+	}
+	return s, nil
+}
+
+func (m *memSessionRepo) Touch(_ context.Context, _ uuid.UUID, _ time.Time) error { return nil }
+
+func (m *memSessionRepo) RevokeByTokenHash(_ context.Context, hash string, revokedAt time.Time) error {
+	if s, ok := m.byHash[hash]; ok {
+		s.RevokedAt = &revokedAt
+	}
+	return nil
+}
+
+func (m *memSessionRepo) RevokeAllByUser(_ context.Context, userID uuid.UUID, revokedAt time.Time) ([]string, error) {
+	var hashes []string
+	for h, s := range m.byHash {
+		if s.UserID == userID && s.RevokedAt == nil {
+			s.RevokedAt = &revokedAt
+			hashes = append(hashes, h)
+		}
+	}
+	return hashes, nil
+}
+
+func TestPasswordHashAndVerify(t *testing.T) {
+	hash, err := services.HashPassword("supersecret123")
+	if err != nil {
+		t.Fatalf("HashPassword: %v", err)
+	}
+	ok, err := services.VerifyPassword("supersecret123", hash)
+	if err != nil || !ok {
+		t.Fatalf("VerifyPassword valid = %v, err = %v", ok, err)
+	}
+	ok, err = services.VerifyPassword("wrongpass", hash)
+	if err != nil || ok {
+		t.Fatalf("VerifyPassword invalid = %v, err = %v", ok, err)
+	}
+}
+
+func TestAuthServiceLifecycle(t *testing.T) {
+	ctx := context.Background()
+	users := newMemUserRepo()
+	sessions := newMemSessionRepo()
+	svc := services.NewAuthService(users, sessions, nil)
+
+	reg, err := svc.Register(ctx, services.RegisterInput{
+		Email:       "Alex@Example.com",
+		Password:    "password123",
+		Handle:      "alexdev",
+		DisplayName: "Alex",
+	}, services.ClientMeta{DeviceID: "dev-1", IPAddress: "127.0.0.1"})
+	if err != nil {
+		t.Fatalf("Register: %v", err)
+	}
+	if reg.RawToken == "" || reg.User.Profile.Handle != "alexdev" {
+		t.Fatalf("unexpected register result: %+v", reg)
+	}
+
+	// Authenticate with issued token
+	p, err := svc.Authenticate(ctx, reg.RawToken)
+	if err != nil || p.Handle != "alexdev" {
+		t.Fatalf("Authenticate: %v, principal=%+v", err, p)
+	}
+
+	// Login issues a second session
+	loginRes, err := svc.Login(ctx, services.LoginInput{
+		Email:    "alex@example.com",
+		Password: "password123",
+	}, services.ClientMeta{DeviceID: "dev-2"})
+	if err != nil {
+		t.Fatalf("Login: %v", err)
+	}
+
+	// Logout single session
+	if err := svc.Logout(ctx, reg.RawToken); err != nil {
+		t.Fatalf("Logout: %v", err)
+	}
+	if _, err := svc.Authenticate(ctx, reg.RawToken); !errors.Is(err, services.ErrUnauthenticated) {
+		t.Fatalf("expected ErrUnauthenticated after Logout, got %v", err)
+	}
+
+	// Second session still valid until LogoutAll
+	if _, err := svc.Authenticate(ctx, loginRes.RawToken); err != nil {
+		t.Fatalf("expected second session valid, got %v", err)
+	}
+	if err := svc.LogoutAll(ctx, reg.User.ID); err != nil {
+		t.Fatalf("LogoutAll: %v", err)
+	}
+	if _, err := svc.Authenticate(ctx, loginRes.RawToken); !errors.Is(err, services.ErrUnauthenticated) {
+		t.Fatalf("expected ErrUnauthenticated after LogoutAll, got %v", err)
+	}
+}

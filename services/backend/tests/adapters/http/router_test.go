@@ -5,12 +5,13 @@ import (
 	"net/http/httptest"
 	"testing"
 
-	httpadapter "github.com/vivek6201/biolynq/internal/adapters/http"
+	"github.com/vivek6201/biolynq/internal/adapters/http/handler"
+	"github.com/vivek6201/biolynq/internal/adapters/http/router"
 )
 
 func TestHealthLiveness(t *testing.T) {
-	app := httpadapter.NewRouter(httpadapter.Dependencies{
-		Health: httpadapter.NewHealthHandler(nil, nil),
+	app := router.New(router.Dependencies{
+		Health: handler.NewHealthHandler(nil, nil),
 	})
 
 	req := httptest.NewRequest(http.MethodGet, "/healthz", nil)
