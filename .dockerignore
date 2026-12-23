@@ -1,0 +1,9 @@
+.git
+.gitignore
+node_modules
+apps/*/node_modules
+packages/*/node_modules
+apps/*/.next
+services/backend/bin
+.env
+*.log

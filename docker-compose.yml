@@ -1,0 +1,159 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: biolynq-postgres
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-biolynq}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-biolynq}
+      POSTGRES_DB: ${POSTGRES_DB:-biolynq}
+    ports:
+      - "${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-biolynq} -d ${POSTGRES_DB:-biolynq}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    container_name: biolynq-redis
+    restart: unless-stopped
+    env_file:
+      - .env
+    command: ["redis-server", "--appendonly", "yes"]
+    ports:
+      - "${REDIS_PORT:-6379}:6379"
+    volumes:
+      - redisdata:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  atlas:
+    image: arigaio/atlas:latest
+    container_name: biolynq-atlas
+    env_file:
+      - .env
+    depends_on:
+      postgres:
+        condition: service_healthy
+    volumes:
+      - ./infra/atlas/migrations:/migrations:ro
+    command:
+      - migrate
+      - apply
+      - --dir
+      - file:///migrations
+      - --url
+      - postgres://${POSTGRES_USER:-biolynq}:${POSTGRES_PASSWORD:-biolynq}@postgres:5432/${POSTGRES_DB:-biolynq}?sslmode=disable
+    restart: "no"
+
+  api:
+    build:
+      context: ./services/backend
+      dockerfile: ../../infra/docker/backend.Dockerfile
+      target: dev
+    container_name: biolynq-api
+    env_file:
+      - .env
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      atlas:
+        condition: service_completed_successfully
+    environment:
+      PORT: ${API_PORT:-8080}
+      DATABASE_URL: postgres://${POSTGRES_USER:-biolynq}:${POSTGRES_PASSWORD:-biolynq}@postgres:5432/${POSTGRES_DB:-biolynq}?sslmode=disable
+      REDIS_URL: redis://redis:6379/0
+      SESSION_SECRET: ${SESSION_SECRET:-change-me-in-production-min-32-chars}
+    ports:
+      - "${API_PORT:-8080}:8080"
+    volumes:
+      - ./services/backend:/app
+      - gomodcache:/go/pkg/mod
+    command: ["go", "run", "./cmd/api"]
+    restart: unless-stopped
+
+  worker:
+    build:
+      context: ./services/backend
+      dockerfile: ../../infra/docker/backend.Dockerfile
+      target: dev
+    container_name: biolynq-worker
+    env_file:
+      - .env
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      atlas:
+        condition: service_completed_successfully
+    environment:
+      DATABASE_URL: postgres://${POSTGRES_USER:-biolynq}:${POSTGRES_PASSWORD:-biolynq}@postgres:5432/${POSTGRES_DB:-biolynq}?sslmode=disable
+      REDIS_URL: redis://redis:6379/0
+    volumes:
+      - ./services/backend:/app
+      - gomodcache:/go/pkg/mod
+    command: ["go", "run", "./cmd/worker"]
+    restart: unless-stopped
+
+  web:
+    build:
+      context: .
+      dockerfile: infra/docker/web.Dockerfile
+      target: dev
+    container_name: biolynq-web
+    env_file:
+      - .env
+    depends_on:
+      - api
+    environment:
+      NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-http://localhost:8080}
+      INTERNAL_API_URL: http://api:8080
+    ports:
+      - "${WEB_PORT:-3000}:3000"
+    volumes:
+      - ./apps/web:/app/apps/web
+      - ./packages:/app/packages
+      - /app/node_modules
+      - /app/apps/web/.next
+    command: ["bun", "--filter", "web", "dev", "--", "--hostname", "0.0.0.0", "--port", "3000"]
+    restart: unless-stopped
+
+  admin:
+    build:
+      context: .
+      dockerfile: infra/docker/admin.Dockerfile
+      target: dev
+    container_name: biolynq-admin
+    env_file:
+      - .env
+    depends_on:
+      - api
+    environment:
+      NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-http://localhost:8080}
+      INTERNAL_API_URL: http://api:8080
+    ports:
+      - "${ADMIN_PORT:-3001}:3001"
+    volumes:
+      - ./apps/admin:/app/apps/admin
+      - ./packages:/app/packages
+      - /app/node_modules
+      - /app/apps/admin/.next
+    command: ["bun", "--filter", "admin", "dev", "--", "--hostname", "0.0.0.0", "--port", "3001"]
+    restart: unless-stopped
+
+volumes:
+  pgdata:
+  redisdata:
+  gomodcache:
