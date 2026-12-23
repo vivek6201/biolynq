@@ -111,6 +111,16 @@ func (m *memProfileRepo) ExistsByUsername(_ context.Context, username string) (b
 	return exists, nil
 }
 
+func (m *memProfileRepo) FindByUserID(_ context.Context, _ uuid.UUID) (*models.Profile, error) {
+	return nil, repository.ErrNotFound
+}
+
+func (m *memProfileRepo) FindPublicByUsername(_ context.Context, _ string) (*models.Profile, error) {
+	return nil, repository.ErrNotFound
+}
+
+func (m *memProfileRepo) Update(_ context.Context, _ *models.Profile) error { return nil }
+
 func TestPasswordHashAndVerify(t *testing.T) {
 	hash, err := services.HashPassword("supersecret123")
 	if err != nil {
