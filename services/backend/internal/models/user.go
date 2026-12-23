@@ -25,6 +25,7 @@ type User struct {
 	EmailVerifiedAt *time.Time     `gorm:"type:timestamptz"`
 	Profile         *Profile       `gorm:"foreignKey:UserID;constraint:OnDelete:CASCADE"`
 	Sessions        []Session      `gorm:"foreignKey:UserID;constraint:OnDelete:CASCADE"`
+	ShortLinks      []ShortLink    `gorm:"foreignKey:UserID;constraint:OnDelete:CASCADE"`
 	CreatedAt       time.Time      `gorm:"type:timestamptz;not null"`
 	UpdatedAt       time.Time      `gorm:"type:timestamptz;not null"`
 	DeletedAt       gorm.DeletedAt `gorm:"index"`

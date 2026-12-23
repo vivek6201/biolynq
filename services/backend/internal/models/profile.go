@@ -18,6 +18,7 @@ type Profile struct {
 	AvatarURL   string          `gorm:"type:text;not null;default:''"`
 	ThemeConfig json.RawMessage `gorm:"type:jsonb;not null;default:'{}'"`
 	IsPublished bool            `gorm:"not null;default:true"`
+	BioLinks    []BioLink       `gorm:"foreignKey:ProfileID;constraint:OnDelete:CASCADE"`
 	CreatedAt   time.Time       `gorm:"type:timestamptz;not null"`
 	UpdatedAt   time.Time       `gorm:"type:timestamptz;not null"`
 }
