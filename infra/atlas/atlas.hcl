@@ -8,7 +8,7 @@ data "external_schema" "gorm" {
     "--path", "./internal/models",
     "--dialect", "postgres",
   ]
-  working_dir = "../../services/backend"
+  working_dir = "services/backend"
 }
 
 env "local" {
@@ -17,7 +17,7 @@ env "local" {
   dev = "docker://postgres/16/dev?search_path=public"
 
   migration {
-    dir = "file://migrations"
+    dir = "file://infra/atlas/migrations"
   }
 
   format {
@@ -38,7 +38,7 @@ env "docker" {
   url = getenv("DATABASE_URL")
 
   migration {
-    dir = "file://migrations"
+    dir = "file://infra/atlas/migrations"
   }
 
   lint {
