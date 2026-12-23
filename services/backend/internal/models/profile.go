@@ -12,7 +12,7 @@ import (
 type Profile struct {
 	ID          uuid.UUID       `gorm:"type:uuid;default:gen_random_uuid();primaryKey"`
 	UserID      uuid.UUID       `gorm:"type:uuid;uniqueIndex;not null"`
-	Handle      string          `gorm:"type:varchar(64);uniqueIndex;not null"`
+	Username    string          `gorm:"type:varchar(64);uniqueIndex;not null"`
 	DisplayName string          `gorm:"type:varchar(120);not null"`
 	Bio         string          `gorm:"type:text;not null;default:''"`
 	AvatarURL   string          `gorm:"type:text;not null;default:''"`

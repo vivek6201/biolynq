@@ -1,5 +1,6 @@
-h1:w2PGN1hQb3lG2RVtsPbq1Q8V5bmYTDWeljKZI+7j3QA=
+h1:P+LYCsBW246YYqFdBOoT4XNBERx5a29Hr3xh+Vrpr7A=
 20261223071549_init.sql h1:YtO5VS1lTXl5+IOu9R6TsBNzNlnqm8ZFjBMouflk2y8=
 20261223081906_add_links_and_analytics.sql h1:mkY2UTqDr1SotFMNe2OqzUJ5DBFHTYCzxuKRZbQwhYc=
 20261223082225_link_biolink_to_shortlink.sql h1:qU/turJGziN46x3uYlf93AJqdE8keE2MjX9qdGXVdaY=
 20261223082654_add_admin_audit_logs.sql h1:wKOkqHV7QgoJFKLOKGrgQB98SbCmQlM2i3AEAgSCkzI=
+20261223102555_rename_handle_to_username.sql h1:XF1cQeI+q5AnayC/96nrCyhg9bRu9zGCki58IdirkyQ=
