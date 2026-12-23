@@ -8,10 +8,13 @@ import (
 	"syscall"
 	"time"
 
-	httpadapter "github.com/vivek6201/biolynq/internal/adapters/http"
+	"github.com/vivek6201/biolynq/internal/adapters/http/handler"
+	"github.com/vivek6201/biolynq/internal/adapters/http/router"
 	redisadapter "github.com/vivek6201/biolynq/internal/adapters/redis"
 	"github.com/vivek6201/biolynq/internal/config"
 	"github.com/vivek6201/biolynq/internal/db"
+	"github.com/vivek6201/biolynq/internal/repository"
+	"github.com/vivek6201/biolynq/internal/services"
 )
 
 func main() {
@@ -51,9 +54,25 @@ func main() {
 
 	cache := redisadapter.NewCache(rdb)
 
-	app := httpadapter.NewRouter(httpadapter.Dependencies{
-		Health: httpadapter.NewHealthHandler(gdb, rdb),
-		Cache:  cache,
+	// Repositories
+	userRepo := repository.NewUserRepository(gdb)
+	sessionRepo := repository.NewSessionRepository(gdb)
+	adminRepo := repository.NewAdminRepository(gdb)
+	adminSessionRepo := repository.NewAdminSessionRepository(gdb)
+
+	// Services
+	authSvc := services.NewAuthService(userRepo, sessionRepo, cache)
+	adminAuthSvc := services.NewAdminAuthService(adminRepo, adminSessionRepo, cache)
+
+	// HTTP Adapter
+	app := router.New(router.Dependencies{
+		Health:       handler.NewHealthHandler(gdb, rdb),
+		Auth:         handler.NewAuthHandler(authSvc),
+		AdminAuth:    handler.NewAdminAuthHandler(adminAuthSvc),
+		AuthService:  authSvc,
+		AdminService: adminAuthSvc,
+		Redis:        rdb,
+		Cache:        cache,
 	})
 
 	go func() {

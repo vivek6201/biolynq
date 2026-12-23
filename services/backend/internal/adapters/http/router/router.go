@@ -1,0 +1,71 @@
+package router
+
+import (
+	"time"
+
+	"github.com/gofiber/fiber/v2"
+	"github.com/gofiber/fiber/v2/middleware/cors"
+	"github.com/gofiber/fiber/v2/middleware/recover"
+	"github.com/gofiber/fiber/v2/middleware/requestid"
+
+	"github.com/vivek6201/biolynq/internal/adapters/http/handler"
+	"github.com/vivek6201/biolynq/internal/adapters/http/middleware"
+	redisadapter "github.com/vivek6201/biolynq/internal/adapters/redis"
+	"github.com/vivek6201/biolynq/internal/services"
+)
+
+// Dependencies groups all inbound HTTP handlers and shared adapters wired by the composition root.
+type Dependencies struct {
+	Health       *handler.HealthHandler
+	Auth         *handler.AuthHandler
+	AdminAuth    *handler.AdminAuthHandler
+	AuthService  *services.AuthService
+	AdminService *services.AdminAuthService
+	Redis        *redisadapter.Client
+	Cache        *redisadapter.Cache
+	AllowOrigins string
+}
+
+// New configures the Fiber app, global middlewares, and combines all module routers.
+func New(deps Dependencies) *fiber.App {
+	app := fiber.New(fiber.Config{
+		AppName:                 "biolynq-api",
+		ReadTimeout:             10 * time.Second,
+		WriteTimeout:            10 * time.Second,
+		IdleTimeout:             60 * time.Second,
+		EnableTrustedProxyCheck: true,
+		TrustedProxies:          []string{"127.0.0.1", "10.0.0.0/8", "172.16.0.0/12"},
+		ProxyHeader:             fiber.HeaderXForwardedFor,
+	})
+
+	allowOrigins := deps.AllowOrigins
+	if allowOrigins == "" {
+		allowOrigins = "http://localhost:3000,http://localhost:3001"
+	}
+
+	app.Use(recover.New())
+	app.Use(requestid.New())
+	app.Use(cors.New(cors.Config{
+		AllowOrigins:     allowOrigins,
+		AllowMethods:     "GET,POST,PUT,PATCH,DELETE,OPTIONS",
+		AllowHeaders:     "Origin,Content-Type,Accept,Authorization,X-Requested-With,X-Device-ID,X-Device-Name",
+		AllowCredentials: true,
+	}))
+
+	authLimiter := middleware.RateLimit(deps.Redis, middleware.RateLimitPolicy{
+		Group:       "auth",
+		Window:      time.Minute,
+		DeviceLimit: 10,
+		IPLimit:     30,
+		FailClosed:  true,
+	})
+
+	// Combine module routers
+	RegisterHealthRoutes(app, deps.Health)
+
+	v1 := app.Group("/v1")
+	RegisterAuthRoutes(v1, deps.Auth, deps.AuthService, authLimiter)
+	RegisterAdminRoutes(v1, deps.AdminAuth, deps.AdminService, authLimiter)
+
+	return app
+}

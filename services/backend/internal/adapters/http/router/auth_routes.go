@@ -1,0 +1,28 @@
+package router
+
+import (
+	"github.com/gofiber/fiber/v2"
+
+	"github.com/vivek6201/biolynq/internal/adapters/http/handler"
+	"github.com/vivek6201/biolynq/internal/adapters/http/middleware"
+	"github.com/vivek6201/biolynq/internal/services"
+)
+
+// RegisterAuthRoutes mounts creator/user authentication routes under /v1/auth.
+func RegisterAuthRoutes(
+	v1 fiber.Router,
+	h *handler.AuthHandler,
+	authSvc *services.AuthService,
+	authLimiter fiber.Handler,
+) {
+	if h == nil || authSvc == nil {
+		return
+	}
+
+	auth := v1.Group("/auth")
+	auth.Post("/register", authLimiter, h.Register)
+	auth.Post("/login", authLimiter, h.Login)
+	auth.Post("/logout", h.Logout)
+	auth.Post("/logout-all", middleware.RequireUser(authSvc), h.LogoutAll)
+	auth.Get("/me", middleware.RequireUser(authSvc), h.Me)
+}
