@@ -57,11 +57,12 @@ func main() {
 	// Repositories
 	userRepo := repository.NewUserRepository(gdb)
 	sessionRepo := repository.NewSessionRepository(gdb)
+	profileRepo := repository.NewProfileRepository(gdb)
 	adminRepo := repository.NewAdminRepository(gdb)
 	adminSessionRepo := repository.NewAdminSessionRepository(gdb)
 
 	// Services
-	authSvc := services.NewAuthService(userRepo, sessionRepo, cache)
+	authSvc := services.NewAuthService(userRepo, sessionRepo, profileRepo, cache)
 	adminAuthSvc := services.NewAdminAuthService(adminRepo, adminSessionRepo, cache)
 
 	// HTTP Adapter

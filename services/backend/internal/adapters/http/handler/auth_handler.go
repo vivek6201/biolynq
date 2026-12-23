@@ -21,7 +21,7 @@ func NewAuthHandler(users *services.AuthService) *AuthHandler {
 type registerRequest struct {
 	Email       string `json:"email" validate:"required,email,max=255"`
 	Password    string `json:"password" validate:"required,min=8,max=128"`
-	Handle      string `json:"handle" validate:"required,handle"`
+	Username    string `json:"username" validate:"required,username"`
 	DisplayName string `json:"display_name" validate:"omitempty,max=120"`
 }
 
@@ -40,7 +40,7 @@ func (h *AuthHandler) Register(c *fiber.Ctx) error {
 	res, err := h.users.Register(c.UserContext(), services.RegisterInput{
 		Email:       req.Email,
 		Password:    req.Password,
-		Handle:      req.Handle,
+		Username:    req.Username,
 		DisplayName: req.DisplayName,
 	}, ClientMeta(c))
 	if err != nil {
@@ -50,10 +50,10 @@ func (h *AuthHandler) Register(c *fiber.Ctx) error {
 	SetSessionCookie(c, middleware.UserSessionCookie, res.RawToken, res.ExpiresAt)
 	return utils.Created(c, fiber.Map{
 		"user": fiber.Map{
-			"id":     res.User.ID,
-			"email":  res.User.Email,
-			"status": res.User.Status,
-			"handle": res.User.Profile.Handle,
+			"id":       res.User.ID,
+			"email":    res.User.Email,
+			"status":   res.User.Status,
+			"username": res.User.Profile.Username,
 		},
 		"expires_at": res.ExpiresAt,
 	})
@@ -74,17 +74,17 @@ func (h *AuthHandler) Login(c *fiber.Ctx) error {
 		return MapAuthError(c, err)
 	}
 
-	handle := ""
+	username := ""
 	if res.User.Profile != nil {
-		handle = res.User.Profile.Handle
+		username = res.User.Profile.Username
 	}
 	SetSessionCookie(c, middleware.UserSessionCookie, res.RawToken, res.ExpiresAt)
 	return utils.OK(c, fiber.Map{
 		"user": fiber.Map{
-			"id":     res.User.ID,
-			"email":  res.User.Email,
-			"status": res.User.Status,
-			"handle": handle,
+			"id":       res.User.ID,
+			"email":    res.User.Email,
+			"status":   res.User.Status,
+			"username": username,
 		},
 		"expires_at": res.ExpiresAt,
 	})

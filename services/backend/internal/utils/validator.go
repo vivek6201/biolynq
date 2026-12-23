@@ -12,8 +12,8 @@ import (
 )
 
 var (
-	handlePattern = regexp.MustCompile(`^[a-z0-9_-]{3,32}$`)
-	validate      = newValidator()
+	usernamePattern = regexp.MustCompile(`^[a-z0-9_-]{3,32}$`)
+	validate        = newValidator()
 )
 
 func newValidator() *validator.Validate {
@@ -28,8 +28,8 @@ func newValidator() *validator.Validate {
 		return name
 	})
 
-	_ = v.RegisterValidation("handle", func(fl validator.FieldLevel) bool {
-		return handlePattern.MatchString(strings.ToLower(strings.TrimSpace(fl.Field().String())))
+	_ = v.RegisterValidation("username", func(fl validator.FieldLevel) bool {
+		return usernamePattern.MatchString(strings.ToLower(strings.TrimSpace(fl.Field().String())))
 	})
 
 	return v
@@ -84,7 +84,7 @@ func formatValidationError(fe validator.FieldError) string {
 		return fmt.Sprintf("must be at most %s characters", fe.Param())
 	case "url":
 		return "must be a valid URL"
-	case "handle":
+	case "username":
 		return "must be 3-32 lowercase letters, numbers, _ or -"
 	default:
 		return fmt.Sprintf("failed %s validation", fe.Tag())

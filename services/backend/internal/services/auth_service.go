@@ -19,15 +19,10 @@ var (
 	ErrInvalidCredentials = errors.New("invalid email or password")
 	ErrAccountSuspended   = errors.New("account is suspended")
 	ErrUnauthenticated    = errors.New("unauthenticated")
-	ErrInvalidInput       = errors.New("invalid input")
-	ErrEmailOrHandleTaken = errors.New("email or handle is already taken")
+	ErrInvalidInput         = errors.New("invalid input")
+	ErrUsernameNotAvailable = errors.New("username not available")
+	ErrEmailOrUsernameTaken = errors.New("email or username is already taken")
 )
-
-var reservedHandles = map[string]struct{}{
-	"admin": {}, "api": {}, "auth": {}, "dashboard": {}, "login": {},
-	"register": {}, "logout": {}, "healthz": {}, "readyz": {}, "metrics": {},
-	"s": {}, "l": {}, "r": {}, "forms": {}, "settings": {},
-}
 
 const defaultSessionTTL = 7 * 24 * time.Hour
 
@@ -43,7 +38,7 @@ type ClientMeta struct {
 type RegisterInput struct {
 	Email       string `json:"email" validate:"required,email,max=255"`
 	Password    string `json:"password" validate:"required,min=8,max=128"`
-	Handle      string `json:"handle" validate:"required,handle"`
+	Username    string `json:"username" validate:"required,username"`
 	DisplayName string `json:"display_name" validate:"omitempty,max=120"`
 }
 
@@ -65,7 +60,7 @@ type UserPrincipal struct {
 	UserID    uuid.UUID `json:"user_id"`
 	SessionID uuid.UUID `json:"session_id"`
 	Email     string    `json:"email"`
-	Handle    string    `json:"handle"`
+	Username  string    `json:"username"`
 	ExpiresAt time.Time `json:"expires_at"`
 }
 
@@ -73,6 +68,7 @@ type UserPrincipal struct {
 type AuthService struct {
 	users      repository.UserRepository
 	sessions   repository.SessionRepository
+	profiles   repository.ProfileRepository
 	cache      redisadapter.Store
 	keys       redisadapter.Keys
 	sessionTTL time.Duration
@@ -82,11 +78,13 @@ type AuthService struct {
 func NewAuthService(
 	users repository.UserRepository,
 	sessions repository.SessionRepository,
+	profiles repository.ProfileRepository,
 	cache redisadapter.Store,
 ) *AuthService {
 	return &AuthService{
 		users:      users,
 		sessions:   sessions,
+		profiles:   profiles,
 		cache:      cache,
 		sessionTTL: defaultSessionTTL,
 	}
@@ -95,17 +93,23 @@ func NewAuthService(
 // Register creates a new User + default Profile transactionally and opens a session.
 func (s *AuthService) Register(ctx context.Context, in RegisterInput, meta ClientMeta) (*AuthResult, error) {
 	in.Email = strings.ToLower(strings.TrimSpace(in.Email))
-	in.Handle = strings.ToLower(strings.TrimSpace(in.Handle))
+	in.Username = strings.ToLower(strings.TrimSpace(in.Username))
 	in.DisplayName = strings.TrimSpace(in.DisplayName)
 	if in.DisplayName == "" {
-		in.DisplayName = in.Handle
+		in.DisplayName = in.Username
 	}
 
 	if errs := utils.ValidateStruct(&in); errs != nil {
 		return nil, fmt.Errorf("%w: %v", ErrInvalidInput, errs)
 	}
-	if _, reserved := reservedHandles[in.Handle]; reserved {
-		return nil, fmt.Errorf("%w: handle is reserved", ErrInvalidInput)
+	if s.profiles != nil {
+		exists, err := s.profiles.ExistsByUsername(ctx, in.Username)
+		if err != nil {
+			return nil, err
+		}
+		if exists {
+			return nil, ErrUsernameNotAvailable
+		}
 	}
 
 	pwHash, err := HashPassword(in.Password)
@@ -119,14 +123,14 @@ func (s *AuthService) Register(ctx context.Context, in RegisterInput, meta Clien
 		Status:       models.UserStatusActive,
 	}
 	profile := &models.Profile{
-		Handle:      in.Handle,
+		Username:    in.Username,
 		DisplayName: in.DisplayName,
 		IsPublished: true,
 	}
 
 	if err := s.users.CreateWithProfile(ctx, user, profile); err != nil {
 		if errors.Is(err, repository.ErrConflict) {
-			return nil, ErrEmailOrHandleTaken
+			return nil, ErrEmailOrUsernameTaken
 		}
 		return nil, err
 	}
@@ -205,16 +209,16 @@ func (s *AuthService) Authenticate(ctx context.Context, rawToken string) (*UserP
 		return nil, ErrUnauthenticated
 	}
 
-	handle := ""
+	username := ""
 	if user.Profile != nil {
-		handle = user.Profile.Handle
+		username = user.Profile.Username
 	}
 
 	principal := &UserPrincipal{
 		UserID:    user.ID,
 		SessionID: sess.ID,
 		Email:     user.Email,
-		Handle:    handle,
+		Username:  username,
 		ExpiresAt: sess.ExpiresAt,
 	}
 
@@ -279,16 +283,16 @@ func (s *AuthService) issueSession(ctx context.Context, user *models.User, meta 
 		return "", time.Time{}, err
 	}
 
-	handle := ""
+	username := ""
 	if user.Profile != nil {
-		handle = user.Profile.Handle
+		username = user.Profile.Username
 	}
 
 	principal := &UserPrincipal{
 		UserID:    user.ID,
 		SessionID: sess.ID,
 		Email:     user.Email,
-		Handle:    handle,
+		Username:  username,
 		ExpiresAt: expiresAt,
 	}
 	writeCachedJSON(ctx, s.cache, s.keys.Build("sess", "user", tokenHash), principal, s.sessionTTL)

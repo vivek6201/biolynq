@@ -58,7 +58,7 @@ func MapAuthError(c *fiber.Ctx, err error) error {
 	switch {
 	case errors.Is(err, services.ErrInvalidInput):
 		return utils.FailMessage(c, fiber.StatusBadRequest, "INVALID_INPUT", err.Error())
-	case errors.Is(err, services.ErrEmailOrHandleTaken):
+	case errors.Is(err, services.ErrUsernameNotAvailable), errors.Is(err, services.ErrEmailOrUsernameTaken):
 		return utils.FailMessage(c, fiber.StatusConflict, "CONFLICT", err.Error())
 	case errors.Is(err, services.ErrInvalidCredentials):
 		return utils.FailMessage(c, fiber.StatusUnauthorized, "INVALID_CREDENTIALS", err.Error())

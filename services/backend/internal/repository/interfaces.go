@@ -16,6 +16,11 @@ type UserRepository interface {
 	FindByID(ctx context.Context, id uuid.UUID) (*models.User, error)
 }
 
+// ProfileRepository defines persistence operations for public creator profiles.
+type ProfileRepository interface {
+	ExistsByUsername(ctx context.Context, username string) (bool, error)
+}
+
 // SessionRepository defines persistence operations for user sessions.
 type SessionRepository interface {
 	Create(ctx context.Context, session *models.Session) error
