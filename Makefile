@@ -5,7 +5,7 @@ BACKEND_DIR := services/backend
 ATLAS_CONFIG := file://infra/atlas/atlas.hcl
 ATLAS_ENV ?= local
 
-.PHONY: help api-dev worker-dev api-build api-test api-lint api-vet api-tidy \
+.PHONY: help api-dev worker-dev api-build api-test api-lint api-vet api-tidy seed-admin \
 	db-diff db-apply db-status db-validate db-lint
 
 help: ## Show available Make targets
@@ -43,6 +43,9 @@ api-vet: ## Run go vet in services/backend
 
 api-tidy: ## Tidy Go module dependencies
 	cd $(BACKEND_DIR) && go mod tidy
+
+seed-admin: ## Seed initial super_admin (override with SEED_ADMIN_EMAIL/PASSWORD/NAME)
+	cd $(BACKEND_DIR) && go run ./cmd/seed
 
 # --- Atlas Migrations (infra/atlas) ---
 
