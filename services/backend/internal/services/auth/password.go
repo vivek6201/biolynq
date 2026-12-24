@@ -21,6 +21,14 @@ const (
 	argonKeyLen      uint32 = 32
 )
 
+// argonSem caps concurrent Argon2id evaluations so login bursts cannot OOM small containers.
+var argonSem = make(chan struct{}, 4)
+
+func acquireArgon() func() {
+	argonSem <- struct{}{}
+	return func() { <-argonSem }
+}
+
 // HashPassword hashes a plaintext password with Argon2id and a random 16-byte salt.
 func HashPassword(password string) (string, error) {
 	salt := make([]byte, argonSaltLen)
@@ -28,7 +36,9 @@ func HashPassword(password string) (string, error) {
 		return "", fmt.Errorf("generate salt: %w", err)
 	}
 
+	release := acquireArgon()
 	hash := argon2.IDKey([]byte(password), salt, argonIterations, argonMemory, argonParallelism, argonKeyLen)
+	release()
 	b64Salt := base64.RawStdEncoding.EncodeToString(salt)
 	b64Hash := base64.RawStdEncoding.EncodeToString(hash)
 
@@ -59,7 +69,9 @@ func VerifyPassword(password, encoded string) (bool, error) {
 	}
 
 	keyLen := uint32(len(expectedHash))
+	release := acquireArgon()
 	actualHash := argon2.IDKey([]byte(password), salt, iterations, memory, parallelism, keyLen)
+	release()
 	return subtle.ConstantTimeCompare(actualHash, expectedHash) == 1, nil
 }
 

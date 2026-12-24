@@ -21,28 +21,44 @@ import (
 
 const DeviceCookieName = "biolynq_did"
 
+// dualSlidingWindowLua checks both device and IP sliding windows in a single Redis round-trip.
 var slidingWindowLua = goredis.NewScript(`
-local key = KEYS[1]
 local now = tonumber(ARGV[1])
 local window = tonumber(ARGV[2])
-local limit = tonumber(ARGV[3])
-local member = ARGV[4]
+local dev_limit = tonumber(ARGV[3])
+local ip_limit = tonumber(ARGV[4])
+local member = ARGV[5]
 
-redis.call("ZREMRANGEBYSCORE", key, 0, now - window)
-local count = redis.call("ZCARD", key)
+local limits = {dev_limit, ip_limit}
+local counts = {}
 
-if count >= limit then
-	local oldest = redis.call("ZRANGE", key, 0, 0, "WITHSCORES")
-	local retry_ms = window
-	if #oldest >= 2 then
-		retry_ms = math.max(1, (tonumber(oldest[2]) + window) - now)
+for i = 1, 2 do
+	local key = KEYS[i]
+	redis.call("ZREMRANGEBYSCORE", key, 0, now - window)
+	local count = redis.call("ZCARD", key)
+	if count >= limits[i] then
+		local oldest = redis.call("ZRANGE", key, 0, 0, "WITHSCORES")
+		local retry_ms = window
+		if #oldest >= 2 then
+			retry_ms = math.max(1, (tonumber(oldest[2]) + window) - now)
+		end
+		return {0, 0, retry_ms}
 	end
-	return {0, 0, retry_ms}
+	counts[i] = count
 end
 
-redis.call("ZADD", key, now, member)
-redis.call("PEXPIRE", key, window)
-return {1, limit - count - 1, 0}
+local min_remaining = dev_limit
+for i = 1, 2 do
+	local key = KEYS[i]
+	redis.call("ZADD", key, now, member)
+	redis.call("PEXPIRE", key, window)
+	local rem = limits[i] - counts[i] - 1
+	if rem < min_remaining then
+		min_remaining = rem
+	end
+end
+
+return {1, min_remaining, 0}
 `)
 
 // RateLimitPolicy defines dual IP + Device rate limits for a route group.
@@ -76,44 +92,31 @@ func RateLimit(store *cache.Client, p RateLimitPolicy) fiber.Handler {
 		winMs := p.Window.Milliseconds()
 		reqID := utils.ResponseID(c)
 
-		checks := []struct {
-			key   string
-			limit int
-		}{
-			{devKey, p.DeviceLimit},
-			{ipKey, p.IPLimit},
+		res, err := slidingWindowLua.Run(
+			c.UserContext(),
+			store.Raw,
+			[]string{devKey, ipKey},
+			nowMs,
+			winMs,
+			p.DeviceLimit,
+			p.IPLimit,
+			fmt.Sprintf("%d-%s", nowMs, reqID),
+		).Int64Slice()
+		if err != nil {
+			if p.FailClosed {
+				return utils.FailMessage(c, fiber.StatusServiceUnavailable, "RATE_LIMITER_UNAVAILABLE", "service temporarily unavailable")
+			}
+			return c.Next()
 		}
 
-		minRemaining := p.DeviceLimit
-		for _, chk := range checks {
-			res, err := slidingWindowLua.Run(
-				c.UserContext(),
-				store.Raw,
-				[]string{chk.key},
-				nowMs,
-				winMs,
-				chk.limit,
-				fmt.Sprintf("%d-%s", nowMs, reqID),
-			).Int64Slice()
-			if err != nil {
-				if p.FailClosed {
-					return utils.FailMessage(c, fiber.StatusServiceUnavailable, "RATE_LIMITER_UNAVAILABLE", "service temporarily unavailable")
-				}
-				return c.Next()
-			}
-
-			allowed, remaining, retryAfterMs := res[0] == 1, int(res[1]), res[2]
-			if !allowed {
-				retrySec := int(math.Ceil(float64(retryAfterMs) / 1000.0))
-				c.Set("Retry-After", strconv.Itoa(retrySec))
-				c.Set("X-RateLimit-Remaining", "0")
-				return utils.FailMessage(c, fiber.StatusTooManyRequests, "RATE_LIMITED", "too many requests", fiber.Map{
-					"retry_after": retrySec,
-				})
-			}
-			if remaining < minRemaining {
-				minRemaining = remaining
-			}
+		allowed, minRemaining, retryAfterMs := res[0] == 1, int(res[1]), res[2]
+		if !allowed {
+			retrySec := int(math.Ceil(float64(retryAfterMs) / 1000.0))
+			c.Set("Retry-After", strconv.Itoa(retrySec))
+			c.Set("X-RateLimit-Remaining", "0")
+			return utils.FailMessage(c, fiber.StatusTooManyRequests, "RATE_LIMITED", "too many requests", fiber.Map{
+				"retry_after": retrySec,
+			})
 		}
 
 		c.Set("X-RateLimit-Limit", strconv.Itoa(p.DeviceLimit))

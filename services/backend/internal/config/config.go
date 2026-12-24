@@ -2,8 +2,10 @@ package config
 
 import (
 	"fmt"
+	"log/slog"
 	"os"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/joho/godotenv"
@@ -43,6 +45,12 @@ func Load() (*Config, error) {
 
 	if cfg.DatabaseURL == "" {
 		return nil, fmt.Errorf("DATABASE_URL is required")
+	}
+	if cfg.SessionSecret == "" {
+		if strings.EqualFold(os.Getenv("ENV"), "production") {
+			return nil, fmt.Errorf("SESSION_SECRET is required in production")
+		}
+		slog.Warn("SESSION_SECRET is not set; cookie signing and daily IP salt fallbacks are active (dev only)")
 	}
 
 	return cfg, nil

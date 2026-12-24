@@ -37,6 +37,9 @@ func ResponseCache(store *cache.Cache, cfg ResponseCacheConfig) fiber.Handler {
 	var keys cache.Keys
 
 	return func(c *fiber.Ctx) error {
+		if store == nil {
+			return c.Next()
+		}
 		method := c.Method()
 		if method != http.MethodGet && method != http.MethodHead {
 			return c.Next()

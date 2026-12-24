@@ -16,7 +16,10 @@ import (
 	"github.com/vivek6201/biolynq/internal/utils"
 )
 
-const defaultAdminSessionTTL = 12 * time.Hour
+const (
+	defaultAdminSessionTTL = 12 * time.Hour
+	adminSessionCacheTTL   = 5 * time.Minute
+)
 
 // AdminPrincipal represents an authenticated internal administrator.
 type AdminPrincipal struct {
@@ -113,7 +116,7 @@ func (s *AdminAuthService) Login(ctx context.Context, in LoginInput, meta Client
 		Role:      admin.Role,
 		ExpiresAt: expiresAt,
 	}
-	shared.WriteCachedJSON(ctx, s.cache, s.keys.Build("sess", "admin", tokenHash), principal, s.sessionTTL)
+	shared.WriteCachedJSON(ctx, s.cache, s.keys.Build("sess", "admin", tokenHash), principal, adminSessionCacheTTL)
 
 	return &AdminAuthResult{
 		Admin:     admin,
@@ -157,7 +160,11 @@ func (s *AdminAuthService) Authenticate(ctx context.Context, rawToken string) (*
 		Role:      admin.Role,
 		ExpiresAt: sess.ExpiresAt,
 	}
-	shared.WriteCachedJSON(ctx, s.cache, cacheKey, principal, time.Until(sess.ExpiresAt))
+	cacheTTL := time.Until(sess.ExpiresAt)
+	if cacheTTL > adminSessionCacheTTL {
+		cacheTTL = adminSessionCacheTTL
+	}
+	shared.WriteCachedJSON(ctx, s.cache, cacheKey, principal, cacheTTL)
 	_ = s.sessions.Touch(ctx, sess.ID, now)
 
 	return principal, nil
