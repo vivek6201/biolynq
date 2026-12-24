@@ -34,6 +34,7 @@ type Publisher interface {
 type Consumer interface {
 	EnsureGroup(ctx context.Context, streamName, group string) error
 	ReadGroup(ctx context.Context, streamName, group, consumer string, count int64, block time.Duration) ([]Message, error)
+	ReadPending(ctx context.Context, streamName, group, consumer string, count int64) ([]Message, error)
 	Ack(ctx context.Context, streamName, group string, ids ...string) error
 }
 
@@ -146,6 +147,37 @@ func (s *RedisStream) ReadGroup(
 		Streams:  []string{StreamKey(streamName), ">"},
 		Count:    count,
 		Block:    block,
+	}).Result()
+	if err != nil {
+		if err == goredis.Nil {
+			return nil, nil
+		}
+		return nil, err
+	}
+
+	var out []Message
+	for _, st := range streams {
+		for _, m := range st.Messages {
+			out = append(out, Message{ID: m.ID, Values: m.Values})
+		}
+	}
+	return out, nil
+}
+
+// ReadPending reads unacknowledged pending messages owned by this consumer (for crash recovery).
+func (s *RedisStream) ReadPending(
+	ctx context.Context,
+	streamName, group, consumer string,
+	count int64,
+) ([]Message, error) {
+	if s == nil || s.rdb == nil {
+		return nil, nil
+	}
+	streams, err := s.rdb.XReadGroup(ctx, &goredis.XReadGroupArgs{
+		Group:    group,
+		Consumer: consumer,
+		Streams:  []string{StreamKey(streamName), "0"},
+		Count:    count,
 	}).Result()
 	if err != nil {
 		if err == goredis.Nil {
