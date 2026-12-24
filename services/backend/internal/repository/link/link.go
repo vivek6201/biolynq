@@ -144,17 +144,26 @@ func (r *gormBioLinkRepo) Delete(ctx context.Context, id, profileID uuid.UUID) e
 }
 
 func (r *gormBioLinkRepo) Reorder(ctx context.Context, profileID uuid.UUID, orderedIDs []uuid.UUID) error {
+	if len(orderedIDs) == 0 {
+		return nil
+	}
 	return r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		caseExpr := "CASE id"
+		args := make([]any, 0, len(orderedIDs)*2+1)
 		for idx, id := range orderedIDs {
-			res := tx.Model(&models.BioLink{}).
-				Where("id = ? AND profile_id = ?", id, profileID).
-				Update("position", idx)
-			if res.Error != nil {
-				return res.Error
-			}
-			if res.RowsAffected == 0 {
-				return dberr.ErrNotFound
-			}
+			caseExpr += " WHEN ? THEN ?::int"
+			args = append(args, id, idx)
+		}
+		caseExpr += " END"
+
+		res := tx.Model(&models.BioLink{}).
+			Where("profile_id = ? AND id IN ?", profileID, orderedIDs).
+			Update("position", gorm.Expr(caseExpr, args...))
+		if res.Error != nil {
+			return res.Error
+		}
+		if res.RowsAffected != int64(len(orderedIDs)) {
+			return dberr.ErrNotFound
 		}
 		return nil
 	})

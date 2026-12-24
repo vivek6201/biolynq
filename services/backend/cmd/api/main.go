@@ -14,9 +14,11 @@ import (
 	"github.com/vivek6201/biolynq/internal/adapters/stream"
 	"github.com/vivek6201/biolynq/internal/config"
 	"github.com/vivek6201/biolynq/internal/db"
+	analyticsrepo "github.com/vivek6201/biolynq/internal/repository/analytics"
 	authrepo "github.com/vivek6201/biolynq/internal/repository/auth"
 	linkrepo "github.com/vivek6201/biolynq/internal/repository/link"
 	profilerepo "github.com/vivek6201/biolynq/internal/repository/profile"
+	analyticssvc "github.com/vivek6201/biolynq/internal/services/analytics"
 	authsvc "github.com/vivek6201/biolynq/internal/services/auth"
 	linksvc "github.com/vivek6201/biolynq/internal/services/link"
 	profilesvc "github.com/vivek6201/biolynq/internal/services/profile"
@@ -69,6 +71,7 @@ func main() {
 	shortLinkRepo := linkrepo.NewShortLinkRepository(gdb)
 	adminRepo := authrepo.NewAdminRepository(gdb)
 	adminSessionRepo := authrepo.NewAdminSessionRepository(gdb)
+	analyticsRepo := analyticsrepo.NewRepository(gdb)
 
 	// Services
 	streamAdapter := stream.NewRedisStream(cacheClient.Raw)
@@ -79,15 +82,17 @@ func main() {
 	shortenerSvc := shortenersvc.NewShortenerService(shortLinkRepo, cacheStore)
 	linkSvc := linksvc.NewLinkService(bioLinkRepo, profileRepo, shortenerSvc, cacheStore)
 	redirectSvc := redirectsvc.NewRedirectService(shortLinkRepo, bioLinkRepo, cacheStore, clickPub)
+	analyticsSvc := analyticssvc.NewAnalyticsService(analyticsRepo, profileRepo, bioLinkRepo, shortLinkRepo, cacheStore)
 
 	// HTTP Adapter
 	app := router.New(router.Dependencies{
 		Health:        handler.NewHealthHandler(gdb, cacheClient),
 		Auth:          handler.NewAuthHandler(authSvc),
 		AdminAuth:     handler.NewAdminAuthHandler(adminAuthSvc),
-		Profile:       handler.NewProfileHandler(profileSvc),
+		Profile:       handler.NewProfileHandler(profileSvc).WithTracker(redirectSvc),
 		Link:          handler.NewLinkHandler(linkSvc, shortenerSvc),
 		Redirect:      handler.NewRedirectHandler(redirectSvc),
+		Analytics:     handler.NewAnalyticsHandler(analyticsSvc),
 		AuthService:   authSvc,
 		AdminService:  adminAuthSvc,
 		CacheClient:   cacheClient,

@@ -2,6 +2,7 @@ package handler
 
 import (
 	"errors"
+	"strings"
 
 	"github.com/gofiber/fiber/v2"
 	"github.com/google/uuid"
@@ -52,13 +53,14 @@ func (h *RedirectHandler) RedirectBioLink(c *fiber.Ctx) error {
 }
 
 func extractClickMeta(c *fiber.Ctx) redirectsvc.ClickRequestMeta {
+	// Clone strings so fasthttp buffer reuse cannot mutate queued async telemetry events.
 	return redirectsvc.ClickRequestMeta{
-		RawIP:       c.IP(),
-		UserAgent:   c.Get(fiber.HeaderUserAgent),
-		Referer:     c.Get(fiber.HeaderReferer),
-		UTMSource:   c.Query("utm_source"),
-		UTMMedium:   c.Query("utm_medium"),
-		UTMCampaign: c.Query("utm_campaign"),
+		RawIP:       strings.Clone(c.IP()),
+		UserAgent:   strings.Clone(c.Get(fiber.HeaderUserAgent)),
+		Referer:     strings.Clone(c.Get(fiber.HeaderReferer)),
+		UTMSource:   strings.Clone(c.Query("utm_source")),
+		UTMMedium:   strings.Clone(c.Query("utm_medium")),
+		UTMCampaign: strings.Clone(c.Query("utm_campaign")),
 	}
 }
 

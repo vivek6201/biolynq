@@ -4,21 +4,30 @@ import (
 	"errors"
 
 	"github.com/gofiber/fiber/v2"
+	"github.com/google/uuid"
 
 	"github.com/vivek6201/biolynq/internal/adapters/http/middleware"
 	profilesvc "github.com/vivek6201/biolynq/internal/services/profile"
+	redirectsvc "github.com/vivek6201/biolynq/internal/services/redirect"
 	"github.com/vivek6201/biolynq/internal/shared"
 	"github.com/vivek6201/biolynq/internal/utils"
 )
 
 // ProfileHandler serves creator profile and public bio page HTTP endpoints.
 type ProfileHandler struct {
-	profiles *profilesvc.ProfileService
+	profiles  *profilesvc.ProfileService
+	redirects *redirectsvc.RedirectService
 }
 
 // NewProfileHandler constructs a ProfileHandler.
 func NewProfileHandler(profiles *profilesvc.ProfileService) *ProfileHandler {
 	return &ProfileHandler{profiles: profiles}
+}
+
+// WithTracker attaches a RedirectService so public profile views emit profile_view telemetry.
+func (h *ProfileHandler) WithTracker(r *redirectsvc.RedirectService) *ProfileHandler {
+	h.redirects = r
+	return h
 }
 
 // GetMe returns the authenticated creator's profile.
@@ -60,6 +69,9 @@ func (h *ProfileHandler) GetPublic(c *fiber.Ctx) error {
 	profile, err := h.profiles.GetPublicProfile(c.UserContext(), username)
 	if err != nil {
 		return mapProfileError(c, err)
+	}
+	if h.redirects != nil && profile.OwnerUserID != uuid.Nil {
+		h.redirects.TrackProfileView(c.UserContext(), profile.ID, profile.OwnerUserID, extractClickMeta(c))
 	}
 	return utils.OK(c, profile)
 }

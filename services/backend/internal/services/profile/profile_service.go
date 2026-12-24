@@ -46,6 +46,7 @@ type PublicBioLink struct {
 // PublicProfile is the public-facing projection of a published bio page.
 type PublicProfile struct {
 	ID          uuid.UUID       `json:"id"`
+	OwnerUserID uuid.UUID       `json:"-"` // kept in cache for profile_view telemetry; never exposed in JSON
 	Username    string          `json:"username"`
 	DisplayName string          `json:"display_name"`
 	Bio         string          `json:"bio"`
@@ -155,6 +156,13 @@ func (s *ProfileService) UpdateMyProfile(ctx context.Context, userID uuid.UUID, 
 	return profile, nil
 }
 
+// cachedPublicProfile includes owner_user_id so Redis cache hits still support profile_view telemetry
+// without ever leaking owner_user_id in public HTTP JSON responses.
+type cachedPublicProfile struct {
+	PublicProfile
+	OwnerUserID uuid.UUID `json:"owner_user_id"`
+}
+
 // GetPublicProfile returns a published bio page by username, using cache + singleflight when configured.
 func (s *ProfileService) GetPublicProfile(ctx context.Context, username string) (*PublicProfile, error) {
 	normalized := strings.ToLower(strings.TrimSpace(username))
@@ -162,18 +170,22 @@ func (s *ProfileService) GetPublicProfile(ctx context.Context, username string) 
 		return nil, shared.ErrProfileNotFound
 	}
 
-	loader := func(loadCtx context.Context) (PublicProfile, error) {
+	loader := func(loadCtx context.Context) (cachedPublicProfile, error) {
 		profile, err := s.profiles.FindPublicByUsername(loadCtx, normalized)
 		if err != nil {
 			if errors.Is(err, dberr.ErrNotFound) {
-				return PublicProfile{}, cache.ErrCacheNotFound
+				return cachedPublicProfile{}, cache.ErrCacheNotFound
 			}
-			return PublicProfile{}, err
+			return cachedPublicProfile{}, err
 		}
-		return toPublicProfile(profile), nil
+		pub := toPublicProfile(profile)
+		return cachedPublicProfile{
+			PublicProfile: pub,
+			OwnerUserID:   pub.OwnerUserID,
+		}, nil
 	}
 
-	var out PublicProfile
+	var out cachedPublicProfile
 	var err error
 	if s.cache != nil {
 		key := s.keys.Build("pub", "profile", normalized)
@@ -187,7 +199,9 @@ func (s *ProfileService) GetPublicProfile(ctx context.Context, username string) 
 		}
 		return nil, err
 	}
-	return &out, nil
+	result := out.PublicProfile
+	result.OwnerUserID = out.OwnerUserID
+	return &result, nil
 }
 
 func (s *ProfileService) invalidatePublicCache(ctx context.Context, usernames ...string) {
@@ -233,6 +247,7 @@ func toPublicProfile(p *models.Profile) PublicProfile {
 
 	return PublicProfile{
 		ID:          p.ID,
+		OwnerUserID: p.UserID,
 		Username:    p.Username,
 		DisplayName: p.DisplayName,
 		Bio:         p.Bio,

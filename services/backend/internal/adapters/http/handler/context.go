@@ -15,15 +15,15 @@ import (
 
 // ClientMeta extracts device and network metadata from an incoming Fiber request.
 func ClientMeta(c *fiber.Ctx) authsvc.ClientMeta {
-	did := strings.TrimSpace(c.Cookies(middleware.DeviceCookieName))
+	did := strings.Clone(strings.TrimSpace(c.Cookies(middleware.DeviceCookieName)))
 	if did == "" {
-		did = strings.TrimSpace(c.Get("X-Device-ID"))
+		did = strings.Clone(strings.TrimSpace(c.Get("X-Device-ID")))
 	}
 	return authsvc.ClientMeta{
 		DeviceID:   did,
-		DeviceName: strings.TrimSpace(c.Get("X-Device-Name")),
-		IPAddress:  c.IP(),
-		UserAgent:  c.Get(fiber.HeaderUserAgent),
+		DeviceName: strings.Clone(strings.TrimSpace(c.Get("X-Device-Name"))),
+		IPAddress:  strings.Clone(c.IP()),
+		UserAgent:  strings.Clone(c.Get(fiber.HeaderUserAgent)),
 	}
 }
 

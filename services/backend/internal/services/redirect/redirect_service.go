@@ -6,6 +6,7 @@ import (
 	"log/slog"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/google/uuid"
@@ -57,10 +58,11 @@ type RedirectService struct {
 	keys       cache.Keys
 	publisher  ClickEventPublisher
 
-	clickCh chan models.RawClickEvent
-	wg      sync.WaitGroup
-	mu      sync.RWMutex
-	closed  bool
+	clickCh       chan models.RawClickEvent
+	droppedClicks atomic.Uint64
+	wg            sync.WaitGroup
+	mu            sync.RWMutex
+	closed        bool
 }
 
 // NewRedirectService constructs a RedirectService and starts its regulated batch workers.
@@ -188,8 +190,23 @@ func (s *RedirectService) TrackClick(_ context.Context, target *RedirectTarget, 
 	select {
 	case s.clickCh <- ev:
 	default:
-		slog.Warn("click telemetry queue full, dropping event", "target_type", ev.TargetType, "target_id", ev.TargetID)
+		dropped := s.droppedClicks.Add(1)
+		slog.Warn("click telemetry queue full, dropping event", "target_type", ev.TargetType, "target_id", ev.TargetID, "dropped_total", dropped)
 	}
+}
+
+// TrackProfileView enqueues a non-blocking profile_view telemetry event.
+func (s *RedirectService) TrackProfileView(ctx context.Context, profileID, ownerUserID uuid.UUID, meta ClickRequestMeta) {
+	s.TrackClick(ctx, &RedirectTarget{
+		TargetType:  models.AnalyticsTargetProfileView,
+		TargetID:    profileID,
+		OwnerUserID: ownerUserID,
+	}, meta)
+}
+
+// DroppedClicks returns the total number of telemetry events dropped due to queue saturation.
+func (s *RedirectService) DroppedClicks() uint64 {
+	return s.droppedClicks.Load()
 }
 
 // Close stops accepting new async jobs and waits for all queued click batches to flush.
