@@ -67,6 +67,9 @@ func (r *gormUserRepo) FindByID(ctx context.Context, id uuid.UUID) (*models.User
 }
 
 func mapPGError(err error) error {
+	if err == nil {
+		return nil
+	}
 	var pgErr *pgconn.PgError
 	if errors.As(err, &pgErr) && pgErr.Code == "23505" {
 		return ErrConflict

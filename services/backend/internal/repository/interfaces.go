@@ -24,6 +24,29 @@ type ProfileRepository interface {
 	Update(ctx context.Context, profile *models.Profile) error
 }
 
+// BioLinkRepository defines persistence operations for creator bio links.
+type BioLinkRepository interface {
+	ListByProfileID(ctx context.Context, profileID uuid.UUID) ([]models.BioLink, error)
+	CountByProfileID(ctx context.Context, profileID uuid.UUID) (int64, error)
+	FindByIDAndProfile(ctx context.Context, id, profileID uuid.UUID) (*models.BioLink, error)
+	Create(ctx context.Context, link *models.BioLink) error
+	CreateWithShortLink(ctx context.Context, link *models.BioLink, shortLink *models.ShortLink) error
+	Update(ctx context.Context, link *models.BioLink) error
+	Delete(ctx context.Context, id, profileID uuid.UUID) error
+	Reorder(ctx context.Context, profileID uuid.UUID, orderedIDs []uuid.UUID) error
+}
+
+// ShortLinkRepository defines persistence operations for shortened URLs.
+type ShortLinkRepository interface {
+	ExistsByCode(ctx context.Context, code string) (bool, error)
+	ListByUserID(ctx context.Context, userID uuid.UUID) ([]models.ShortLink, error)
+	FindByIDAndUser(ctx context.Context, id, userID uuid.UUID) (*models.ShortLink, error)
+	FindByCode(ctx context.Context, code string) (*models.ShortLink, error)
+	Create(ctx context.Context, shortLink *models.ShortLink) error
+	Update(ctx context.Context, shortLink *models.ShortLink) error
+	Delete(ctx context.Context, id, userID uuid.UUID) error
+}
+
 // SessionRepository defines persistence operations for user sessions.
 type SessionRepository interface {
 	Create(ctx context.Context, session *models.Session) error

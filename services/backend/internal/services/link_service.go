@@ -1,0 +1,266 @@
+package services
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"strings"
+
+	"github.com/google/uuid"
+
+	"github.com/vivek6201/biolynq/internal/adapters/cache"
+	"github.com/vivek6201/biolynq/internal/models"
+	"github.com/vivek6201/biolynq/internal/repository"
+	"github.com/vivek6201/biolynq/internal/utils"
+)
+
+var ErrBioLinkNotFound = errors.New("bio link not found")
+
+// CreateBioLinkInput holds fields to create a bio link, optionally converting it to a short link.
+type CreateBioLinkInput struct {
+	Title          string          `json:"title" validate:"required,min=1,max=160"`
+	URL            string          `json:"url" validate:"required,max=2048"`
+	Shorten        bool            `json:"shorten"`
+	Alias          string          `json:"alias" validate:"omitempty,min=3,max=32"`
+	DeepLinkConfig json.RawMessage `json:"deep_link_config"`
+}
+
+// UpdateBioLinkInput holds partial updates for an existing bio link.
+type UpdateBioLinkInput struct {
+	Title          *string         `json:"title" validate:"omitempty,min=1,max=160"`
+	URL            *string         `json:"url" validate:"omitempty,max=2048"`
+	IsActive       *bool           `json:"is_active"`
+	DeepLinkConfig json.RawMessage `json:"deep_link_config"`
+}
+
+// LinkService manages creator bio links and delegates short-link creation to ShortenerService on demand.
+type LinkService struct {
+	bioLinks  repository.BioLinkRepository
+	profiles  repository.ProfileRepository
+	shortener *ShortenerService
+	cache     cache.Store
+	keys      cache.Keys
+}
+
+// NewLinkService constructs a LinkService.
+func NewLinkService(
+	bioLinks repository.BioLinkRepository,
+	profiles repository.ProfileRepository,
+	shortener *ShortenerService,
+	store cache.Store,
+) *LinkService {
+	return &LinkService{
+		bioLinks:  bioLinks,
+		profiles:  profiles,
+		shortener: shortener,
+		cache:     store,
+	}
+}
+
+// ListBioLinks lists all bio links for the authenticated user's profile.
+func (s *LinkService) ListBioLinks(ctx context.Context, userID uuid.UUID) ([]models.BioLink, error) {
+	profile, err := s.profiles.FindByUserID(ctx, userID)
+	if err != nil {
+		if errors.Is(err, repository.ErrNotFound) {
+			return nil, ErrProfileNotFound
+		}
+		return nil, err
+	}
+	return s.bioLinks.ListByProfileID(ctx, profile.ID)
+}
+
+// CreateBioLink creates a bio link and, when Shorten is true, calls ShortenerService
+// to atomically create and attach a ShortLink.
+func (s *LinkService) CreateBioLink(ctx context.Context, userID uuid.UUID, in CreateBioLinkInput) (*models.BioLink, error) {
+	in.Title = strings.TrimSpace(in.Title)
+	in.URL = strings.TrimSpace(in.URL)
+	in.Alias = strings.TrimSpace(in.Alias)
+
+	if errs := utils.ValidateStruct(&in); errs != nil {
+		return nil, fmt.Errorf("%w: %v", ErrInvalidInput, errs)
+	}
+	if err := ValidateTargetURL(in.URL); err != nil {
+		return nil, err
+	}
+
+	deepLink := in.DeepLinkConfig
+	if len(deepLink) == 0 {
+		deepLink = json.RawMessage(`{}`)
+	} else if !json.Valid(deepLink) {
+		return nil, fmt.Errorf("%w: deep_link_config must be valid JSON", ErrInvalidInput)
+	}
+
+	profile, err := s.profiles.FindByUserID(ctx, userID)
+	if err != nil {
+		if errors.Is(err, repository.ErrNotFound) {
+			return nil, ErrProfileNotFound
+		}
+		return nil, err
+	}
+
+	count, err := s.bioLinks.CountByProfileID(ctx, profile.ID)
+	if err != nil {
+		return nil, err
+	}
+
+	link := &models.BioLink{
+		ProfileID:      profile.ID,
+		Title:          in.Title,
+		URL:            in.URL,
+		Position:       int(count),
+		IsActive:       true,
+		DeepLinkConfig: deepLink,
+	}
+
+	if in.Shorten {
+		if s.shortener == nil {
+			return nil, errors.New("shortener service unavailable")
+		}
+		shortLink, err := s.shortener.BuildShortLink(ctx, userID, CreateShortLinkInput{
+			TargetURL:      in.URL,
+			Alias:          in.Alias,
+			DeepLinkConfig: deepLink,
+		})
+		if err != nil {
+			return nil, err
+		}
+		if err := s.bioLinks.CreateWithShortLink(ctx, link, shortLink); err != nil {
+			if errors.Is(err, repository.ErrConflict) {
+				return nil, ErrAliasNotAvailable
+			}
+			return nil, err
+		}
+	} else {
+		if err := s.bioLinks.Create(ctx, link); err != nil {
+			return nil, err
+		}
+	}
+
+	s.invalidateProfileCache(ctx, profile.Username)
+	return link, nil
+}
+
+// UpdateBioLink updates a bio link owned by the user and invalidates caches.
+func (s *LinkService) UpdateBioLink(ctx context.Context, userID, linkID uuid.UUID, in UpdateBioLinkInput) (*models.BioLink, error) {
+	if errs := utils.ValidateStruct(&in); errs != nil {
+		return nil, fmt.Errorf("%w: %v", ErrInvalidInput, errs)
+	}
+
+	profile, err := s.profiles.FindByUserID(ctx, userID)
+	if err != nil {
+		if errors.Is(err, repository.ErrNotFound) {
+			return nil, ErrProfileNotFound
+		}
+		return nil, err
+	}
+
+	link, err := s.bioLinks.FindByIDAndProfile(ctx, linkID, profile.ID)
+	if err != nil {
+		if errors.Is(err, repository.ErrNotFound) {
+			return nil, ErrBioLinkNotFound
+		}
+		return nil, err
+	}
+
+	if in.Title != nil {
+		t := strings.TrimSpace(*in.Title)
+		if t == "" {
+			return nil, fmt.Errorf("%w: title cannot be empty", ErrInvalidInput)
+		}
+		link.Title = t
+	}
+	if in.URL != nil {
+		u := strings.TrimSpace(*in.URL)
+		if err := ValidateTargetURL(u); err != nil {
+			return nil, err
+		}
+		link.URL = u
+	}
+	if in.IsActive != nil {
+		link.IsActive = *in.IsActive
+	}
+	if len(in.DeepLinkConfig) > 0 {
+		if !json.Valid(in.DeepLinkConfig) {
+			return nil, fmt.Errorf("%w: deep_link_config must be valid JSON", ErrInvalidInput)
+		}
+		link.DeepLinkConfig = in.DeepLinkConfig
+	}
+
+	if err := s.bioLinks.Update(ctx, link); err != nil {
+		return nil, err
+	}
+
+	s.invalidateProfileCache(ctx, profile.Username)
+	s.invalidateBioRedirectCache(ctx, link.ID)
+	return link, nil
+}
+
+// DeleteBioLink deletes a bio link owned by the user and invalidates caches.
+func (s *LinkService) DeleteBioLink(ctx context.Context, userID, linkID uuid.UUID) error {
+	profile, err := s.profiles.FindByUserID(ctx, userID)
+	if err != nil {
+		if errors.Is(err, repository.ErrNotFound) {
+			return ErrProfileNotFound
+		}
+		return err
+	}
+
+	if err := s.bioLinks.Delete(ctx, linkID, profile.ID); err != nil {
+		if errors.Is(err, repository.ErrNotFound) {
+			return ErrBioLinkNotFound
+		}
+		return err
+	}
+
+	s.invalidateProfileCache(ctx, profile.Username)
+	s.invalidateBioRedirectCache(ctx, linkID)
+	return nil
+}
+
+// ReorderBioLinks updates display positions for the user's bio links atomically.
+func (s *LinkService) ReorderBioLinks(ctx context.Context, userID uuid.UUID, orderedIDs []uuid.UUID) error {
+	if len(orderedIDs) == 0 {
+		return fmt.Errorf("%w: link_ids cannot be empty", ErrInvalidInput)
+	}
+
+	seen := make(map[uuid.UUID]struct{}, len(orderedIDs))
+	for _, id := range orderedIDs {
+		if _, dup := seen[id]; dup {
+			return fmt.Errorf("%w: duplicate link id in reorder list", ErrInvalidInput)
+		}
+		seen[id] = struct{}{}
+	}
+
+	profile, err := s.profiles.FindByUserID(ctx, userID)
+	if err != nil {
+		if errors.Is(err, repository.ErrNotFound) {
+			return ErrProfileNotFound
+		}
+		return err
+	}
+
+	if err := s.bioLinks.Reorder(ctx, profile.ID, orderedIDs); err != nil {
+		if errors.Is(err, repository.ErrNotFound) {
+			return ErrBioLinkNotFound
+		}
+		return err
+	}
+
+	s.invalidateProfileCache(ctx, profile.Username)
+	return nil
+}
+
+func (s *LinkService) invalidateProfileCache(ctx context.Context, username string) {
+	if s.cache == nil || username == "" {
+		return
+	}
+	_ = s.cache.Delete(ctx, s.keys.Build("pub", "profile", strings.ToLower(username)))
+}
+
+func (s *LinkService) invalidateBioRedirectCache(ctx context.Context, linkID uuid.UUID) {
+	if s.cache == nil {
+		return
+	}
+	_ = s.cache.Delete(ctx, s.keys.Build("redirect", "bio", linkID.String()))
+}
