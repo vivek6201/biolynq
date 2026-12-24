@@ -9,8 +9,9 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/vivek6201/biolynq/internal/models"
-	"github.com/vivek6201/biolynq/internal/repository"
-	"github.com/vivek6201/biolynq/internal/services"
+	"github.com/vivek6201/biolynq/internal/repository/dberr"
+	authsvc "github.com/vivek6201/biolynq/internal/services/auth"
+	"github.com/vivek6201/biolynq/internal/shared"
 )
 
 type memUserRepo struct {
@@ -29,10 +30,10 @@ func newMemUserRepo() *memUserRepo {
 
 func (m *memUserRepo) CreateWithProfile(_ context.Context, u *models.User, p *models.Profile) error {
 	if _, exists := m.byEmail[u.Email]; exists {
-		return repository.ErrConflict
+		return dberr.ErrConflict
 	}
 	if _, exists := m.usernames[p.Username]; exists {
-		return repository.ErrConflict
+		return dberr.ErrConflict
 	}
 	u.ID = uuid.New()
 	p.ID = uuid.New()
@@ -47,7 +48,7 @@ func (m *memUserRepo) CreateWithProfile(_ context.Context, u *models.User, p *mo
 func (m *memUserRepo) FindByEmail(_ context.Context, email string) (*models.User, error) {
 	u, ok := m.byEmail[email]
 	if !ok {
-		return nil, repository.ErrNotFound
+		return nil, dberr.ErrNotFound
 	}
 	return u, nil
 }
@@ -55,7 +56,7 @@ func (m *memUserRepo) FindByEmail(_ context.Context, email string) (*models.User
 func (m *memUserRepo) FindByID(_ context.Context, id uuid.UUID) (*models.User, error) {
 	u, ok := m.byID[id]
 	if !ok {
-		return nil, repository.ErrNotFound
+		return nil, dberr.ErrNotFound
 	}
 	return u, nil
 }
@@ -77,7 +78,7 @@ func (m *memSessionRepo) Create(_ context.Context, s *models.Session) error {
 func (m *memSessionRepo) FindByTokenHash(_ context.Context, hash string) (*models.Session, error) {
 	s, ok := m.byHash[hash]
 	if !ok {
-		return nil, repository.ErrNotFound
+		return nil, dberr.ErrNotFound
 	}
 	return s, nil
 }
@@ -112,25 +113,25 @@ func (m *memProfileRepo) ExistsByUsername(_ context.Context, username string) (b
 }
 
 func (m *memProfileRepo) FindByUserID(_ context.Context, _ uuid.UUID) (*models.Profile, error) {
-	return nil, repository.ErrNotFound
+	return nil, dberr.ErrNotFound
 }
 
 func (m *memProfileRepo) FindPublicByUsername(_ context.Context, _ string) (*models.Profile, error) {
-	return nil, repository.ErrNotFound
+	return nil, dberr.ErrNotFound
 }
 
 func (m *memProfileRepo) Update(_ context.Context, _ *models.Profile) error { return nil }
 
 func TestPasswordHashAndVerify(t *testing.T) {
-	hash, err := services.HashPassword("supersecret123")
+	hash, err := authsvc.HashPassword("supersecret123")
 	if err != nil {
 		t.Fatalf("HashPassword: %v", err)
 	}
-	ok, err := services.VerifyPassword("supersecret123", hash)
+	ok, err := authsvc.VerifyPassword("supersecret123", hash)
 	if err != nil || !ok {
 		t.Fatalf("VerifyPassword valid = %v, err = %v", ok, err)
 	}
-	ok, err = services.VerifyPassword("wrongpass", hash)
+	ok, err = authsvc.VerifyPassword("wrongpass", hash)
 	if err != nil || ok {
 		t.Fatalf("VerifyPassword invalid = %v, err = %v", ok, err)
 	}
@@ -141,14 +142,14 @@ func TestAuthServiceLifecycle(t *testing.T) {
 	users := newMemUserRepo()
 	sessions := newMemSessionRepo()
 	profiles := &memProfileRepo{users: users}
-	svc := services.NewAuthService(users, sessions, profiles, nil)
+	svc := authsvc.NewAuthService(users, sessions, profiles, nil)
 
-	reg, err := svc.Register(ctx, services.RegisterInput{
+	reg, err := svc.Register(ctx, authsvc.RegisterInput{
 		Email:       "Alex@Example.com",
 		Password:    "password123",
 		Username:    "alexdev",
 		DisplayName: "Alex",
-	}, services.ClientMeta{DeviceID: "dev-1", IPAddress: "127.0.0.1"})
+	}, authsvc.ClientMeta{DeviceID: "dev-1", IPAddress: "127.0.0.1"})
 	if err != nil {
 		t.Fatalf("Register: %v", err)
 	}
@@ -157,11 +158,11 @@ func TestAuthServiceLifecycle(t *testing.T) {
 	}
 
 	// Duplicate username on profiles returns ErrUsernameNotAvailable
-	if _, err := svc.Register(ctx, services.RegisterInput{
+	if _, err := svc.Register(ctx, authsvc.RegisterInput{
 		Email:    "other@example.com",
 		Password: "password123",
 		Username: "alexdev",
-	}, services.ClientMeta{}); !errors.Is(err, services.ErrUsernameNotAvailable) {
+	}, authsvc.ClientMeta{}); !errors.Is(err, shared.ErrUsernameNotAvailable) {
 		t.Fatalf("expected ErrUsernameNotAvailable, got %v", err)
 	}
 
@@ -172,10 +173,10 @@ func TestAuthServiceLifecycle(t *testing.T) {
 	}
 
 	// Login issues a second session
-	loginRes, err := svc.Login(ctx, services.LoginInput{
+	loginRes, err := svc.Login(ctx, authsvc.LoginInput{
 		Email:    "alex@example.com",
 		Password: "password123",
-	}, services.ClientMeta{DeviceID: "dev-2"})
+	}, authsvc.ClientMeta{DeviceID: "dev-2"})
 	if err != nil {
 		t.Fatalf("Login: %v", err)
 	}
@@ -184,7 +185,7 @@ func TestAuthServiceLifecycle(t *testing.T) {
 	if err := svc.Logout(ctx, reg.RawToken); err != nil {
 		t.Fatalf("Logout: %v", err)
 	}
-	if _, err := svc.Authenticate(ctx, reg.RawToken); !errors.Is(err, services.ErrUnauthenticated) {
+	if _, err := svc.Authenticate(ctx, reg.RawToken); !errors.Is(err, shared.ErrUnauthenticated) {
 		t.Fatalf("expected ErrUnauthenticated after Logout, got %v", err)
 	}
 
@@ -195,7 +196,7 @@ func TestAuthServiceLifecycle(t *testing.T) {
 	if err := svc.LogoutAll(ctx, reg.User.ID); err != nil {
 		t.Fatalf("LogoutAll: %v", err)
 	}
-	if _, err := svc.Authenticate(ctx, loginRes.RawToken); !errors.Is(err, services.ErrUnauthenticated) {
+	if _, err := svc.Authenticate(ctx, loginRes.RawToken); !errors.Is(err, shared.ErrUnauthenticated) {
 		t.Fatalf("expected ErrUnauthenticated after LogoutAll, got %v", err)
 	}
 }

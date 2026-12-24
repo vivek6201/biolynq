@@ -15,8 +15,11 @@ import (
 	"github.com/vivek6201/biolynq/internal/adapters/http/middleware"
 	"github.com/vivek6201/biolynq/internal/adapters/http/router"
 	"github.com/vivek6201/biolynq/internal/models"
-	"github.com/vivek6201/biolynq/internal/repository"
-	"github.com/vivek6201/biolynq/internal/services"
+	"github.com/vivek6201/biolynq/internal/repository/dberr"
+	linkrepo "github.com/vivek6201/biolynq/internal/repository/link"
+	authsvc "github.com/vivek6201/biolynq/internal/services/auth"
+	linksvc "github.com/vivek6201/biolynq/internal/services/link"
+	shortenersvc "github.com/vivek6201/biolynq/internal/services/shortener"
 	"github.com/vivek6201/biolynq/internal/utils"
 )
 
@@ -43,7 +46,7 @@ func (s *stubHTTPShortLinkRepo) ListByUserID(_ context.Context, uid uuid.UUID) (
 func (s *stubHTTPShortLinkRepo) FindByIDAndUser(_ context.Context, id, uid uuid.UUID) (*models.ShortLink, error) {
 	sl, ok := s.byID[id]
 	if !ok || sl.UserID != uid {
-		return nil, repository.ErrNotFound
+		return nil, dberr.ErrNotFound
 	}
 	cp := *sl
 	return &cp, nil
@@ -52,7 +55,7 @@ func (s *stubHTTPShortLinkRepo) FindByIDAndUser(_ context.Context, id, uid uuid.
 func (s *stubHTTPShortLinkRepo) FindByCode(_ context.Context, code string) (*models.ShortLink, error) {
 	sl, ok := s.byCode[strings.ToLower(strings.TrimSpace(code))]
 	if !ok {
-		return nil, repository.ErrNotFound
+		return nil, dberr.ErrNotFound
 	}
 	cp := *sl
 	return &cp, nil
@@ -73,7 +76,7 @@ func (s *stubHTTPShortLinkRepo) Update(_ context.Context, sl *models.ShortLink) 
 func (s *stubHTTPShortLinkRepo) Delete(_ context.Context, id, uid uuid.UUID) error {
 	sl, ok := s.byID[id]
 	if !ok || sl.UserID != uid {
-		return repository.ErrNotFound
+		return dberr.ErrNotFound
 	}
 	delete(s.byID, id)
 	delete(s.byCode, strings.ToLower(sl.Code))
@@ -108,18 +111,18 @@ func (s *stubHTTPBioLinkRepo) CountByProfileID(_ context.Context, pid uuid.UUID)
 func (s *stubHTTPBioLinkRepo) FindByIDAndProfile(_ context.Context, id, pid uuid.UUID) (*models.BioLink, error) {
 	l, ok := s.byID[id]
 	if !ok || l.ProfileID != pid {
-		return nil, repository.ErrNotFound
+		return nil, dberr.ErrNotFound
 	}
 	cp := *l
 	return &cp, nil
 }
 
-func (s *stubHTTPBioLinkRepo) FindActiveTargetByID(_ context.Context, id uuid.UUID) (*repository.BioLinkTarget, error) {
+func (s *stubHTTPBioLinkRepo) FindActiveTargetByID(_ context.Context, id uuid.UUID) (*linkrepo.BioLinkTarget, error) {
 	l, ok := s.byID[id]
 	if !ok || !l.IsActive {
-		return nil, repository.ErrNotFound
+		return nil, dberr.ErrNotFound
 	}
-	return &repository.BioLinkTarget{
+	return &linkrepo.BioLinkTarget{
 		LinkID:      l.ID,
 		OwnerUserID: l.ProfileID,
 		URL:         l.URL,
@@ -152,7 +155,7 @@ func (s *stubHTTPBioLinkRepo) Update(_ context.Context, l *models.BioLink) error
 func (s *stubHTTPBioLinkRepo) Delete(_ context.Context, id, pid uuid.UUID) error {
 	l, ok := s.byID[id]
 	if !ok || l.ProfileID != pid {
-		return repository.ErrNotFound
+		return dberr.ErrNotFound
 	}
 	delete(s.byID, id)
 	return nil
@@ -162,7 +165,7 @@ func (s *stubHTTPBioLinkRepo) Reorder(_ context.Context, pid uuid.UUID, orderedI
 	for idx, id := range orderedIDs {
 		l, ok := s.byID[id]
 		if !ok || l.ProfileID != pid {
-			return repository.ErrNotFound
+			return dberr.ErrNotFound
 		}
 		l.Position = idx
 	}
@@ -176,9 +179,9 @@ func TestLinkHTTPRoutes(t *testing.T) {
 	shortRepo := &stubHTTPShortLinkRepo{byID: map[uuid.UUID]*models.ShortLink{}, byCode: map[string]*models.ShortLink{}}
 	bioRepo := &stubHTTPBioLinkRepo{byID: map[uuid.UUID]*models.BioLink{}, shortRepo: shortRepo}
 
-	authSvc := services.NewAuthService(uRepo, sRepo, pRepo, nil)
-	shortenerSvc := services.NewShortenerService(shortRepo, nil)
-	linkSvc := services.NewLinkService(bioRepo, pRepo, shortenerSvc, nil)
+	authSvc := authsvc.NewAuthService(uRepo, sRepo, pRepo, nil)
+	shortenerSvc := shortenersvc.NewShortenerService(shortRepo, nil)
+	linkSvc := linksvc.NewLinkService(bioRepo, pRepo, shortenerSvc, nil)
 
 	app := router.New(router.Dependencies{
 		Health:      handler.NewHealthHandler(nil, nil),
@@ -248,7 +251,7 @@ func TestLinkHTTPRoutes(t *testing.T) {
 	}
 	defer func() { _ = checkResp.Body.Close() }()
 
-	var checkEnv utils.APIResponse[services.AliasAvailability]
+	var checkEnv utils.APIResponse[shortenersvc.AliasAvailability]
 	if err := json.NewDecoder(checkResp.Body).Decode(&checkEnv); err != nil {
 		t.Fatalf("decode check-alias: %v", err)
 	}

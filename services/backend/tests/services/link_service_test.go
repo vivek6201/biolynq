@@ -9,8 +9,11 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/vivek6201/biolynq/internal/models"
-	"github.com/vivek6201/biolynq/internal/repository"
-	"github.com/vivek6201/biolynq/internal/services"
+	"github.com/vivek6201/biolynq/internal/repository/dberr"
+	linkrepo "github.com/vivek6201/biolynq/internal/repository/link"
+	linksvc "github.com/vivek6201/biolynq/internal/services/link"
+	shortenersvc "github.com/vivek6201/biolynq/internal/services/shortener"
+	"github.com/vivek6201/biolynq/internal/shared"
 )
 
 type stubShortLinkRepo struct {
@@ -43,7 +46,7 @@ func (s *stubShortLinkRepo) ListByUserID(_ context.Context, userID uuid.UUID) ([
 func (s *stubShortLinkRepo) FindByIDAndUser(_ context.Context, id, userID uuid.UUID) (*models.ShortLink, error) {
 	sl, ok := s.byID[id]
 	if !ok || sl.UserID != userID {
-		return nil, repository.ErrNotFound
+		return nil, dberr.ErrNotFound
 	}
 	cp := *sl
 	return &cp, nil
@@ -52,7 +55,7 @@ func (s *stubShortLinkRepo) FindByIDAndUser(_ context.Context, id, userID uuid.U
 func (s *stubShortLinkRepo) FindByCode(_ context.Context, code string) (*models.ShortLink, error) {
 	sl, ok := s.byCode[strings.ToLower(strings.TrimSpace(code))]
 	if !ok {
-		return nil, repository.ErrNotFound
+		return nil, dberr.ErrNotFound
 	}
 	cp := *sl
 	return &cp, nil
@@ -61,7 +64,7 @@ func (s *stubShortLinkRepo) FindByCode(_ context.Context, code string) (*models.
 func (s *stubShortLinkRepo) Create(_ context.Context, sl *models.ShortLink) error {
 	key := strings.ToLower(sl.Code)
 	if _, ok := s.byCode[key]; ok {
-		return repository.ErrConflict
+		return dberr.ErrConflict
 	}
 	sl.ID = uuid.New()
 	s.byID[sl.ID] = sl
@@ -78,7 +81,7 @@ func (s *stubShortLinkRepo) Update(_ context.Context, sl *models.ShortLink) erro
 func (s *stubShortLinkRepo) Delete(_ context.Context, id, userID uuid.UUID) error {
 	sl, ok := s.byID[id]
 	if !ok || sl.UserID != userID {
-		return repository.ErrNotFound
+		return dberr.ErrNotFound
 	}
 	delete(s.byID, id)
 	delete(s.byCode, strings.ToLower(sl.Code))
@@ -120,18 +123,18 @@ func (s *stubBioLinkRepo) CountByProfileID(_ context.Context, profileID uuid.UUI
 func (s *stubBioLinkRepo) FindByIDAndProfile(_ context.Context, id, profileID uuid.UUID) (*models.BioLink, error) {
 	l, ok := s.byID[id]
 	if !ok || l.ProfileID != profileID {
-		return nil, repository.ErrNotFound
+		return nil, dberr.ErrNotFound
 	}
 	cp := *l
 	return &cp, nil
 }
 
-func (s *stubBioLinkRepo) FindActiveTargetByID(_ context.Context, id uuid.UUID) (*repository.BioLinkTarget, error) {
+func (s *stubBioLinkRepo) FindActiveTargetByID(_ context.Context, id uuid.UUID) (*linkrepo.BioLinkTarget, error) {
 	l, ok := s.byID[id]
 	if !ok || !l.IsActive {
-		return nil, repository.ErrNotFound
+		return nil, dberr.ErrNotFound
 	}
-	return &repository.BioLinkTarget{
+	return &linkrepo.BioLinkTarget{
 		LinkID:      l.ID,
 		OwnerUserID: l.ProfileID,
 		URL:         l.URL,
@@ -164,7 +167,7 @@ func (s *stubBioLinkRepo) Update(_ context.Context, l *models.BioLink) error {
 func (s *stubBioLinkRepo) Delete(_ context.Context, id, profileID uuid.UUID) error {
 	l, ok := s.byID[id]
 	if !ok || l.ProfileID != profileID {
-		return repository.ErrNotFound
+		return dberr.ErrNotFound
 	}
 	delete(s.byID, id)
 	return nil
@@ -174,7 +177,7 @@ func (s *stubBioLinkRepo) Reorder(_ context.Context, profileID uuid.UUID, ordere
 	for idx, id := range orderedIDs {
 		l, ok := s.byID[id]
 		if !ok || l.ProfileID != profileID {
-			return repository.ErrNotFound
+			return dberr.ErrNotFound
 		}
 		l.Position = idx
 	}
@@ -195,19 +198,19 @@ func TestShortenerAndLinkService(t *testing.T) {
 
 	shortRepo := newStubShortLinkRepo()
 	bioRepo := newStubBioLinkRepo(shortRepo)
-	shortenerSvc := services.NewShortenerService(shortRepo, nil)
-	linkSvc := services.NewLinkService(bioRepo, profileRepo, shortenerSvc, nil)
+	shortenerSvc := shortenersvc.NewShortenerService(shortRepo, nil)
+	linkSvc := linksvc.NewLinkService(bioRepo, profileRepo, shortenerSvc, nil)
 
 	// 1. Unsafe URL rejected
-	if _, err := linkSvc.CreateBioLink(ctx, uid, services.CreateBioLinkInput{
+	if _, err := linkSvc.CreateBioLink(ctx, uid, linksvc.CreateBioLinkInput{
 		Title: "Bad",
 		URL:   "javascript:alert(1)",
-	}); !errors.Is(err, services.ErrInvalidInput) {
+	}); !errors.Is(err, shared.ErrInvalidInput) {
 		t.Fatalf("expected ErrInvalidInput for javascript URL, got %v", err)
 	}
 
 	// 2. BioLink without shortening
-	l1, err := linkSvc.CreateBioLink(ctx, uid, services.CreateBioLinkInput{
+	l1, err := linkSvc.CreateBioLink(ctx, uid, linksvc.CreateBioLinkInput{
 		Title: "Website",
 		URL:   "https://alex.dev",
 	})
@@ -216,7 +219,7 @@ func TestShortenerAndLinkService(t *testing.T) {
 	}
 
 	// 3. BioLink WITH Shorten=true + custom Alias (delegates to ShortenerService)
-	l2, err := linkSvc.CreateBioLink(ctx, uid, services.CreateBioLinkInput{
+	l2, err := linkSvc.CreateBioLink(ctx, uid, linksvc.CreateBioLinkInput{
 		Title:   "Launch Promo",
 		URL:     "https://alex.dev/launch",
 		Shorten: true,
@@ -237,17 +240,17 @@ func TestShortenerAndLinkService(t *testing.T) {
 	}
 
 	// 5. Duplicate alias returns ErrAliasNotAvailable
-	if _, err := linkSvc.CreateBioLink(ctx, uid, services.CreateBioLinkInput{
+	if _, err := linkSvc.CreateBioLink(ctx, uid, linksvc.CreateBioLinkInput{
 		Title:   "Dup",
 		URL:     "https://alex.dev/dup",
 		Shorten: true,
 		Alias:   "launch26",
-	}); !errors.Is(err, services.ErrAliasNotAvailable) {
+	}); !errors.Is(err, shared.ErrAliasNotAvailable) {
 		t.Fatalf("expected ErrAliasNotAvailable, got %v", err)
 	}
 
 	// 6. Reorder links (rejects duplicates, succeeds on valid order)
-	if err := linkSvc.ReorderBioLinks(ctx, uid, []uuid.UUID{l2.ID, l2.ID}); !errors.Is(err, services.ErrInvalidInput) {
+	if err := linkSvc.ReorderBioLinks(ctx, uid, []uuid.UUID{l2.ID, l2.ID}); !errors.Is(err, shared.ErrInvalidInput) {
 		t.Fatalf("expected ErrInvalidInput for duplicate reorder IDs, got %v", err)
 	}
 	if err := linkSvc.ReorderBioLinks(ctx, uid, []uuid.UUID{l2.ID, l1.ID}); err != nil {

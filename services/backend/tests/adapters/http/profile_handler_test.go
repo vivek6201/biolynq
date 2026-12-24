@@ -14,8 +14,9 @@ import (
 	"github.com/vivek6201/biolynq/internal/adapters/http/middleware"
 	"github.com/vivek6201/biolynq/internal/adapters/http/router"
 	"github.com/vivek6201/biolynq/internal/models"
-	"github.com/vivek6201/biolynq/internal/repository"
-	"github.com/vivek6201/biolynq/internal/services"
+	"github.com/vivek6201/biolynq/internal/repository/dberr"
+	authsvc "github.com/vivek6201/biolynq/internal/services/auth"
+	profilesvc "github.com/vivek6201/biolynq/internal/services/profile"
 	"github.com/vivek6201/biolynq/internal/utils"
 )
 
@@ -32,7 +33,7 @@ func (s *stubHTTPProfileRepo) ExistsByUsername(_ context.Context, username strin
 func (s *stubHTTPProfileRepo) FindByUserID(_ context.Context, uid uuid.UUID) (*models.Profile, error) {
 	p, ok := s.byUserID[uid]
 	if !ok {
-		return nil, repository.ErrNotFound
+		return nil, dberr.ErrNotFound
 	}
 	cp := *p
 	return &cp, nil
@@ -41,7 +42,7 @@ func (s *stubHTTPProfileRepo) FindByUserID(_ context.Context, uid uuid.UUID) (*m
 func (s *stubHTTPProfileRepo) FindPublicByUsername(_ context.Context, username string) (*models.Profile, error) {
 	p, ok := s.byUsername[username]
 	if !ok || !p.IsPublished {
-		return nil, repository.ErrNotFound
+		return nil, dberr.ErrNotFound
 	}
 	cp := *p
 	return &cp, nil
@@ -61,8 +62,8 @@ func TestProfileHTTPRoutes(t *testing.T) {
 		byUsername: map[string]*models.Profile{},
 	}
 
-	authSvc := services.NewAuthService(uRepo, sRepo, pRepo, nil)
-	profileSvc := services.NewProfileService(pRepo, nil)
+	authSvc := authsvc.NewAuthService(uRepo, sRepo, pRepo, nil)
+	profileSvc := profilesvc.NewProfileService(pRepo, nil)
 
 	app := router.New(router.Dependencies{
 		Health:      handler.NewHealthHandler(nil, nil),
@@ -132,7 +133,7 @@ func TestProfileHTTPRoutes(t *testing.T) {
 		t.Fatalf("public status = %d, want %d", pubResp.StatusCode, http.StatusOK)
 	}
 
-	var pubEnv utils.APIResponse[services.PublicProfile]
+	var pubEnv utils.APIResponse[profilesvc.PublicProfile]
 	if err := json.NewDecoder(pubResp.Body).Decode(&pubEnv); err != nil {
 		t.Fatalf("decode public: %v", err)
 	}

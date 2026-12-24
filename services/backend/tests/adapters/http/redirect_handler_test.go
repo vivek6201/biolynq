@@ -12,7 +12,7 @@ import (
 	"github.com/vivek6201/biolynq/internal/adapters/http/handler"
 	"github.com/vivek6201/biolynq/internal/adapters/http/router"
 	"github.com/vivek6201/biolynq/internal/models"
-	"github.com/vivek6201/biolynq/internal/services"
+	redirectsvc "github.com/vivek6201/biolynq/internal/services/redirect"
 )
 
 type spyHTTPPublisher struct {
@@ -47,7 +47,7 @@ func TestRedirectHTTPRoutes(t *testing.T) {
 	}
 	_ = bioRepo.Create(ctx, bio)
 
-	redirectSvc := services.NewRedirectService(shortRepo, bioRepo, nil, pub)
+	redirectSvc := redirectsvc.NewRedirectService(shortRepo, bioRepo, nil, pub)
 	app := router.New(router.Dependencies{
 		Health:   handler.NewHealthHandler(nil, nil),
 		Redirect: handler.NewRedirectHandler(redirectSvc),
@@ -82,8 +82,17 @@ func TestRedirectHTTPRoutes(t *testing.T) {
 
 	redirectSvc.Close()
 
-	if len(pub.events) != 2 || pub.events[0].UTMSource != "twitter" {
+	if len(pub.events) != 2 {
 		t.Fatalf("expected 2 published click events, got %+v", pub.events)
+	}
+	foundTwitter := false
+	for _, ev := range pub.events {
+		if ev.TargetType == models.AnalyticsTargetShortLink && ev.UTMSource == "twitter" {
+			foundTwitter = true
+		}
+	}
+	if !foundTwitter {
+		t.Fatalf("expected short_link event with utm_source=twitter, got %+v", pub.events)
 	}
 
 	// 3. Unknown short code -> 404

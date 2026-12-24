@@ -10,7 +10,8 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/vivek6201/biolynq/internal/models"
-	"github.com/vivek6201/biolynq/internal/services"
+	redirectsvc "github.com/vivek6201/biolynq/internal/services/redirect"
+	"github.com/vivek6201/biolynq/internal/shared"
 )
 
 type spyClickPublisher struct {
@@ -58,14 +59,14 @@ func TestRedirectService(t *testing.T) {
 	}
 	_ = bioRepo.Create(ctx, bioLink)
 
-	svc := services.NewRedirectService(shortRepo, bioRepo, nil, pub)
+	svc := redirectsvc.NewRedirectService(shortRepo, bioRepo, nil, pub)
 
 	// 1. Active short link resolves and tracks click
 	target, err := svc.ResolveShortLink(ctx, "promo26")
 	if err != nil || target.URL != "https://example.com/promo" {
 		t.Fatalf("ResolveShortLink: err=%v, target=%+v", err, target)
 	}
-	svc.TrackClick(ctx, target, services.ClickRequestMeta{
+	svc.TrackClick(ctx, target, redirectsvc.ClickRequestMeta{
 		RawIP:     "1.2.3.4",
 		UTMSource: "instagram",
 	})
@@ -76,7 +77,7 @@ func TestRedirectService(t *testing.T) {
 	}
 
 	// 2. Expired short link returns ErrRedirectNotFound
-	if _, err := svc.ResolveShortLink(ctx, "old26"); !errors.Is(err, services.ErrRedirectNotFound) {
+	if _, err := svc.ResolveShortLink(ctx, "old26"); !errors.Is(err, shared.ErrRedirectNotFound) {
 		t.Fatalf("expected ErrRedirectNotFound for expired link, got %v", err)
 	}
 

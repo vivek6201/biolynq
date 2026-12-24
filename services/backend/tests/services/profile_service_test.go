@@ -9,8 +9,9 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/vivek6201/biolynq/internal/models"
-	"github.com/vivek6201/biolynq/internal/repository"
-	"github.com/vivek6201/biolynq/internal/services"
+	"github.com/vivek6201/biolynq/internal/repository/dberr"
+	profilesvc "github.com/vivek6201/biolynq/internal/services/profile"
+	"github.com/vivek6201/biolynq/internal/shared"
 )
 
 type stubProfileRepo struct {
@@ -38,7 +39,7 @@ func (s *stubProfileRepo) ExistsByUsername(_ context.Context, username string) (
 func (s *stubProfileRepo) FindByUserID(_ context.Context, userID uuid.UUID) (*models.Profile, error) {
 	p, ok := s.byUserID[userID]
 	if !ok {
-		return nil, repository.ErrNotFound
+		return nil, dberr.ErrNotFound
 	}
 	cp := *p
 	return &cp, nil
@@ -47,7 +48,7 @@ func (s *stubProfileRepo) FindByUserID(_ context.Context, userID uuid.UUID) (*mo
 func (s *stubProfileRepo) FindPublicByUsername(_ context.Context, username string) (*models.Profile, error) {
 	p, ok := s.byUsername[username]
 	if !ok || !p.IsPublished {
-		return nil, repository.ErrNotFound
+		return nil, dberr.ErrNotFound
 	}
 	cp := *p
 	return &cp, nil
@@ -89,7 +90,7 @@ func TestProfileServiceLifecycle(t *testing.T) {
 		IsPublished: false,
 	})
 
-	svc := services.NewProfileService(repo, nil)
+	svc := profilesvc.NewProfileService(repo, nil)
 
 	// 1. GetMyProfile
 	mine, err := svc.GetMyProfile(ctx, uid1)
@@ -99,7 +100,7 @@ func TestProfileServiceLifecycle(t *testing.T) {
 
 	// 2. UpdateMyProfile with taken username returns ErrUsernameNotAvailable
 	taken := "takenname"
-	if _, err := svc.UpdateMyProfile(ctx, uid1, services.UpdateProfileInput{Username: &taken}); !errors.Is(err, services.ErrUsernameNotAvailable) {
+	if _, err := svc.UpdateMyProfile(ctx, uid1, profilesvc.UpdateProfileInput{Username: &taken}); !errors.Is(err, shared.ErrUsernameNotAvailable) {
 		t.Fatalf("expected ErrUsernameNotAvailable, got %v", err)
 	}
 
@@ -107,7 +108,7 @@ func TestProfileServiceLifecycle(t *testing.T) {
 	newBio := "Building BioLynq"
 	newName := "Alex Dev"
 	theme := json.RawMessage(`{"bg":"#000"}`)
-	updated, err := svc.UpdateMyProfile(ctx, uid1, services.UpdateProfileInput{
+	updated, err := svc.UpdateMyProfile(ctx, uid1, profilesvc.UpdateProfileInput{
 		DisplayName: &newName,
 		Bio:         &newBio,
 		ThemeConfig: theme,
@@ -123,7 +124,7 @@ func TestProfileServiceLifecycle(t *testing.T) {
 	}
 
 	// 5. Unpublished profile returns ErrProfileNotFound
-	if _, err := svc.GetPublicProfile(ctx, "takenname"); !errors.Is(err, services.ErrProfileNotFound) {
+	if _, err := svc.GetPublicProfile(ctx, "takenname"); !errors.Is(err, shared.ErrProfileNotFound) {
 		t.Fatalf("expected ErrProfileNotFound for unpublished profile, got %v", err)
 	}
 }

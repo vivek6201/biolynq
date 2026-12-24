@@ -15,8 +15,8 @@ import (
 	"github.com/vivek6201/biolynq/internal/adapters/http/middleware"
 	"github.com/vivek6201/biolynq/internal/adapters/http/router"
 	"github.com/vivek6201/biolynq/internal/models"
-	"github.com/vivek6201/biolynq/internal/repository"
-	"github.com/vivek6201/biolynq/internal/services"
+	"github.com/vivek6201/biolynq/internal/repository/dberr"
+	authsvc "github.com/vivek6201/biolynq/internal/services/auth"
 	"github.com/vivek6201/biolynq/internal/utils"
 )
 
@@ -38,7 +38,7 @@ func (s *stubUserRepo) CreateWithProfile(_ context.Context, u *models.User, p *m
 func (s *stubUserRepo) FindByEmail(_ context.Context, email string) (*models.User, error) {
 	u, ok := s.byEmail[email]
 	if !ok {
-		return nil, repository.ErrNotFound
+		return nil, dberr.ErrNotFound
 	}
 	return u, nil
 }
@@ -46,7 +46,7 @@ func (s *stubUserRepo) FindByEmail(_ context.Context, email string) (*models.Use
 func (s *stubUserRepo) FindByID(_ context.Context, id uuid.UUID) (*models.User, error) {
 	u, ok := s.byID[id]
 	if !ok {
-		return nil, repository.ErrNotFound
+		return nil, dberr.ErrNotFound
 	}
 	return u, nil
 }
@@ -64,7 +64,7 @@ func (s *stubSessionRepo) Create(_ context.Context, sess *models.Session) error 
 func (s *stubSessionRepo) FindByTokenHash(_ context.Context, h string) (*models.Session, error) {
 	sess, ok := s.byHash[h]
 	if !ok {
-		return nil, repository.ErrNotFound
+		return nil, dberr.ErrNotFound
 	}
 	return sess, nil
 }
@@ -92,7 +92,7 @@ func (s *stubSessionRepo) RevokeAllByUser(_ context.Context, uid uuid.UUID, at t
 func TestAuthHTTPRoutes(t *testing.T) {
 	uRepo := &stubUserRepo{byEmail: map[string]*models.User{}, byID: map[uuid.UUID]*models.User{}}
 	sRepo := &stubSessionRepo{byHash: map[string]*models.Session{}}
-	authSvc := services.NewAuthService(uRepo, sRepo, nil, nil)
+	authSvc := authsvc.NewAuthService(uRepo, sRepo, nil, nil)
 
 	app := router.New(router.Dependencies{
 		Health:      handler.NewHealthHandler(nil, nil),
@@ -141,7 +141,7 @@ func TestAuthHTTPRoutes(t *testing.T) {
 		t.Fatalf("/v1/auth/me status = %d, want %d", meResp.StatusCode, http.StatusOK)
 	}
 
-	var env utils.APIResponse[services.UserPrincipal]
+	var env utils.APIResponse[authsvc.UserPrincipal]
 	if err := json.NewDecoder(meResp.Body).Decode(&env); err != nil {
 		t.Fatalf("decode /me: %v", err)
 	}
