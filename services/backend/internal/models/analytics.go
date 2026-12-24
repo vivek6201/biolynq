@@ -58,3 +58,17 @@ type DailyAppStat struct {
 	BotClicks            int64     `gorm:"not null;default:0"`
 	UpdatedAt            time.Time `gorm:"type:timestamptz;not null"`
 }
+
+// RawClickEvent represents an un-enriched click or page-view event emitted on the hot path.
+type RawClickEvent struct {
+	TargetType  AnalyticsTargetType `json:"target_type"`
+	TargetID    uuid.UUID           `json:"target_id"`
+	OwnerUserID uuid.UUID           `json:"owner_user_id"`
+	RawIP       string              `json:"raw_ip"`
+	UserAgent   string              `json:"user_agent"`
+	Referer     string              `json:"referer"`
+	UTMSource   string              `json:"utm_source"`
+	UTMMedium   string              `json:"utm_medium"`
+	UTMCampaign string              `json:"utm_campaign"`
+	OccurredAt  time.Time           `json:"occurred_at"`
+}
