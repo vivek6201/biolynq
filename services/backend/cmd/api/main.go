@@ -14,8 +14,14 @@ import (
 	"github.com/vivek6201/biolynq/internal/adapters/stream"
 	"github.com/vivek6201/biolynq/internal/config"
 	"github.com/vivek6201/biolynq/internal/db"
-	"github.com/vivek6201/biolynq/internal/repository"
-	"github.com/vivek6201/biolynq/internal/services"
+	authrepo "github.com/vivek6201/biolynq/internal/repository/auth"
+	linkrepo "github.com/vivek6201/biolynq/internal/repository/link"
+	profilerepo "github.com/vivek6201/biolynq/internal/repository/profile"
+	authsvc "github.com/vivek6201/biolynq/internal/services/auth"
+	linksvc "github.com/vivek6201/biolynq/internal/services/link"
+	profilesvc "github.com/vivek6201/biolynq/internal/services/profile"
+	redirectsvc "github.com/vivek6201/biolynq/internal/services/redirect"
+	shortenersvc "github.com/vivek6201/biolynq/internal/services/shortener"
 )
 
 func main() {
@@ -56,23 +62,23 @@ func main() {
 	cacheStore := cache.NewCache(cacheClient)
 
 	// Repositories
-	userRepo := repository.NewUserRepository(gdb)
-	sessionRepo := repository.NewSessionRepository(gdb)
-	profileRepo := repository.NewProfileRepository(gdb)
-	bioLinkRepo := repository.NewBioLinkRepository(gdb)
-	shortLinkRepo := repository.NewShortLinkRepository(gdb)
-	adminRepo := repository.NewAdminRepository(gdb)
-	adminSessionRepo := repository.NewAdminSessionRepository(gdb)
+	userRepo := authrepo.NewUserRepository(gdb)
+	sessionRepo := authrepo.NewSessionRepository(gdb)
+	profileRepo := profilerepo.NewRepository(gdb)
+	bioLinkRepo := linkrepo.NewBioLinkRepository(gdb)
+	shortLinkRepo := linkrepo.NewShortLinkRepository(gdb)
+	adminRepo := authrepo.NewAdminRepository(gdb)
+	adminSessionRepo := authrepo.NewAdminSessionRepository(gdb)
 
 	// Services
 	streamAdapter := stream.NewRedisStream(cacheClient.Raw)
 	clickPub := stream.NewTelemetryPublisher(streamAdapter)
-	authSvc := services.NewAuthService(userRepo, sessionRepo, profileRepo, cacheStore)
-	adminAuthSvc := services.NewAdminAuthService(adminRepo, adminSessionRepo, cacheStore)
-	profileSvc := services.NewProfileService(profileRepo, cacheStore)
-	shortenerSvc := services.NewShortenerService(shortLinkRepo, cacheStore)
-	linkSvc := services.NewLinkService(bioLinkRepo, profileRepo, shortenerSvc, cacheStore)
-	redirectSvc := services.NewRedirectService(shortLinkRepo, bioLinkRepo, cacheStore, clickPub)
+	authSvc := authsvc.NewAuthService(userRepo, sessionRepo, profileRepo, cacheStore)
+	adminAuthSvc := authsvc.NewAdminAuthService(adminRepo, adminSessionRepo, cacheStore)
+	profileSvc := profilesvc.NewProfileService(profileRepo, cacheStore)
+	shortenerSvc := shortenersvc.NewShortenerService(shortLinkRepo, cacheStore)
+	linkSvc := linksvc.NewLinkService(bioLinkRepo, profileRepo, shortenerSvc, cacheStore)
+	redirectSvc := redirectsvc.NewRedirectService(shortLinkRepo, bioLinkRepo, cacheStore, clickPub)
 
 	// HTTP Adapter
 	app := router.New(router.Dependencies{

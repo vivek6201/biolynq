@@ -5,14 +5,14 @@ import (
 
 	"github.com/vivek6201/biolynq/internal/adapters/http/handler"
 	"github.com/vivek6201/biolynq/internal/adapters/http/middleware"
-	"github.com/vivek6201/biolynq/internal/services"
+	authsvc "github.com/vivek6201/biolynq/internal/services/auth"
 )
 
 // RegisterAuthRoutes mounts creator/user authentication routes under /v1/auth.
 func RegisterAuthRoutes(
 	v1 fiber.Router,
 	h *handler.AuthHandler,
-	authSvc *services.AuthService,
+	authSvc *authsvc.AuthService,
 	authLimiter fiber.Handler,
 ) {
 	if h == nil || authSvc == nil {

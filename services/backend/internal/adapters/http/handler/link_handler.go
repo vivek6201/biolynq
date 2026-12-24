@@ -7,18 +7,20 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/vivek6201/biolynq/internal/adapters/http/middleware"
-	"github.com/vivek6201/biolynq/internal/services"
+	linksvc "github.com/vivek6201/biolynq/internal/services/link"
+	shortenersvc "github.com/vivek6201/biolynq/internal/services/shortener"
+	"github.com/vivek6201/biolynq/internal/shared"
 	"github.com/vivek6201/biolynq/internal/utils"
 )
 
 // LinkHandler serves creator bio link and short-link management HTTP endpoints.
 type LinkHandler struct {
-	links     *services.LinkService
-	shortener *services.ShortenerService
+	links     *linksvc.LinkService
+	shortener *shortenersvc.ShortenerService
 }
 
 // NewLinkHandler constructs a LinkHandler.
-func NewLinkHandler(links *services.LinkService, shortener *services.ShortenerService) *LinkHandler {
+func NewLinkHandler(links *linksvc.LinkService, shortener *shortenersvc.ShortenerService) *LinkHandler {
 	return &LinkHandler{links: links, shortener: shortener}
 }
 
@@ -47,7 +49,7 @@ func (h *LinkHandler) CreateLink(c *fiber.Ctx) error {
 		return utils.FailMessage(c, fiber.StatusUnauthorized, "UNAUTHENTICATED", "authentication required")
 	}
 
-	req, ok := utils.ParseAndValidate[services.CreateBioLinkInput](c)
+	req, ok := utils.ParseAndValidate[linksvc.CreateBioLinkInput](c)
 	if !ok {
 		return nil
 	}
@@ -71,7 +73,7 @@ func (h *LinkHandler) UpdateLink(c *fiber.Ctx) error {
 		return utils.FailMessage(c, fiber.StatusBadRequest, "INVALID_ID", "invalid link id")
 	}
 
-	req, ok := utils.ParseAndValidate[services.UpdateBioLinkInput](c)
+	req, ok := utils.ParseAndValidate[linksvc.UpdateBioLinkInput](c)
 	if !ok {
 		return nil
 	}
@@ -140,7 +142,7 @@ func (h *LinkHandler) CreateShortLink(c *fiber.Ctx) error {
 		return utils.FailMessage(c, fiber.StatusUnauthorized, "UNAUTHENTICATED", "authentication required")
 	}
 
-	req, ok := utils.ParseAndValidate[services.CreateShortLinkInput](c)
+	req, ok := utils.ParseAndValidate[shortenersvc.CreateShortLinkInput](c)
 	if !ok {
 		return nil
 	}
@@ -164,7 +166,7 @@ func (h *LinkHandler) UpdateShortLink(c *fiber.Ctx) error {
 		return utils.FailMessage(c, fiber.StatusBadRequest, "INVALID_ID", "invalid short link id")
 	}
 
-	req, ok := utils.ParseAndValidate[services.UpdateShortLinkInput](c)
+	req, ok := utils.ParseAndValidate[shortenersvc.UpdateShortLinkInput](c)
 	if !ok {
 		return nil
 	}
@@ -206,13 +208,13 @@ func (h *LinkHandler) CheckAlias(c *fiber.Ctx) error {
 
 func mapLinkError(c *fiber.Ctx, err error) error {
 	switch {
-	case errors.Is(err, services.ErrProfileNotFound),
-		errors.Is(err, services.ErrBioLinkNotFound),
-		errors.Is(err, services.ErrShortLinkNotFound):
+	case errors.Is(err, shared.ErrProfileNotFound),
+		errors.Is(err, shared.ErrBioLinkNotFound),
+		errors.Is(err, shared.ErrShortLinkNotFound):
 		return utils.FailMessage(c, fiber.StatusNotFound, "NOT_FOUND", err.Error())
-	case errors.Is(err, services.ErrInvalidInput):
+	case errors.Is(err, shared.ErrInvalidInput):
 		return utils.FailMessage(c, fiber.StatusBadRequest, "INVALID_INPUT", err.Error())
-	case errors.Is(err, services.ErrAliasNotAvailable):
+	case errors.Is(err, shared.ErrAliasNotAvailable):
 		return utils.FailMessage(c, fiber.StatusConflict, "ALIAS_NOT_AVAILABLE", err.Error())
 	default:
 		return utils.FailMessage(c, fiber.StatusInternalServerError, "INTERNAL_ERROR", "link operation failed")

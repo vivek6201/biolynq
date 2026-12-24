@@ -4,17 +4,17 @@ import (
 	"github.com/gofiber/fiber/v2"
 
 	"github.com/vivek6201/biolynq/internal/adapters/http/middleware"
-	"github.com/vivek6201/biolynq/internal/services"
+	authsvc "github.com/vivek6201/biolynq/internal/services/auth"
 	"github.com/vivek6201/biolynq/internal/utils"
 )
 
 // AuthHandler serves creator/user authentication endpoints.
 type AuthHandler struct {
-	users *services.AuthService
+	users *authsvc.AuthService
 }
 
 // NewAuthHandler constructs an AuthHandler.
-func NewAuthHandler(users *services.AuthService) *AuthHandler {
+func NewAuthHandler(users *authsvc.AuthService) *AuthHandler {
 	return &AuthHandler{users: users}
 }
 
@@ -37,7 +37,7 @@ func (h *AuthHandler) Register(c *fiber.Ctx) error {
 		return nil
 	}
 
-	res, err := h.users.Register(c.UserContext(), services.RegisterInput{
+	res, err := h.users.Register(c.UserContext(), authsvc.RegisterInput{
 		Email:       req.Email,
 		Password:    req.Password,
 		Username:    req.Username,
@@ -66,7 +66,7 @@ func (h *AuthHandler) Login(c *fiber.Ctx) error {
 		return nil
 	}
 
-	res, err := h.users.Login(c.UserContext(), services.LoginInput{
+	res, err := h.users.Login(c.UserContext(), authsvc.LoginInput{
 		Email:    req.Email,
 		Password: req.Password,
 	}, ClientMeta(c))

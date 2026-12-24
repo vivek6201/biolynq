@@ -5,14 +5,14 @@ import (
 
 	"github.com/vivek6201/biolynq/internal/adapters/http/handler"
 	"github.com/vivek6201/biolynq/internal/adapters/http/middleware"
-	"github.com/vivek6201/biolynq/internal/services"
+	authsvc "github.com/vivek6201/biolynq/internal/services/auth"
 )
 
 // RegisterAdminRoutes mounts isolated admin authentication and platform admin routes under /v1/admin.
 func RegisterAdminRoutes(
 	v1 fiber.Router,
 	h *handler.AdminAuthHandler,
-	adminSvc *services.AdminAuthService,
+	adminSvc *authsvc.AdminAuthService,
 	authLimiter fiber.Handler,
 ) {
 	if h == nil || adminSvc == nil {

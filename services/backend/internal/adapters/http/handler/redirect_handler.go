@@ -6,17 +6,18 @@ import (
 	"github.com/gofiber/fiber/v2"
 	"github.com/google/uuid"
 
-	"github.com/vivek6201/biolynq/internal/services"
+	redirectsvc "github.com/vivek6201/biolynq/internal/services/redirect"
+	"github.com/vivek6201/biolynq/internal/shared"
 	"github.com/vivek6201/biolynq/internal/utils"
 )
 
 // RedirectHandler serves public high-throughput redirects (/s/:code and /l/:linkId).
 type RedirectHandler struct {
-	redirects *services.RedirectService
+	redirects *redirectsvc.RedirectService
 }
 
 // NewRedirectHandler constructs a RedirectHandler.
-func NewRedirectHandler(redirects *services.RedirectService) *RedirectHandler {
+func NewRedirectHandler(redirects *redirectsvc.RedirectService) *RedirectHandler {
 	return &RedirectHandler{redirects: redirects}
 }
 
@@ -50,8 +51,8 @@ func (h *RedirectHandler) RedirectBioLink(c *fiber.Ctx) error {
 	return c.Redirect(target.URL, fiber.StatusFound)
 }
 
-func extractClickMeta(c *fiber.Ctx) services.ClickRequestMeta {
-	return services.ClickRequestMeta{
+func extractClickMeta(c *fiber.Ctx) redirectsvc.ClickRequestMeta {
+	return redirectsvc.ClickRequestMeta{
 		RawIP:       c.IP(),
 		UserAgent:   c.Get(fiber.HeaderUserAgent),
 		Referer:     c.Get(fiber.HeaderReferer),
@@ -62,7 +63,7 @@ func extractClickMeta(c *fiber.Ctx) services.ClickRequestMeta {
 }
 
 func mapRedirectError(c *fiber.Ctx, err error) error {
-	if errors.Is(err, services.ErrRedirectNotFound) {
+	if errors.Is(err, shared.ErrRedirectNotFound) {
 		return utils.FailMessage(c, fiber.StatusNotFound, "LINK_NOT_FOUND", err.Error())
 	}
 	return utils.FailMessage(c, fiber.StatusInternalServerError, "INTERNAL_ERROR", "redirect failed")

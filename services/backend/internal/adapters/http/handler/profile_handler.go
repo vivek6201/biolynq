@@ -6,17 +6,18 @@ import (
 	"github.com/gofiber/fiber/v2"
 
 	"github.com/vivek6201/biolynq/internal/adapters/http/middleware"
-	"github.com/vivek6201/biolynq/internal/services"
+	profilesvc "github.com/vivek6201/biolynq/internal/services/profile"
+	"github.com/vivek6201/biolynq/internal/shared"
 	"github.com/vivek6201/biolynq/internal/utils"
 )
 
 // ProfileHandler serves creator profile and public bio page HTTP endpoints.
 type ProfileHandler struct {
-	profiles *services.ProfileService
+	profiles *profilesvc.ProfileService
 }
 
 // NewProfileHandler constructs a ProfileHandler.
-func NewProfileHandler(profiles *services.ProfileService) *ProfileHandler {
+func NewProfileHandler(profiles *profilesvc.ProfileService) *ProfileHandler {
 	return &ProfileHandler{profiles: profiles}
 }
 
@@ -41,7 +42,7 @@ func (h *ProfileHandler) UpdateMe(c *fiber.Ctx) error {
 		return utils.FailMessage(c, fiber.StatusUnauthorized, "UNAUTHENTICATED", "authentication required")
 	}
 
-	req, ok := utils.ParseAndValidate[services.UpdateProfileInput](c)
+	req, ok := utils.ParseAndValidate[profilesvc.UpdateProfileInput](c)
 	if !ok {
 		return nil
 	}
@@ -65,11 +66,11 @@ func (h *ProfileHandler) GetPublic(c *fiber.Ctx) error {
 
 func mapProfileError(c *fiber.Ctx, err error) error {
 	switch {
-	case errors.Is(err, services.ErrProfileNotFound):
+	case errors.Is(err, shared.ErrProfileNotFound):
 		return utils.FailMessage(c, fiber.StatusNotFound, "PROFILE_NOT_FOUND", err.Error())
-	case errors.Is(err, services.ErrInvalidInput):
+	case errors.Is(err, shared.ErrInvalidInput):
 		return utils.FailMessage(c, fiber.StatusBadRequest, "INVALID_INPUT", err.Error())
-	case errors.Is(err, services.ErrUsernameNotAvailable):
+	case errors.Is(err, shared.ErrUsernameNotAvailable):
 		return utils.FailMessage(c, fiber.StatusConflict, "USERNAME_NOT_AVAILABLE", err.Error())
 	default:
 		return utils.FailMessage(c, fiber.StatusInternalServerError, "INTERNAL_ERROR", "profile operation failed")

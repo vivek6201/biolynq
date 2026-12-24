@@ -4,17 +4,17 @@ import (
 	"github.com/gofiber/fiber/v2"
 
 	"github.com/vivek6201/biolynq/internal/adapters/http/middleware"
-	"github.com/vivek6201/biolynq/internal/services"
+	authsvc "github.com/vivek6201/biolynq/internal/services/auth"
 	"github.com/vivek6201/biolynq/internal/utils"
 )
 
 // AdminAuthHandler serves isolated administrator authentication endpoints.
 type AdminAuthHandler struct {
-	admins *services.AdminAuthService
+	admins *authsvc.AdminAuthService
 }
 
 // NewAdminAuthHandler constructs an AdminAuthHandler.
-func NewAdminAuthHandler(admins *services.AdminAuthService) *AdminAuthHandler {
+func NewAdminAuthHandler(admins *authsvc.AdminAuthService) *AdminAuthHandler {
 	return &AdminAuthHandler{admins: admins}
 }
 
@@ -25,7 +25,7 @@ func (h *AdminAuthHandler) Login(c *fiber.Ctx) error {
 		return nil
 	}
 
-	res, err := h.admins.Login(c.UserContext(), services.LoginInput{
+	res, err := h.admins.Login(c.UserContext(), authsvc.LoginInput{
 		Email:    req.Email,
 		Password: req.Password,
 	}, ClientMeta(c))

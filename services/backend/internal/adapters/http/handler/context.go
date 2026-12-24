@@ -8,17 +8,18 @@ import (
 	"github.com/gofiber/fiber/v2"
 
 	"github.com/vivek6201/biolynq/internal/adapters/http/middleware"
-	"github.com/vivek6201/biolynq/internal/services"
+	authsvc "github.com/vivek6201/biolynq/internal/services/auth"
+	"github.com/vivek6201/biolynq/internal/shared"
 	"github.com/vivek6201/biolynq/internal/utils"
 )
 
 // ClientMeta extracts device and network metadata from an incoming Fiber request.
-func ClientMeta(c *fiber.Ctx) services.ClientMeta {
+func ClientMeta(c *fiber.Ctx) authsvc.ClientMeta {
 	did := strings.TrimSpace(c.Cookies(middleware.DeviceCookieName))
 	if did == "" {
 		did = strings.TrimSpace(c.Get("X-Device-ID"))
 	}
-	return services.ClientMeta{
+	return authsvc.ClientMeta{
 		DeviceID:   did,
 		DeviceName: strings.TrimSpace(c.Get("X-Device-Name")),
 		IPAddress:  c.IP(),
@@ -56,13 +57,13 @@ func ClearSessionCookie(c *fiber.Ctx, name string) {
 // MapAuthError translates domain auth errors into consistent HTTP error responses.
 func MapAuthError(c *fiber.Ctx, err error) error {
 	switch {
-	case errors.Is(err, services.ErrInvalidInput):
+	case errors.Is(err, shared.ErrInvalidInput):
 		return utils.FailMessage(c, fiber.StatusBadRequest, "INVALID_INPUT", err.Error())
-	case errors.Is(err, services.ErrUsernameNotAvailable), errors.Is(err, services.ErrEmailOrUsernameTaken):
+	case errors.Is(err, shared.ErrUsernameNotAvailable), errors.Is(err, shared.ErrEmailOrUsernameTaken):
 		return utils.FailMessage(c, fiber.StatusConflict, "CONFLICT", err.Error())
-	case errors.Is(err, services.ErrInvalidCredentials):
+	case errors.Is(err, shared.ErrInvalidCredentials):
 		return utils.FailMessage(c, fiber.StatusUnauthorized, "INVALID_CREDENTIALS", err.Error())
-	case errors.Is(err, services.ErrAccountSuspended):
+	case errors.Is(err, shared.ErrAccountSuspended):
 		return utils.FailMessage(c, fiber.StatusForbidden, "ACCOUNT_SUSPENDED", err.Error())
 	default:
 		return utils.FailMessage(c, fiber.StatusInternalServerError, "INTERNAL_ERROR", "authentication failed")

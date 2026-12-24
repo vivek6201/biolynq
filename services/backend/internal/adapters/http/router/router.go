@@ -12,7 +12,7 @@ import (
 	"github.com/vivek6201/biolynq/internal/adapters/cache"
 	"github.com/vivek6201/biolynq/internal/adapters/http/handler"
 	"github.com/vivek6201/biolynq/internal/adapters/http/middleware"
-	"github.com/vivek6201/biolynq/internal/services"
+	authsvc "github.com/vivek6201/biolynq/internal/services/auth"
 )
 
 // Dependencies groups all inbound HTTP handlers and shared adapters wired by the composition root.
@@ -23,8 +23,8 @@ type Dependencies struct {
 	Profile       *handler.ProfileHandler
 	Link          *handler.LinkHandler
 	Redirect      *handler.RedirectHandler
-	AuthService   *services.AuthService
-	AdminService  *services.AdminAuthService
+	AuthService   *authsvc.AuthService
+	AdminService  *authsvc.AdminAuthService
 	CacheClient   *cache.Client
 	Cache         *cache.Cache
 	AllowOrigins  string

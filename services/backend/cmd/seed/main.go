@@ -11,7 +11,7 @@ import (
 	"github.com/vivek6201/biolynq/internal/config"
 	"github.com/vivek6201/biolynq/internal/db"
 	"github.com/vivek6201/biolynq/internal/models"
-	"github.com/vivek6201/biolynq/internal/services"
+	authsvc "github.com/vivek6201/biolynq/internal/services/auth"
 )
 
 func main() {
@@ -45,7 +45,7 @@ func main() {
 		os.Exit(1)
 	}
 
-	hash, err := services.HashPassword(password)
+	hash, err := authsvc.HashPassword(password)
 	if err != nil {
 		slog.Error("failed to hash password", "error", err)
 		os.Exit(1)

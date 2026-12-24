@@ -7,7 +7,7 @@ import (
 	"github.com/gofiber/fiber/v2"
 
 	"github.com/vivek6201/biolynq/internal/models"
-	"github.com/vivek6201/biolynq/internal/services"
+	authsvc "github.com/vivek6201/biolynq/internal/services/auth"
 	"github.com/vivek6201/biolynq/internal/utils"
 )
 
@@ -32,7 +32,7 @@ func ExtractToken(c *fiber.Ctx, cookieName string) string {
 }
 
 // RequireUser authenticates a creator/user session and attaches UserPrincipal to c.Locals.
-func RequireUser(authSvc *services.AuthService) fiber.Handler {
+func RequireUser(authSvc *authsvc.AuthService) fiber.Handler {
 	return func(c *fiber.Ctx) error {
 		token := ExtractToken(c, UserSessionCookie)
 		principal, err := authSvc.Authenticate(c.UserContext(), token)
@@ -45,7 +45,7 @@ func RequireUser(authSvc *services.AuthService) fiber.Handler {
 }
 
 // RequireAdmin authenticates an admin session and optionally enforces allowed AdminRoles.
-func RequireAdmin(adminSvc *services.AdminAuthService, allowedRoles ...models.AdminRole) fiber.Handler {
+func RequireAdmin(adminSvc *authsvc.AdminAuthService, allowedRoles ...models.AdminRole) fiber.Handler {
 	return func(c *fiber.Ctx) error {
 		token := ExtractToken(c, AdminSessionCookie)
 		principal, err := adminSvc.Authenticate(c.UserContext(), token)
@@ -61,13 +61,13 @@ func RequireAdmin(adminSvc *services.AdminAuthService, allowedRoles ...models.Ad
 }
 
 // UserFromCtx retrieves the authenticated UserPrincipal from Fiber locals.
-func UserFromCtx(c *fiber.Ctx) (*services.UserPrincipal, bool) {
-	p, ok := c.Locals(userPrincipalLocal).(*services.UserPrincipal)
+func UserFromCtx(c *fiber.Ctx) (*authsvc.UserPrincipal, bool) {
+	p, ok := c.Locals(userPrincipalLocal).(*authsvc.UserPrincipal)
 	return p, ok && p != nil
 }
 
 // AdminFromCtx retrieves the authenticated AdminPrincipal from Fiber locals.
-func AdminFromCtx(c *fiber.Ctx) (*services.AdminPrincipal, bool) {
-	p, ok := c.Locals(adminPrincipalLocal).(*services.AdminPrincipal)
+func AdminFromCtx(c *fiber.Ctx) (*authsvc.AdminPrincipal, bool) {
+	p, ok := c.Locals(adminPrincipalLocal).(*authsvc.AdminPrincipal)
 	return p, ok && p != nil
 }

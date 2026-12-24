@@ -5,14 +5,14 @@ import (
 
 	"github.com/vivek6201/biolynq/internal/adapters/http/handler"
 	"github.com/vivek6201/biolynq/internal/adapters/http/middleware"
-	"github.com/vivek6201/biolynq/internal/services"
+	authsvc "github.com/vivek6201/biolynq/internal/services/auth"
 )
 
 // RegisterLinkRoutes mounts authenticated bio link and short-link management routes.
 func RegisterLinkRoutes(
 	v1 fiber.Router,
 	h *handler.LinkHandler,
-	authSvc *services.AuthService,
+	authSvc *authsvc.AuthService,
 ) {
 	if h == nil || authSvc == nil {
 		return
