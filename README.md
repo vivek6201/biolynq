@@ -39,6 +39,7 @@ biolynq/
 │   └── backend/                   # Go + Fiber backend (Adapter + Service + Repository)
 │       ├── cmd/
 │       │   ├── api/               # HTTP API composition root (:8080)
+│       │   ├── seed/              # Super-admin seed CLI (make seed-admin)
 │       │   └── worker/            # Background worker composition root
 │       ├── internal/
 │       │   ├── adapters/
@@ -48,7 +49,7 @@ biolynq/
 │       │   ├── db/                # GORM PostgreSQL connection & pool tuning
 │       │   ├── models/            # GORM schema structs (source of truth for Atlas)
 │       │   ├── repository/        # Persistence interfaces & GORM implementations
-│       │   ├── services/          # Business logic (auth, admin auth, profile)
+│       │   ├── services/          # Business logic (auth, admin auth, profile, link, shortener)
 │       │   └── utils/             # Unified APIResponse envelope & validator
 │       └── tests/                 # Modular test suite mirroring internal/
 ├── packages/
@@ -67,21 +68,26 @@ biolynq/
 
 ## What Is Built So Far
 
-### Database Schema (10 Migrated Tables via GORM + Atlas)
+### Database Schema (11 Migrated Tables via GORM + Atlas)
 - `users`, `profiles`, `sessions`
 - `admins`, `admin_sessions`, `admin_audit_logs`
 - `bio_links` (with optional `short_link_id`), `short_links`
-- `click_events`, `daily_link_stats`
+- `click_events` (geo, device/OS/browser, UTM, bot flag), `daily_link_stats`, `daily_app_stats`
+- Soft deletes (`deleted_at`) enabled across `users`, `profiles`, `admins`, `bio_links`, and `short_links`.
 
-### Backend Endpoints (**13 Implemented**)
+### Backend Endpoints (**23 Implemented**)
 - **Health:** `GET /healthz`, `GET /readyz`
 - **User Auth:** `POST /v1/auth/register`, `POST /v1/auth/login`, `POST /v1/auth/logout`, `POST /v1/auth/logout-all`, `GET /v1/auth/me`
 - **Admin Auth:** `POST /v1/admin/auth/login`, `POST /v1/admin/auth/logout`, `GET /v1/admin/auth/me`
 - **Profile:** `GET /v1/profile`, `PATCH /v1/profile`, `GET /v1/public/profiles/:username`
+- **Bio Links:** `GET /v1/links`, `POST /v1/links` (supports inline `shorten` toggle + custom `alias`), `PATCH /v1/links/reorder`, `PATCH /v1/links/:id`, `DELETE /v1/links/:id`
+- **Short Links:** `GET /v1/s/check-alias?code=...`, `GET /v1/s`, `POST /v1/s`, `PATCH /v1/s/:id`, `DELETE /v1/s/:id`
 
-### Core Engineering Implemented
-- Stateful `HttpOnly` cookie + `Bearer` session auth (Argon2id passwords, SHA-256-hashed tokens in Postgres + cached in Redis).
-- Dual **IP + Device** sliding-window Redis Lua rate limiter on auth endpoints.
+### Core Engineering & Security Implemented
+- Stateful `HttpOnly` cookie + `Bearer` session auth (Argon2id passwords, SHA-256-hashed tokens in Postgres + cached in Redis) + `make seed-admin` CLI.
+- Dual **IP + HMAC-signed Device** sliding-window Redis Lua rate limiter on auth endpoints.
+- `CSRFOriginCheck` middleware, Fiber `helmet` security headers, `1 MB` body limit, `json:"-"` on sensitive fields, and SSRF/URL safety validation (`ValidateTargetURL`).
+- Separated `ShortenerService` (invoked on demand by `LinkService`) with Base62 code generation and `Unscoped` alias uniqueness checks.
 - Generic `cache` adapter with `singleflight` stampede protection, negative caching (`60s`), and dynamic key builder (`Build`, `BuildWithParams`, `Hash`).
 - Unified `{success, data, error, response_id}` JSON response envelope and `go-playground/validator/v10` request validation.
 - Modular unit and HTTP tests (`tests/adapters/cache`, `tests/adapters/http`, `tests/services`, `tests/utils`).
@@ -132,6 +138,7 @@ make api-test      # Run Go tests with -race
 make api-vet       # Run go vet
 make api-lint      # Run golangci-lint
 make api-build     # Build bin/api and bin/worker
+make seed-admin    # Seed initial super_admin (admin@biolynq.app)
 make db-diff name=<migration_name>  # Generate Atlas migration from GORM models
 make db-apply      # Apply pending Atlas migrations
 make db-status     # Check migration status
@@ -141,9 +148,10 @@ make db-validate   # Validate migration checksums & SQL
 ---
 
 ## Next Steps
-- [ ] Bio Links & Link Shortener CRUD (`POST /v1/links` with short-link toggle + alias check)
+- [x] Profile Management & Public Bio Page API
+- [x] Bio Links & Link Shortener CRUD (with inline short-link toggle + alias check)
 - [ ] Sub-10ms Redirect Engine (`/s/:code`, `/l/:linkId`) + Redis Streams telemetry worker
-- [ ] Analytics overview & per-link breakdown endpoints
+- [ ] In-depth Analytics APIs (per-link, per-page, entire-app)
 - [ ] Admin moderation endpoints + `AdminAuditLog` recording
 - [ ] Frontend integration (`apps/web`, `apps/admin`, `packages/api-client`)
 - [ ] Custom Bio Forms, Prometheus + Grafana observability, and Mobile Deep-Linking
