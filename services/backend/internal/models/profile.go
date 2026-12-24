@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"gorm.io/gorm"
 )
 
 // Profile represents a user's public Link-in-Bio page.
@@ -21,4 +22,5 @@ type Profile struct {
 	BioLinks    []BioLink       `gorm:"foreignKey:ProfileID;constraint:OnDelete:CASCADE"`
 	CreatedAt   time.Time       `gorm:"type:timestamptz;not null"`
 	UpdatedAt   time.Time       `gorm:"type:timestamptz;not null"`
+	DeletedAt   gorm.DeletedAt  `gorm:"index" json:"-"`
 }

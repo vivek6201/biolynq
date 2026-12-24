@@ -4,6 +4,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"gorm.io/gorm"
 )
 
 // AdminRole defines the privilege level of an internal platform administrator.
@@ -27,13 +28,14 @@ type Admin struct {
 	ID           uuid.UUID      `gorm:"type:uuid;default:gen_random_uuid();primaryKey"`
 	Email        string         `gorm:"type:varchar(255);uniqueIndex;not null"`
 	Name         string         `gorm:"type:varchar(120);not null"`
-	PasswordHash string         `gorm:"type:text;not null"`
+	PasswordHash string         `gorm:"type:text;not null" json:"-"`
 	Role         AdminRole      `gorm:"type:varchar(20);not null;default:'admin';index"`
 	Status       AdminStatus    `gorm:"type:varchar(20);not null;default:'active';index"`
 	LastLoginAt  *time.Time     `gorm:"type:timestamptz"`
 	Sessions     []AdminSession `gorm:"foreignKey:AdminID;constraint:OnDelete:CASCADE"`
 	CreatedAt    time.Time      `gorm:"type:timestamptz;not null"`
 	UpdatedAt    time.Time      `gorm:"type:timestamptz;not null"`
+	DeletedAt    gorm.DeletedAt `gorm:"index" json:"-"`
 }
 
 // AdminSession represents a persistent login session for an internal administrator.
@@ -41,7 +43,7 @@ type Admin struct {
 type AdminSession struct {
 	ID         uuid.UUID  `gorm:"type:uuid;default:gen_random_uuid();primaryKey"`
 	AdminID    uuid.UUID  `gorm:"type:uuid;index;not null"`
-	TokenHash  string     `gorm:"type:varchar(64);uniqueIndex;not null"`
+	TokenHash  string     `gorm:"type:varchar(64);uniqueIndex;not null" json:"-"`
 	DeviceID   string     `gorm:"type:varchar(64);index;not null;default:''"`
 	DeviceName string     `gorm:"type:varchar(120);not null;default:''"`
 	IPAddress  string     `gorm:"type:varchar(45);not null;default:''"`

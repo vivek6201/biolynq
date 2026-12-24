@@ -20,19 +20,23 @@ type ClickEvent struct {
 	ID             uuid.UUID           `gorm:"type:uuid;default:gen_random_uuid();primaryKey"`
 	TargetType     AnalyticsTargetType `gorm:"type:varchar(24);not null;index:idx_click_target_time,priority:1"`
 	TargetID       uuid.UUID           `gorm:"type:uuid;not null;index:idx_click_target_time,priority:2"`
-	OwnerUserID    uuid.UUID           `gorm:"type:uuid;not null;index"`
+	OwnerUserID    uuid.UUID           `gorm:"type:uuid;not null;index:idx_click_owner_time,priority:1"`
 	Country        string              `gorm:"type:varchar(2);not null;default:''"`
+	Region         string              `gorm:"type:varchar(120);not null;default:''"`
 	City           string              `gorm:"type:varchar(120);not null;default:''"`
 	DeviceType     string              `gorm:"type:varchar(24);not null;default:''"`
 	OS             string              `gorm:"type:varchar(64);not null;default:''"`
 	Browser        string              `gorm:"type:varchar(64);not null;default:''"`
 	ReferrerDomain string              `gorm:"type:varchar(255);not null;default:''"`
+	UTMSource      string              `gorm:"type:varchar(120);not null;default:''"`
+	UTMMedium      string              `gorm:"type:varchar(120);not null;default:''"`
+	UTMCampaign    string              `gorm:"type:varchar(120);not null;default:''"`
 	IPHash         string              `gorm:"type:varchar(64);not null;default:''"`
 	IsBot          bool                `gorm:"not null;default:false;index"`
-	OccurredAt     time.Time           `gorm:"type:timestamptz;not null;index:idx_click_target_time,priority:3"`
+	OccurredAt     time.Time           `gorm:"type:timestamptz;not null;index:idx_click_target_time,priority:3;index:idx_click_owner_time,priority:2;index:idx_click_occurred_at"`
 }
 
-// DailyLinkStat stores pre-aggregated daily click and visitor counts for fast analytics queries.
+// DailyLinkStat stores pre-aggregated daily metrics per link or profile page.
 type DailyLinkStat struct {
 	TargetType     AnalyticsTargetType `gorm:"type:varchar(24);primaryKey"`
 	TargetID       uuid.UUID           `gorm:"type:uuid;primaryKey"`
@@ -40,5 +44,17 @@ type DailyLinkStat struct {
 	OwnerUserID    uuid.UUID           `gorm:"type:uuid;not null;index"`
 	TotalClicks    int64               `gorm:"not null;default:0"`
 	UniqueVisitors int64               `gorm:"not null;default:0"`
+	BotClicks      int64               `gorm:"not null;default:0"`
 	UpdatedAt      time.Time           `gorm:"type:timestamptz;not null"`
+}
+
+// DailyAppStat stores pre-aggregated platform-wide daily metrics for the admin dashboard.
+type DailyAppStat struct {
+	StatDate             time.Time `gorm:"type:date;primaryKey"`
+	TotalProfileViews    int64     `gorm:"not null;default:0"`
+	TotalBioLinkClicks   int64     `gorm:"not null;default:0"`
+	TotalShortLinkClicks int64     `gorm:"not null;default:0"`
+	UniqueVisitors       int64     `gorm:"not null;default:0"`
+	BotClicks            int64     `gorm:"not null;default:0"`
+	UpdatedAt            time.Time `gorm:"type:timestamptz;not null"`
 }

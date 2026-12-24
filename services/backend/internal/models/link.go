@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"gorm.io/gorm"
 )
 
 // BioLink represents a link item displayed on a creator's public Profile page.
@@ -22,6 +23,7 @@ type BioLink struct {
 	ClickCount     int64           `gorm:"not null;default:0"`
 	CreatedAt      time.Time       `gorm:"type:timestamptz;not null"`
 	UpdatedAt      time.Time       `gorm:"type:timestamptz;not null"`
+	DeletedAt      gorm.DeletedAt  `gorm:"index" json:"-"`
 }
 
 // ShortLink represents a shortened URL (/s/:code) owned by a User.
@@ -37,4 +39,5 @@ type ShortLink struct {
 	ClickCount     int64           `gorm:"not null;default:0"`
 	CreatedAt      time.Time       `gorm:"type:timestamptz;not null"`
 	UpdatedAt      time.Time       `gorm:"type:timestamptz;not null"`
+	DeletedAt      gorm.DeletedAt  `gorm:"index" json:"-"`
 }
