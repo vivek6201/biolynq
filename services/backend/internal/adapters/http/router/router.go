@@ -22,6 +22,7 @@ type Dependencies struct {
 	AdminAuth     *handler.AdminAuthHandler
 	Profile       *handler.ProfileHandler
 	Link          *handler.LinkHandler
+	Redirect      *handler.RedirectHandler
 	AuthService   *services.AuthService
 	AdminService  *services.AdminAuthService
 	CacheClient   *cache.Client
@@ -50,6 +51,7 @@ func New(deps Dependencies) *fiber.App {
 
 	app.Use(recover.New())
 	app.Use(requestid.New())
+	app.Use(middleware.RequestLogger())
 	app.Use(helmet.New())
 	app.Use(cors.New(cors.Config{
 		AllowOrigins:     allowOrigins,
@@ -68,8 +70,18 @@ func New(deps Dependencies) *fiber.App {
 		SigningSecret: deps.SessionSecret,
 	})
 
+	redirectLimiter := middleware.RateLimit(deps.CacheClient, middleware.RateLimitPolicy{
+		Group:         "redirect",
+		Window:        time.Minute,
+		DeviceLimit:   60,
+		IPLimit:       300,
+		FailClosed:    false,
+		SigningSecret: deps.SessionSecret,
+	})
+
 	// Combine module routers
 	RegisterHealthRoutes(app, deps.Health)
+	RegisterRedirectRoutes(app, deps.Redirect, redirectLimiter)
 
 	v1 := app.Group("/v1")
 	RegisterAuthRoutes(v1, deps.Auth, deps.AuthService, authLimiter)

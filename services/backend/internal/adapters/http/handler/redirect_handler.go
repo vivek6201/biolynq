@@ -1,0 +1,69 @@
+package handler
+
+import (
+	"errors"
+
+	"github.com/gofiber/fiber/v2"
+	"github.com/google/uuid"
+
+	"github.com/vivek6201/biolynq/internal/services"
+	"github.com/vivek6201/biolynq/internal/utils"
+)
+
+// RedirectHandler serves public high-throughput redirects (/s/:code and /l/:linkId).
+type RedirectHandler struct {
+	redirects *services.RedirectService
+}
+
+// NewRedirectHandler constructs a RedirectHandler.
+func NewRedirectHandler(redirects *services.RedirectService) *RedirectHandler {
+	return &RedirectHandler{redirects: redirects}
+}
+
+// RedirectShort resolves a short-link code, emits click telemetry, and returns 302 Found.
+func (h *RedirectHandler) RedirectShort(c *fiber.Ctx) error {
+	code := c.Params("code")
+	target, err := h.redirects.ResolveShortLink(c.UserContext(), code)
+	if err != nil {
+		return mapRedirectError(c, err)
+	}
+
+	h.redirects.TrackClick(c.UserContext(), target, extractClickMeta(c))
+	c.Set(fiber.HeaderCacheControl, "no-store")
+	return c.Redirect(target.URL, fiber.StatusFound)
+}
+
+// RedirectBioLink resolves a bio-link ID, emits click telemetry, and returns 302 Found.
+func (h *RedirectHandler) RedirectBioLink(c *fiber.Ctx) error {
+	linkID, err := uuid.Parse(c.Params("linkId"))
+	if err != nil {
+		return utils.FailMessage(c, fiber.StatusNotFound, "LINK_NOT_FOUND", "redirect target not found")
+	}
+
+	target, err := h.redirects.ResolveBioLink(c.UserContext(), linkID)
+	if err != nil {
+		return mapRedirectError(c, err)
+	}
+
+	h.redirects.TrackClick(c.UserContext(), target, extractClickMeta(c))
+	c.Set(fiber.HeaderCacheControl, "no-store")
+	return c.Redirect(target.URL, fiber.StatusFound)
+}
+
+func extractClickMeta(c *fiber.Ctx) services.ClickRequestMeta {
+	return services.ClickRequestMeta{
+		RawIP:       c.IP(),
+		UserAgent:   c.Get(fiber.HeaderUserAgent),
+		Referer:     c.Get(fiber.HeaderReferer),
+		UTMSource:   c.Query("utm_source"),
+		UTMMedium:   c.Query("utm_medium"),
+		UTMCampaign: c.Query("utm_campaign"),
+	}
+}
+
+func mapRedirectError(c *fiber.Ctx, err error) error {
+	if errors.Is(err, services.ErrRedirectNotFound) {
+		return utils.FailMessage(c, fiber.StatusNotFound, "LINK_NOT_FOUND", err.Error())
+	}
+	return utils.FailMessage(c, fiber.StatusInternalServerError, "INTERNAL_ERROR", "redirect failed")
+}

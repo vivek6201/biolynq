@@ -54,6 +54,23 @@ func (r *gormBioLinkRepo) FindByIDAndProfile(ctx context.Context, id, profileID 
 	return &link, nil
 }
 
+func (r *gormBioLinkRepo) FindActiveTargetByID(ctx context.Context, id uuid.UUID) (*BioLinkTarget, error) {
+	var target BioLinkTarget
+	err := r.db.WithContext(ctx).
+		Table("bio_links").
+		Select("bio_links.id AS link_id, profiles.user_id AS owner_user_id, bio_links.url, bio_links.is_active").
+		Joins("JOIN profiles ON profiles.id = bio_links.profile_id AND profiles.deleted_at IS NULL").
+		Where("bio_links.id = ? AND bio_links.is_active = true AND bio_links.deleted_at IS NULL", id).
+		Take(&target).Error
+	if errors.Is(err, gorm.ErrRecordNotFound) {
+		return nil, ErrNotFound
+	}
+	if err != nil {
+		return nil, err
+	}
+	return &target, nil
+}
+
 func (r *gormBioLinkRepo) Create(ctx context.Context, link *models.BioLink) error {
 	return mapPGError(r.db.WithContext(ctx).Create(link).Error)
 }

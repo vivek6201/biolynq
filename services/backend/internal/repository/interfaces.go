@@ -24,11 +24,20 @@ type ProfileRepository interface {
 	Update(ctx context.Context, profile *models.Profile) error
 }
 
+// BioLinkTarget holds the minimal projection needed for fast bio-link redirects and telemetry.
+type BioLinkTarget struct {
+	LinkID      uuid.UUID
+	OwnerUserID uuid.UUID
+	URL         string
+	IsActive    bool
+}
+
 // BioLinkRepository defines persistence operations for creator bio links.
 type BioLinkRepository interface {
 	ListByProfileID(ctx context.Context, profileID uuid.UUID) ([]models.BioLink, error)
 	CountByProfileID(ctx context.Context, profileID uuid.UUID) (int64, error)
 	FindByIDAndProfile(ctx context.Context, id, profileID uuid.UUID) (*models.BioLink, error)
+	FindActiveTargetByID(ctx context.Context, id uuid.UUID) (*BioLinkTarget, error)
 	Create(ctx context.Context, link *models.BioLink) error
 	CreateWithShortLink(ctx context.Context, link *models.BioLink, shortLink *models.ShortLink) error
 	Update(ctx context.Context, link *models.BioLink) error

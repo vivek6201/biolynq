@@ -11,6 +11,7 @@ import (
 	"github.com/vivek6201/biolynq/internal/adapters/cache"
 	"github.com/vivek6201/biolynq/internal/adapters/http/handler"
 	"github.com/vivek6201/biolynq/internal/adapters/http/router"
+	"github.com/vivek6201/biolynq/internal/adapters/stream"
 	"github.com/vivek6201/biolynq/internal/config"
 	"github.com/vivek6201/biolynq/internal/db"
 	"github.com/vivek6201/biolynq/internal/repository"
@@ -64,11 +65,14 @@ func main() {
 	adminSessionRepo := repository.NewAdminSessionRepository(gdb)
 
 	// Services
+	streamAdapter := stream.NewRedisStream(cacheClient.Raw)
+	clickPub := stream.NewTelemetryPublisher(streamAdapter)
 	authSvc := services.NewAuthService(userRepo, sessionRepo, profileRepo, cacheStore)
 	adminAuthSvc := services.NewAdminAuthService(adminRepo, adminSessionRepo, cacheStore)
 	profileSvc := services.NewProfileService(profileRepo, cacheStore)
 	shortenerSvc := services.NewShortenerService(shortLinkRepo, cacheStore)
 	linkSvc := services.NewLinkService(bioLinkRepo, profileRepo, shortenerSvc, cacheStore)
+	redirectSvc := services.NewRedirectService(shortLinkRepo, bioLinkRepo, cacheStore, clickPub)
 
 	// HTTP Adapter
 	app := router.New(router.Dependencies{
@@ -77,6 +81,7 @@ func main() {
 		AdminAuth:     handler.NewAdminAuthHandler(adminAuthSvc),
 		Profile:       handler.NewProfileHandler(profileSvc),
 		Link:          handler.NewLinkHandler(linkSvc, shortenerSvc),
+		Redirect:      handler.NewRedirectHandler(redirectSvc),
 		AuthService:   authSvc,
 		AdminService:  adminAuthSvc,
 		CacheClient:   cacheClient,
@@ -98,4 +103,5 @@ func main() {
 	if err := app.ShutdownWithTimeout(10 * time.Second); err != nil {
 		slog.Error("graceful shutdown failed", "error", err)
 	}
+	redirectSvc.Close()
 }
