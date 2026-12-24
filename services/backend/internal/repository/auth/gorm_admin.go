@@ -1,4 +1,4 @@
-package repository
+package auth
 
 import (
 	"context"
@@ -10,7 +10,24 @@ import (
 	"gorm.io/gorm"
 
 	"github.com/vivek6201/biolynq/internal/models"
+	"github.com/vivek6201/biolynq/internal/repository/dberr"
 )
+
+// AdminRepository defines persistence operations for internal administrators.
+type AdminRepository interface {
+	FindByEmail(ctx context.Context, email string) (*models.Admin, error)
+	FindByID(ctx context.Context, id uuid.UUID) (*models.Admin, error)
+	UpdateLastLogin(ctx context.Context, id uuid.UUID, at time.Time) error
+}
+
+// AdminSessionRepository defines persistence operations for admin sessions.
+type AdminSessionRepository interface {
+	Create(ctx context.Context, session *models.AdminSession) error
+	FindByTokenHash(ctx context.Context, tokenHash string) (*models.AdminSession, error)
+	Touch(ctx context.Context, id uuid.UUID, seenAt time.Time) error
+	RevokeByTokenHash(ctx context.Context, tokenHash string, revokedAt time.Time) error
+	RevokeAllByAdmin(ctx context.Context, adminID uuid.UUID, revokedAt time.Time) ([]string, error)
+}
 
 type gormAdminRepo struct {
 	db *gorm.DB
@@ -27,7 +44,7 @@ func (r *gormAdminRepo) FindByEmail(ctx context.Context, email string) (*models.
 		Where("LOWER(email) = ?", strings.ToLower(strings.TrimSpace(email))).
 		First(&admin).Error
 	if errors.Is(err, gorm.ErrRecordNotFound) {
-		return nil, ErrNotFound
+		return nil, dberr.ErrNotFound
 	}
 	if err != nil {
 		return nil, err
@@ -39,7 +56,7 @@ func (r *gormAdminRepo) FindByID(ctx context.Context, id uuid.UUID) (*models.Adm
 	var admin models.Admin
 	err := r.db.WithContext(ctx).Where("id = ?", id).First(&admin).Error
 	if errors.Is(err, gorm.ErrRecordNotFound) {
-		return nil, ErrNotFound
+		return nil, dberr.ErrNotFound
 	}
 	if err != nil {
 		return nil, err
@@ -71,7 +88,7 @@ func (r *gormAdminSessionRepo) FindByTokenHash(ctx context.Context, tokenHash st
 	var sess models.AdminSession
 	err := r.db.WithContext(ctx).Where("token_hash = ?", tokenHash).First(&sess).Error
 	if errors.Is(err, gorm.ErrRecordNotFound) {
-		return nil, ErrNotFound
+		return nil, dberr.ErrNotFound
 	}
 	if err != nil {
 		return nil, err

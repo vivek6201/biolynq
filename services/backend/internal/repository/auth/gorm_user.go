@@ -1,4 +1,4 @@
-package repository
+package auth
 
 import (
 	"context"
@@ -6,11 +6,18 @@ import (
 	"strings"
 
 	"github.com/google/uuid"
-	"github.com/jackc/pgx/v5/pgconn"
 	"gorm.io/gorm"
 
 	"github.com/vivek6201/biolynq/internal/models"
+	"github.com/vivek6201/biolynq/internal/repository/dberr"
 )
+
+// UserRepository defines persistence operations for creator/end-user accounts.
+type UserRepository interface {
+	CreateWithProfile(ctx context.Context, user *models.User, profile *models.Profile) error
+	FindByEmail(ctx context.Context, email string) (*models.User, error)
+	FindByID(ctx context.Context, id uuid.UUID) (*models.User, error)
+}
 
 type gormUserRepo struct {
 	db *gorm.DB
@@ -22,18 +29,17 @@ func NewUserRepository(db *gorm.DB) UserRepository {
 }
 
 func (r *gormUserRepo) CreateWithProfile(ctx context.Context, user *models.User, profile *models.Profile) error {
-	err := r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+	return r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		if err := tx.Create(user).Error; err != nil {
-			return mapPGError(err)
+			return dberr.MapPGError(err)
 		}
 		profile.UserID = user.ID
 		if err := tx.Create(profile).Error; err != nil {
-			return mapPGError(err)
+			return dberr.MapPGError(err)
 		}
 		user.Profile = profile
 		return nil
 	})
-	return err
 }
 
 func (r *gormUserRepo) FindByEmail(ctx context.Context, email string) (*models.User, error) {
@@ -43,7 +49,7 @@ func (r *gormUserRepo) FindByEmail(ctx context.Context, email string) (*models.U
 		Where("LOWER(email) = ?", strings.ToLower(strings.TrimSpace(email))).
 		First(&user).Error
 	if errors.Is(err, gorm.ErrRecordNotFound) {
-		return nil, ErrNotFound
+		return nil, dberr.ErrNotFound
 	}
 	if err != nil {
 		return nil, err
@@ -58,24 +64,10 @@ func (r *gormUserRepo) FindByID(ctx context.Context, id uuid.UUID) (*models.User
 		Where("id = ?", id).
 		First(&user).Error
 	if errors.Is(err, gorm.ErrRecordNotFound) {
-		return nil, ErrNotFound
+		return nil, dberr.ErrNotFound
 	}
 	if err != nil {
 		return nil, err
 	}
 	return &user, nil
-}
-
-func mapPGError(err error) error {
-	if err == nil {
-		return nil
-	}
-	var pgErr *pgconn.PgError
-	if errors.As(err, &pgErr) && pgErr.Code == "23505" {
-		return ErrConflict
-	}
-	if strings.Contains(strings.ToLower(err.Error()), "duplicate key") {
-		return ErrConflict
-	}
-	return err
 }

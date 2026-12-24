@@ -1,4 +1,4 @@
-package repository
+package link
 
 import (
 	"context"
@@ -9,7 +9,40 @@ import (
 	"gorm.io/gorm"
 
 	"github.com/vivek6201/biolynq/internal/models"
+	"github.com/vivek6201/biolynq/internal/repository/dberr"
 )
+
+// BioLinkTarget holds the minimal projection needed for fast bio-link redirects and telemetry.
+type BioLinkTarget struct {
+	LinkID      uuid.UUID
+	OwnerUserID uuid.UUID
+	URL         string
+	IsActive    bool
+}
+
+// BioLinkRepository defines persistence operations for creator bio links.
+type BioLinkRepository interface {
+	ListByProfileID(ctx context.Context, profileID uuid.UUID) ([]models.BioLink, error)
+	CountByProfileID(ctx context.Context, profileID uuid.UUID) (int64, error)
+	FindByIDAndProfile(ctx context.Context, id, profileID uuid.UUID) (*models.BioLink, error)
+	FindActiveTargetByID(ctx context.Context, id uuid.UUID) (*BioLinkTarget, error)
+	Create(ctx context.Context, link *models.BioLink) error
+	CreateWithShortLink(ctx context.Context, link *models.BioLink, shortLink *models.ShortLink) error
+	Update(ctx context.Context, link *models.BioLink) error
+	Delete(ctx context.Context, id, profileID uuid.UUID) error
+	Reorder(ctx context.Context, profileID uuid.UUID, orderedIDs []uuid.UUID) error
+}
+
+// ShortLinkRepository defines persistence operations for shortened URLs.
+type ShortLinkRepository interface {
+	ExistsByCode(ctx context.Context, code string) (bool, error)
+	ListByUserID(ctx context.Context, userID uuid.UUID) ([]models.ShortLink, error)
+	FindByIDAndUser(ctx context.Context, id, userID uuid.UUID) (*models.ShortLink, error)
+	FindByCode(ctx context.Context, code string) (*models.ShortLink, error)
+	Create(ctx context.Context, shortLink *models.ShortLink) error
+	Update(ctx context.Context, shortLink *models.ShortLink) error
+	Delete(ctx context.Context, id, userID uuid.UUID) error
+}
 
 type gormBioLinkRepo struct {
 	db *gorm.DB
@@ -40,18 +73,18 @@ func (r *gormBioLinkRepo) CountByProfileID(ctx context.Context, profileID uuid.U
 }
 
 func (r *gormBioLinkRepo) FindByIDAndProfile(ctx context.Context, id, profileID uuid.UUID) (*models.BioLink, error) {
-	var link models.BioLink
+	var l models.BioLink
 	err := r.db.WithContext(ctx).
 		Preload("ShortLink").
 		Where("id = ? AND profile_id = ?", id, profileID).
-		First(&link).Error
+		First(&l).Error
 	if errors.Is(err, gorm.ErrRecordNotFound) {
-		return nil, ErrNotFound
+		return nil, dberr.ErrNotFound
 	}
 	if err != nil {
 		return nil, err
 	}
-	return &link, nil
+	return &l, nil
 }
 
 func (r *gormBioLinkRepo) FindActiveTargetByID(ctx context.Context, id uuid.UUID) (*BioLinkTarget, error) {
@@ -63,7 +96,7 @@ func (r *gormBioLinkRepo) FindActiveTargetByID(ctx context.Context, id uuid.UUID
 		Where("bio_links.id = ? AND bio_links.is_active = true AND bio_links.deleted_at IS NULL", id).
 		Take(&target).Error
 	if errors.Is(err, gorm.ErrRecordNotFound) {
-		return nil, ErrNotFound
+		return nil, dberr.ErrNotFound
 	}
 	if err != nil {
 		return nil, err
@@ -71,33 +104,30 @@ func (r *gormBioLinkRepo) FindActiveTargetByID(ctx context.Context, id uuid.UUID
 	return &target, nil
 }
 
-func (r *gormBioLinkRepo) Create(ctx context.Context, link *models.BioLink) error {
-	return mapPGError(r.db.WithContext(ctx).Create(link).Error)
+func (r *gormBioLinkRepo) Create(ctx context.Context, l *models.BioLink) error {
+	return dberr.MapPGError(r.db.WithContext(ctx).Create(l).Error)
 }
 
-func (r *gormBioLinkRepo) CreateWithShortLink(ctx context.Context, link *models.BioLink, shortLink *models.ShortLink) error {
+func (r *gormBioLinkRepo) CreateWithShortLink(ctx context.Context, l *models.BioLink, shortLink *models.ShortLink) error {
 	return r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		if err := tx.Create(shortLink).Error; err != nil {
-			return mapPGError(err)
+			return dberr.MapPGError(err)
 		}
-		link.ShortLinkID = &shortLink.ID
-		if err := tx.Create(link).Error; err != nil {
-			return mapPGError(err)
+		l.ShortLinkID = &shortLink.ID
+		if err := tx.Create(l).Error; err != nil {
+			return dberr.MapPGError(err)
 		}
-		link.ShortLink = shortLink
+		l.ShortLink = shortLink
 		return nil
 	})
 }
 
-func (r *gormBioLinkRepo) Update(ctx context.Context, link *models.BioLink) error {
+func (r *gormBioLinkRepo) Update(ctx context.Context, l *models.BioLink) error {
 	err := r.db.WithContext(ctx).
-		Model(link).
+		Model(l).
 		Select("title", "url", "position", "is_active", "deep_link_config", "short_link_id").
-		Updates(link).Error
-	if err != nil {
-		return mapPGError(err)
-	}
-	return nil
+		Updates(l).Error
+	return dberr.MapPGError(err)
 }
 
 func (r *gormBioLinkRepo) Delete(ctx context.Context, id, profileID uuid.UUID) error {
@@ -108,7 +138,7 @@ func (r *gormBioLinkRepo) Delete(ctx context.Context, id, profileID uuid.UUID) e
 		return res.Error
 	}
 	if res.RowsAffected == 0 {
-		return ErrNotFound
+		return dberr.ErrNotFound
 	}
 	return nil
 }
@@ -123,7 +153,7 @@ func (r *gormBioLinkRepo) Reorder(ctx context.Context, profileID uuid.UUID, orde
 				return res.Error
 			}
 			if res.RowsAffected == 0 {
-				return ErrNotFound
+				return dberr.ErrNotFound
 			}
 		}
 		return nil
@@ -163,35 +193,35 @@ func (r *gormShortLinkRepo) ListByUserID(ctx context.Context, userID uuid.UUID) 
 }
 
 func (r *gormShortLinkRepo) FindByIDAndUser(ctx context.Context, id, userID uuid.UUID) (*models.ShortLink, error) {
-	var link models.ShortLink
+	var l models.ShortLink
 	err := r.db.WithContext(ctx).
 		Where("id = ? AND user_id = ?", id, userID).
-		First(&link).Error
+		First(&l).Error
 	if errors.Is(err, gorm.ErrRecordNotFound) {
-		return nil, ErrNotFound
+		return nil, dberr.ErrNotFound
 	}
 	if err != nil {
 		return nil, err
 	}
-	return &link, nil
+	return &l, nil
 }
 
 func (r *gormShortLinkRepo) FindByCode(ctx context.Context, code string) (*models.ShortLink, error) {
-	var link models.ShortLink
+	var l models.ShortLink
 	err := r.db.WithContext(ctx).
 		Where("LOWER(code) = ?", strings.ToLower(strings.TrimSpace(code))).
-		First(&link).Error
+		First(&l).Error
 	if errors.Is(err, gorm.ErrRecordNotFound) {
-		return nil, ErrNotFound
+		return nil, dberr.ErrNotFound
 	}
 	if err != nil {
 		return nil, err
 	}
-	return &link, nil
+	return &l, nil
 }
 
 func (r *gormShortLinkRepo) Create(ctx context.Context, shortLink *models.ShortLink) error {
-	return mapPGError(r.db.WithContext(ctx).Create(shortLink).Error)
+	return dberr.MapPGError(r.db.WithContext(ctx).Create(shortLink).Error)
 }
 
 func (r *gormShortLinkRepo) Update(ctx context.Context, shortLink *models.ShortLink) error {
@@ -199,10 +229,7 @@ func (r *gormShortLinkRepo) Update(ctx context.Context, shortLink *models.ShortL
 		Model(shortLink).
 		Select("target_url", "is_active", "deep_link_config", "expires_at").
 		Updates(shortLink).Error
-	if err != nil {
-		return mapPGError(err)
-	}
-	return nil
+	return dberr.MapPGError(err)
 }
 
 func (r *gormShortLinkRepo) Delete(ctx context.Context, id, userID uuid.UUID) error {
@@ -213,7 +240,7 @@ func (r *gormShortLinkRepo) Delete(ctx context.Context, id, userID uuid.UUID) er
 		return res.Error
 	}
 	if res.RowsAffected == 0 {
-		return ErrNotFound
+		return dberr.ErrNotFound
 	}
 	return nil
 }

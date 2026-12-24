@@ -1,4 +1,4 @@
-package repository
+package auth
 
 import (
 	"context"
@@ -9,7 +9,17 @@ import (
 	"gorm.io/gorm"
 
 	"github.com/vivek6201/biolynq/internal/models"
+	"github.com/vivek6201/biolynq/internal/repository/dberr"
 )
+
+// SessionRepository defines persistence operations for user sessions.
+type SessionRepository interface {
+	Create(ctx context.Context, session *models.Session) error
+	FindByTokenHash(ctx context.Context, tokenHash string) (*models.Session, error)
+	Touch(ctx context.Context, id uuid.UUID, seenAt time.Time) error
+	RevokeByTokenHash(ctx context.Context, tokenHash string, revokedAt time.Time) error
+	RevokeAllByUser(ctx context.Context, userID uuid.UUID, revokedAt time.Time) ([]string, error)
+}
 
 type gormSessionRepo struct {
 	db *gorm.DB
@@ -28,7 +38,7 @@ func (r *gormSessionRepo) FindByTokenHash(ctx context.Context, tokenHash string)
 	var sess models.Session
 	err := r.db.WithContext(ctx).Where("token_hash = ?", tokenHash).First(&sess).Error
 	if errors.Is(err, gorm.ErrRecordNotFound) {
-		return nil, ErrNotFound
+		return nil, dberr.ErrNotFound
 	}
 	if err != nil {
 		return nil, err
