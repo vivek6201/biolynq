@@ -114,6 +114,19 @@ func (s *stubHTTPBioLinkRepo) FindByIDAndProfile(_ context.Context, id, pid uuid
 	return &cp, nil
 }
 
+func (s *stubHTTPBioLinkRepo) FindActiveTargetByID(_ context.Context, id uuid.UUID) (*repository.BioLinkTarget, error) {
+	l, ok := s.byID[id]
+	if !ok || !l.IsActive {
+		return nil, repository.ErrNotFound
+	}
+	return &repository.BioLinkTarget{
+		LinkID:      l.ID,
+		OwnerUserID: l.ProfileID,
+		URL:         l.URL,
+		IsActive:    l.IsActive,
+	}, nil
+}
+
 func (s *stubHTTPBioLinkRepo) Create(_ context.Context, l *models.BioLink) error {
 	l.ID = uuid.New()
 	s.byID[l.ID] = l
