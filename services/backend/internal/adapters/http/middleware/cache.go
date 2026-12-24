@@ -41,6 +41,12 @@ func ResponseCache(store *cache.Cache, cfg ResponseCacheConfig) fiber.Handler {
 		if method != http.MethodGet && method != http.MethodHead {
 			return c.Next()
 		}
+		// Never cache authenticated requests to prevent cross-user data leaks.
+		if c.Get(fiber.HeaderAuthorization) != "" ||
+			c.Cookies(UserSessionCookie) != "" ||
+			c.Cookies(AdminSessionCookie) != "" {
+			return c.Next()
+		}
 
 		var key string
 		if cfg.KeyBuilder != nil {

@@ -58,6 +58,8 @@ func main() {
 	userRepo := repository.NewUserRepository(gdb)
 	sessionRepo := repository.NewSessionRepository(gdb)
 	profileRepo := repository.NewProfileRepository(gdb)
+	bioLinkRepo := repository.NewBioLinkRepository(gdb)
+	shortLinkRepo := repository.NewShortLinkRepository(gdb)
 	adminRepo := repository.NewAdminRepository(gdb)
 	adminSessionRepo := repository.NewAdminSessionRepository(gdb)
 
@@ -65,17 +67,21 @@ func main() {
 	authSvc := services.NewAuthService(userRepo, sessionRepo, profileRepo, cacheStore)
 	adminAuthSvc := services.NewAdminAuthService(adminRepo, adminSessionRepo, cacheStore)
 	profileSvc := services.NewProfileService(profileRepo, cacheStore)
+	shortenerSvc := services.NewShortenerService(shortLinkRepo, cacheStore)
+	linkSvc := services.NewLinkService(bioLinkRepo, profileRepo, shortenerSvc, cacheStore)
 
 	// HTTP Adapter
 	app := router.New(router.Dependencies{
-		Health:       handler.NewHealthHandler(gdb, cacheClient),
-		Auth:         handler.NewAuthHandler(authSvc),
-		AdminAuth:    handler.NewAdminAuthHandler(adminAuthSvc),
-		Profile:      handler.NewProfileHandler(profileSvc),
-		AuthService:  authSvc,
-		AdminService: adminAuthSvc,
-		CacheClient:  cacheClient,
-		Cache:        cacheStore,
+		Health:        handler.NewHealthHandler(gdb, cacheClient),
+		Auth:          handler.NewAuthHandler(authSvc),
+		AdminAuth:     handler.NewAdminAuthHandler(adminAuthSvc),
+		Profile:       handler.NewProfileHandler(profileSvc),
+		Link:          handler.NewLinkHandler(linkSvc, shortenerSvc),
+		AuthService:   authSvc,
+		AdminService:  adminAuthSvc,
+		CacheClient:   cacheClient,
+		Cache:         cacheStore,
+		SessionSecret: cfg.SessionSecret,
 	})
 
 	go func() {

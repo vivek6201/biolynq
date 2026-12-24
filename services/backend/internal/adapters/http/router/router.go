@@ -5,6 +5,7 @@ import (
 
 	"github.com/gofiber/fiber/v2"
 	"github.com/gofiber/fiber/v2/middleware/cors"
+	"github.com/gofiber/fiber/v2/middleware/helmet"
 	"github.com/gofiber/fiber/v2/middleware/recover"
 	"github.com/gofiber/fiber/v2/middleware/requestid"
 
@@ -16,21 +17,24 @@ import (
 
 // Dependencies groups all inbound HTTP handlers and shared adapters wired by the composition root.
 type Dependencies struct {
-	Health       *handler.HealthHandler
-	Auth         *handler.AuthHandler
-	AdminAuth    *handler.AdminAuthHandler
-	Profile      *handler.ProfileHandler
-	AuthService  *services.AuthService
-	AdminService *services.AdminAuthService
-	CacheClient  *cache.Client
-	Cache        *cache.Cache
-	AllowOrigins string
+	Health        *handler.HealthHandler
+	Auth          *handler.AuthHandler
+	AdminAuth     *handler.AdminAuthHandler
+	Profile       *handler.ProfileHandler
+	Link          *handler.LinkHandler
+	AuthService   *services.AuthService
+	AdminService  *services.AdminAuthService
+	CacheClient   *cache.Client
+	Cache         *cache.Cache
+	AllowOrigins  string
+	SessionSecret string
 }
 
 // New configures the Fiber app, global middlewares, and combines all module routers.
 func New(deps Dependencies) *fiber.App {
 	app := fiber.New(fiber.Config{
 		AppName:                 "biolynq-api",
+		BodyLimit:               1 * 1024 * 1024, // 1 MB
 		ReadTimeout:             10 * time.Second,
 		WriteTimeout:            10 * time.Second,
 		IdleTimeout:             60 * time.Second,
@@ -46,19 +50,22 @@ func New(deps Dependencies) *fiber.App {
 
 	app.Use(recover.New())
 	app.Use(requestid.New())
+	app.Use(helmet.New())
 	app.Use(cors.New(cors.Config{
 		AllowOrigins:     allowOrigins,
 		AllowMethods:     "GET,POST,PUT,PATCH,DELETE,OPTIONS",
 		AllowHeaders:     "Origin,Content-Type,Accept,Authorization,X-Requested-With,X-Device-ID,X-Device-Name",
 		AllowCredentials: true,
 	}))
+	app.Use(middleware.CSRFOriginCheck(allowOrigins))
 
 	authLimiter := middleware.RateLimit(deps.CacheClient, middleware.RateLimitPolicy{
-		Group:       "auth",
-		Window:      time.Minute,
-		DeviceLimit: 10,
-		IPLimit:     30,
-		FailClosed:  true,
+		Group:         "auth",
+		Window:        time.Minute,
+		DeviceLimit:   10,
+		IPLimit:       30,
+		FailClosed:    true,
+		SigningSecret: deps.SessionSecret,
 	})
 
 	// Combine module routers
@@ -68,6 +75,7 @@ func New(deps Dependencies) *fiber.App {
 	RegisterAuthRoutes(v1, deps.Auth, deps.AuthService, authLimiter)
 	RegisterAdminRoutes(v1, deps.AdminAuth, deps.AdminService, authLimiter)
 	RegisterProfileRoutes(v1, deps.Profile, deps.AuthService)
+	RegisterLinkRoutes(v1, deps.Link, deps.AuthService)
 
 	return app
 }

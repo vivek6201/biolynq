@@ -1,6 +1,9 @@
 package middleware
 
 import (
+	"crypto/hmac"
+	"crypto/sha256"
+	"encoding/hex"
 	"fmt"
 	"math"
 	"net"
@@ -9,6 +12,7 @@ import (
 	"time"
 
 	"github.com/gofiber/fiber/v2"
+	"github.com/google/uuid"
 	goredis "github.com/redis/go-redis/v9"
 
 	"github.com/vivek6201/biolynq/internal/adapters/cache"
@@ -43,14 +47,17 @@ return {1, limit - count - 1, 0}
 
 // RateLimitPolicy defines dual IP + Device rate limits for a route group.
 type RateLimitPolicy struct {
-	Group       string
-	Window      time.Duration
-	DeviceLimit int
-	IPLimit     int
-	FailClosed  bool
+	Group         string
+	Window        time.Duration
+	DeviceLimit   int
+	IPLimit       int
+	FailClosed    bool
+	SigningSecret string
 }
 
 // RateLimit enforces both per-device and per-IP sliding-window limits using Redis.
+// Only HMAC-signed biolynq_did cookies are trusted as device IDs; forged or missing
+// cookies fall back to an IP + User-Agent hash and receive a signed cookie.
 func RateLimit(store *cache.Client, p RateLimitPolicy) fiber.Handler {
 	var keys cache.Keys
 
@@ -59,8 +66,11 @@ func RateLimit(store *cache.Client, p RateLimitPolicy) fiber.Handler {
 			return c.Next()
 		}
 
-		ipKey := keys.Build("rl", strings.ToLower(p.Group), "ip", normalizeIP(c.IP()))
-		devKey := keys.Build("rl", strings.ToLower(p.Group), "dev", extractDeviceKey(c, keys))
+		ip := normalizeIP(c.IP())
+		devID := extractVerifiedDeviceKey(c, keys, ip, p.SigningSecret)
+
+		ipKey := keys.Build("rl", strings.ToLower(p.Group), "ip", ip)
+		devKey := keys.Build("rl", strings.ToLower(p.Group), "dev", devID)
 
 		nowMs := time.Now().UnixMilli()
 		winMs := p.Window.Milliseconds()
@@ -112,14 +122,48 @@ func RateLimit(store *cache.Client, p RateLimitPolicy) fiber.Handler {
 	}
 }
 
-func extractDeviceKey(c *fiber.Ctx, keys cache.Keys) string {
-	if did := strings.TrimSpace(c.Cookies(DeviceCookieName)); did != "" {
-		return did
+func extractVerifiedDeviceKey(c *fiber.Ctx, keys cache.Keys, ip, secret string) string {
+	if secret != "" {
+		if raw := strings.TrimSpace(c.Cookies(DeviceCookieName)); raw != "" {
+			if id, ok := verifySignedDeviceID(raw, secret); ok {
+				return id
+			}
+		}
+
+		// Issue a signed HttpOnly device cookie for subsequent browser requests,
+		// while using IP+UA hash for this unverified request so rotating cookies doesn't bypass limits.
+		newID := uuid.NewString()
+		c.Cookie(&fiber.Cookie{
+			Name:     DeviceCookieName,
+			Value:    signDeviceID(newID, secret),
+			Path:     "/",
+			Expires:  time.Now().Add(365 * 24 * time.Hour),
+			HTTPOnly: true,
+			Secure:   c.Protocol() == "https",
+			SameSite: "Lax",
+		})
 	}
-	if did := strings.TrimSpace(c.Get("X-Device-ID")); did != "" {
-		return did
+
+	return keys.Hash("ua", ip, c.Get(fiber.HeaderUserAgent), c.Get(fiber.HeaderAcceptLanguage))
+}
+
+func signDeviceID(id, secret string) string {
+	mac := hmac.New(sha256.New, []byte(secret))
+	_, _ = mac.Write([]byte(id))
+	sig := hex.EncodeToString(mac.Sum(nil))
+	return id + "." + sig
+}
+
+func verifySignedDeviceID(cookieVal, secret string) (string, bool) {
+	parts := strings.SplitN(cookieVal, ".", 2)
+	if len(parts) != 2 || parts[0] == "" || parts[1] == "" {
+		return "", false
 	}
-	return keys.Hash("ua", c.Get(fiber.HeaderUserAgent), c.Get(fiber.HeaderAcceptLanguage))
+	expected := signDeviceID(parts[0], secret)
+	if hmac.Equal([]byte(cookieVal), []byte(expected)) {
+		return parts[0], true
+	}
+	return "", false
 }
 
 func normalizeIP(raw string) string {
