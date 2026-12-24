@@ -21,18 +21,24 @@ func NewVisitorTracker(client *Client) *VisitorTracker {
 }
 
 // IsNewVisitor returns true if member was not previously observed in key's HyperLogLog.
-// On a new key, it sets the provided TTL so old daily keys expire automatically.
+// Uses an atomic Lua script so PFADD and EXPIRE NX cannot split across a crash.
+var pfAddExpireScript = goredis.NewScript(`
+local added = redis.call("PFADD", KEYS[1], ARGV[1])
+if tonumber(ARGV[2]) > 0 then
+	redis.call("EXPIRE", KEYS[1], ARGV[2], "NX")
+end
+return added
+`)
+
 func (v *VisitorTracker) IsNewVisitor(ctx context.Context, key, member string, ttl time.Duration) (bool, error) {
 	if v == nil || v.rdb == nil || member == "" {
 		return false, nil
 	}
 
-	added, err := v.rdb.PFAdd(ctx, key, member).Result()
+	ttlSec := int64(ttl / time.Second)
+	added, err := pfAddExpireScript.Run(ctx, v.rdb, []string{key}, member, ttlSec).Int64()
 	if err != nil {
 		return false, err
-	}
-	if added == 1 && ttl > 0 {
-		_ = v.rdb.Expire(ctx, key, ttl).Err()
 	}
 	return added == 1, nil
 }

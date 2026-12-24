@@ -35,6 +35,7 @@ type Consumer interface {
 	EnsureGroup(ctx context.Context, streamName, group string) error
 	ReadGroup(ctx context.Context, streamName, group, consumer string, count int64, block time.Duration) ([]Message, error)
 	ReadPending(ctx context.Context, streamName, group, consumer string, count int64) ([]Message, error)
+	ClaimOrphaned(ctx context.Context, streamName, group, consumer string, minIdle time.Duration, count int64) ([]Message, error)
 	Ack(ctx context.Context, streamName, group string, ids ...string) error
 }
 
@@ -191,6 +192,37 @@ func (s *RedisStream) ReadPending(
 		for _, m := range st.Messages {
 			out = append(out, Message{ID: m.ID, Values: m.Values})
 		}
+	}
+	return out, nil
+}
+
+// ClaimOrphaned uses XAUTOCLAIM to take over pending messages left idle by crashed workers.
+func (s *RedisStream) ClaimOrphaned(
+	ctx context.Context,
+	streamName, group, consumer string,
+	minIdle time.Duration,
+	count int64,
+) ([]Message, error) {
+	if s == nil || s.rdb == nil {
+		return nil, nil
+	}
+	msgs, _, err := s.rdb.XAutoClaim(ctx, &goredis.XAutoClaimArgs{
+		Stream:   StreamKey(streamName),
+		Group:    group,
+		Consumer: consumer,
+		MinIdle:  minIdle,
+		Start:    "0-0",
+		Count:    count,
+	}).Result()
+	if err != nil {
+		if err == goredis.Nil {
+			return nil, nil
+		}
+		return nil, err
+	}
+	out := make([]Message, 0, len(msgs))
+	for _, m := range msgs {
+		out = append(out, Message{ID: m.ID, Values: m.Values})
 	}
 	return out, nil
 }

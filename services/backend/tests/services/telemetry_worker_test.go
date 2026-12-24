@@ -26,6 +26,9 @@ func (s *spyStreamConsumer) ReadGroup(_ context.Context, _, _, _ string, _ int64
 func (s *spyStreamConsumer) ReadPending(_ context.Context, _, _, _ string, _ int64) ([]stream.Message, error) {
 	return nil, nil
 }
+func (s *spyStreamConsumer) ClaimOrphaned(_ context.Context, _, _, _ string, _ time.Duration, _ int64) ([]stream.Message, error) {
+	return nil, nil
+}
 func (s *spyStreamConsumer) Ack(_ context.Context, _, _ string, ids ...string) error {
 	s.acked = append(s.acked, ids...)
 	return nil

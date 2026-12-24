@@ -111,10 +111,14 @@ func GetOrSet[T any](
 			}
 		}
 
-		loaded, loadErr := loader(ctx)
+		// Detach cancellation so one disconnected caller does not abort waiters on the same key.
+		loadCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
+		defer cancel()
+
+		loaded, loadErr := loader(loadCtx)
 		if loadErr != nil {
 			if errors.Is(loadErr, ErrCacheNotFound) && negTTL > 0 {
-				_ = c.rdb.Set(ctx, key, []byte(notFoundSentinel), negTTL).Err()
+				_ = c.rdb.Set(loadCtx, key, []byte(notFoundSentinel), negTTL).Err()
 			}
 			return nil, loadErr
 		}
@@ -123,7 +127,7 @@ func GetOrSet[T any](
 		if err != nil {
 			return nil, fmt.Errorf("marshal cache value for %q: %w", key, err)
 		}
-		_ = c.rdb.Set(ctx, key, encoded, ttl).Err()
+		_ = c.rdb.Set(loadCtx, key, encoded, ttl).Err()
 		return loaded, nil
 	})
 	if err != nil {

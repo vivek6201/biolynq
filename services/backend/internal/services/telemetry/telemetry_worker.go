@@ -22,6 +22,7 @@ const (
 	workerBatchSize        = 200
 	workerBlockDuration    = time.Second
 	visitorHLLTTL          = 48 * time.Hour
+	orphanClaimMinIdle     = 30 * time.Second
 )
 
 // UniqueVisitorTracker checks and records daily unique visitor hashes.
@@ -111,10 +112,25 @@ func (w *TelemetryWorker) drainPending(ctx context.Context) {
 		}
 		pending, err := w.consumer.ReadPending(ctx, w.streamName, w.group, w.consumerName, workerBatchSize)
 		if err != nil || len(pending) == 0 {
-			return
+			break
 		}
 		if err := w.ProcessMessages(ctx, pending); err != nil {
 			slog.Warn("telemetry worker failed to drain pending batch", "count", len(pending), "error", err)
+			return
+		}
+	}
+
+	// Reclaim orphaned messages abandoned by crashed/replaced workers (new container HOSTNAME).
+	for {
+		if ctx.Err() != nil {
+			return
+		}
+		claimed, err := w.consumer.ClaimOrphaned(ctx, w.streamName, w.group, w.consumerName, orphanClaimMinIdle, workerBatchSize)
+		if err != nil || len(claimed) == 0 {
+			return
+		}
+		if err := w.ProcessMessages(ctx, claimed); err != nil {
+			slog.Warn("telemetry worker failed to process claimed orphaned batch", "count", len(claimed), "error", err)
 			return
 		}
 	}
