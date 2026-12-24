@@ -44,12 +44,13 @@ biolynq/
 │       ├── internal/
 │       │   ├── adapters/
 │       │   │   ├── cache/         # Generic cache adapter (Store, GetOrSet + singleflight, dynamic Keys)
-│       │   │   └── http/          # Fiber inbound adapter (handler/, middleware/, router/)
+│       │   │   ├── http/          # Fiber inbound adapter (handler/, middleware/, router/)
+│       │   │   └── stream/        # Generic event stream adapter (Publisher, Consumer, TelemetryPublisher)
 │       │   ├── config/            # .env + environment config loader
 │       │   ├── db/                # GORM PostgreSQL connection & pool tuning
 │       │   ├── models/            # GORM schema structs (source of truth for Atlas)
 │       │   ├── repository/        # Persistence interfaces & GORM implementations
-│       │   ├── services/          # Business logic (auth, admin auth, profile, link, shortener)
+│       │   ├── services/          # Business logic (auth, admin auth, profile, link, shortener, redirect)
 │       │   └── utils/             # Unified APIResponse envelope & validator
 │       └── tests/                 # Modular test suite mirroring internal/
 ├── packages/
@@ -66,6 +67,25 @@ biolynq/
 
 ---
 
+### Request & Redirect Flow Architecture
+
+```text
+  Client Request
+       │
+       ▼
+  [ Fiber HTTP Adapter ] (recover, requestid, slog RequestLogger, helmet, CORS, CSRF, RateLimit)
+       │
+       ├──► /v1/*  ──► [ Services ] ──► [ Repositories (GORM/Postgres) ] & [ Cache Adapter (Redis) ]
+       │
+       └──► /s/:code, /l/:linkId ──► [ RedirectService ]
+                                           ├─► Cache HIT / singleflight MISS -> 302 Found (Cache-Control: no-store)
+                                           └─► Non-blocking TrackClick -> Bounded Queue (8192)
+                                                   └─► 4 Fixed Workers (100-event batch pipeline / 100ms)
+                                                           └─► [ Stream Adapter: bl:v1:stream:clicks ]
+```
+
+---
+
 ## What Is Built So Far
 
 ### Database Schema (11 Migrated Tables via GORM + Atlas)
@@ -75,22 +95,24 @@ biolynq/
 - `click_events` (geo, device/OS/browser, UTM, bot flag), `daily_link_stats`, `daily_app_stats`
 - Soft deletes (`deleted_at`) enabled across `users`, `profiles`, `admins`, `bio_links`, and `short_links`.
 
-### Backend Endpoints (**23 Implemented**)
+### Backend Endpoints (**25 Implemented**)
 - **Health:** `GET /healthz`, `GET /readyz`
 - **User Auth:** `POST /v1/auth/register`, `POST /v1/auth/login`, `POST /v1/auth/logout`, `POST /v1/auth/logout-all`, `GET /v1/auth/me`
 - **Admin Auth:** `POST /v1/admin/auth/login`, `POST /v1/admin/auth/logout`, `GET /v1/admin/auth/me`
 - **Profile:** `GET /v1/profile`, `PATCH /v1/profile`, `GET /v1/public/profiles/:username`
 - **Bio Links:** `GET /v1/links`, `POST /v1/links` (supports inline `shorten` toggle + custom `alias`), `PATCH /v1/links/reorder`, `PATCH /v1/links/:id`, `DELETE /v1/links/:id`
 - **Short Links:** `GET /v1/s/check-alias?code=...`, `GET /v1/s`, `POST /v1/s`, `PATCH /v1/s/:id`, `DELETE /v1/s/:id`
+- **Redirect Engine:** `GET /s/:code`, `GET /l/:linkId` (`302 Found`, `Cache-Control: no-store`, `singleflight`, non-blocking telemetry)
 
 ### Core Engineering & Security Implemented
 - Stateful `HttpOnly` cookie + `Bearer` session auth (Argon2id passwords, SHA-256-hashed tokens in Postgres + cached in Redis) + `make seed-admin` CLI.
-- Dual **IP + HMAC-signed Device** sliding-window Redis Lua rate limiter on auth endpoints.
-- `CSRFOriginCheck` middleware, Fiber `helmet` security headers, `1 MB` body limit, `json:"-"` on sensitive fields, and SSRF/URL safety validation (`ValidateTargetURL`).
+- Dual **IP + HMAC-signed Device** sliding-window Redis Lua rate limiter on auth and redirect routes.
+- `CSRFOriginCheck` middleware, Fiber `helmet` security headers, `1 MB` body limit, `slog` `RequestLogger`, `json:"-"` on sensitive fields, and SSRF/URL safety validation (`ValidateTargetURL`).
 - Separated `ShortenerService` (invoked on demand by `LinkService`) with Base62 code generation and `Unscoped` alias uniqueness checks.
-- Generic `cache` adapter with `singleflight` stampede protection, negative caching (`60s`), and dynamic key builder (`Build`, `BuildWithParams`, `Hash`).
+- Generic `cache` adapter (`singleflight`, `60s` negative caching, dynamic `Keys`) and separate `stream` adapter (`Publisher`/`Consumer` with Redis Pipeline batching).
+- Regulated 4-worker click telemetry pool (`8192` bounded channel, `100`-event batching / `100ms` flush, graceful shutdown flush).
 - Unified `{success, data, error, response_id}` JSON response envelope and `go-playground/validator/v10` request validation.
-- Modular unit and HTTP tests (`tests/adapters/cache`, `tests/adapters/http`, `tests/services`, `tests/utils`).
+- Modular unit and HTTP tests (`tests/adapters/cache`, `tests/adapters/http`, `tests/adapters/stream`, `tests/services`, `tests/utils`).
 
 ---
 
@@ -150,7 +172,8 @@ make db-validate   # Validate migration checksums & SQL
 ## Next Steps
 - [x] Profile Management & Public Bio Page API
 - [x] Bio Links & Link Shortener CRUD (with inline short-link toggle + alias check)
-- [ ] Sub-10ms Redirect Engine (`/s/:code`, `/l/:linkId`) + Redis Streams telemetry worker
+- [x] Sub-10ms Redirect Engine (`/s/:code`, `/l/:linkId`) + batch-pipelined Redis Stream producer
+- [ ] Telemetry Worker (`cmd/worker`) consuming `bl:v1:stream:clicks` into PostgreSQL
 - [ ] In-depth Analytics APIs (per-link, per-page, entire-app)
 - [ ] Admin moderation endpoints + `AdminAuditLog` recording
 - [ ] Frontend integration (`apps/web`, `apps/admin`, `packages/api-client`)
