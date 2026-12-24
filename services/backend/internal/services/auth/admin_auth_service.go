@@ -1,4 +1,4 @@
-package services
+package auth
 
 import (
 	"context"
@@ -10,7 +10,9 @@ import (
 
 	"github.com/vivek6201/biolynq/internal/adapters/cache"
 	"github.com/vivek6201/biolynq/internal/models"
-	"github.com/vivek6201/biolynq/internal/repository"
+	authrepo "github.com/vivek6201/biolynq/internal/repository/auth"
+	"github.com/vivek6201/biolynq/internal/repository/dberr"
+	"github.com/vivek6201/biolynq/internal/shared"
 	"github.com/vivek6201/biolynq/internal/utils"
 )
 
@@ -35,8 +37,8 @@ type AdminAuthResult struct {
 
 // AdminAuthService orchestrates isolated authentication for internal admins.
 type AdminAuthService struct {
-	admins     repository.AdminRepository
-	sessions   repository.AdminSessionRepository
+	admins     authrepo.AdminRepository
+	sessions   authrepo.AdminSessionRepository
 	cache      cache.Store
 	keys       cache.Keys
 	sessionTTL time.Duration
@@ -44,8 +46,8 @@ type AdminAuthService struct {
 
 // NewAdminAuthService constructs an AdminAuthService.
 func NewAdminAuthService(
-	admins repository.AdminRepository,
-	sessions repository.AdminSessionRepository,
+	admins authrepo.AdminRepository,
+	sessions authrepo.AdminSessionRepository,
 	store cache.Store,
 ) *AdminAuthService {
 	return &AdminAuthService{
@@ -60,23 +62,23 @@ func NewAdminAuthService(
 func (s *AdminAuthService) Login(ctx context.Context, in LoginInput, meta ClientMeta) (*AdminAuthResult, error) {
 	in.Email = strings.ToLower(strings.TrimSpace(in.Email))
 	if errs := utils.ValidateStruct(&in); errs != nil {
-		return nil, ErrInvalidCredentials
+		return nil, shared.ErrInvalidCredentials
 	}
 
 	admin, err := s.admins.FindByEmail(ctx, in.Email)
 	if err != nil {
-		if errors.Is(err, repository.ErrNotFound) {
-			return nil, ErrInvalidCredentials
+		if errors.Is(err, dberr.ErrNotFound) {
+			return nil, shared.ErrInvalidCredentials
 		}
 		return nil, err
 	}
 
 	ok, err := VerifyPassword(in.Password, admin.PasswordHash)
 	if err != nil || !ok {
-		return nil, ErrInvalidCredentials
+		return nil, shared.ErrInvalidCredentials
 	}
 	if admin.Status != models.AdminStatusActive {
-		return nil, ErrAccountSuspended
+		return nil, shared.ErrAccountSuspended
 	}
 
 	rawToken, tokenHash, err := GenerateSessionToken()
@@ -111,7 +113,7 @@ func (s *AdminAuthService) Login(ctx context.Context, in LoginInput, meta Client
 		Role:      admin.Role,
 		ExpiresAt: expiresAt,
 	}
-	writeCachedJSON(ctx, s.cache, s.keys.Build("sess", "admin", tokenHash), principal, s.sessionTTL)
+	shared.WriteCachedJSON(ctx, s.cache, s.keys.Build("sess", "admin", tokenHash), principal, s.sessionTTL)
 
 	return &AdminAuthResult{
 		Admin:     admin,
@@ -120,31 +122,31 @@ func (s *AdminAuthService) Login(ctx context.Context, in LoginInput, meta Client
 	}, nil
 }
 
-// Authenticate validates a raw admin session token via Redis then Postgres.
+// Authenticate validates a raw admin session token via cache then Postgres.
 func (s *AdminAuthService) Authenticate(ctx context.Context, rawToken string) (*AdminPrincipal, error) {
 	if strings.TrimSpace(rawToken) == "" {
-		return nil, ErrUnauthenticated
+		return nil, shared.ErrUnauthenticated
 	}
 
 	tokenHash := HashToken(rawToken)
 	cacheKey := s.keys.Build("sess", "admin", tokenHash)
 	now := time.Now().UTC()
 
-	if p, ok := readCachedJSON[AdminPrincipal](ctx, s.cache, cacheKey); ok && p.ExpiresAt.After(now) {
+	if p, ok := shared.ReadCachedJSON[AdminPrincipal](ctx, s.cache, cacheKey); ok && p.ExpiresAt.After(now) {
 		return p, nil
 	}
 
 	sess, err := s.sessions.FindByTokenHash(ctx, tokenHash)
 	if err != nil {
-		return nil, ErrUnauthenticated
+		return nil, shared.ErrUnauthenticated
 	}
 	if sess.Revoked || sess.RevokedAt != nil || !sess.ExpiresAt.After(now) {
-		return nil, ErrUnauthenticated
+		return nil, shared.ErrUnauthenticated
 	}
 
 	admin, err := s.admins.FindByID(ctx, sess.AdminID)
 	if err != nil || admin.Status != models.AdminStatusActive {
-		return nil, ErrUnauthenticated
+		return nil, shared.ErrUnauthenticated
 	}
 
 	principal := &AdminPrincipal{
@@ -155,13 +157,13 @@ func (s *AdminAuthService) Authenticate(ctx context.Context, rawToken string) (*
 		Role:      admin.Role,
 		ExpiresAt: sess.ExpiresAt,
 	}
-	writeCachedJSON(ctx, s.cache, cacheKey, principal, time.Until(sess.ExpiresAt))
+	shared.WriteCachedJSON(ctx, s.cache, cacheKey, principal, time.Until(sess.ExpiresAt))
 	_ = s.sessions.Touch(ctx, sess.ID, now)
 
 	return principal, nil
 }
 
-// Logout revokes an admin session in Postgres and Redis.
+// Logout revokes an admin session in Postgres and cache.
 func (s *AdminAuthService) Logout(ctx context.Context, rawToken string) error {
 	if strings.TrimSpace(rawToken) == "" {
 		return nil

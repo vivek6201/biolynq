@@ -1,4 +1,4 @@
-package services
+package redirect
 
 import (
 	"context"
@@ -12,10 +12,10 @@ import (
 
 	"github.com/vivek6201/biolynq/internal/adapters/cache"
 	"github.com/vivek6201/biolynq/internal/models"
-	"github.com/vivek6201/biolynq/internal/repository"
+	"github.com/vivek6201/biolynq/internal/repository/dberr"
+	linkrepo "github.com/vivek6201/biolynq/internal/repository/link"
+	"github.com/vivek6201/biolynq/internal/shared"
 )
-
-var ErrRedirectNotFound = errors.New("redirect target not found")
 
 const (
 	redirectCacheTTL         = 5 * time.Minute
@@ -51,8 +51,8 @@ type ClickRequestMeta struct {
 // and batches click telemetry through a fixed-size worker pool so redirects
 // always fire immediately without unbounded goroutine growth.
 type RedirectService struct {
-	shortLinks repository.ShortLinkRepository
-	bioLinks   repository.BioLinkRepository
+	shortLinks linkrepo.ShortLinkRepository
+	bioLinks   linkrepo.BioLinkRepository
 	cache      *cache.Cache
 	keys       cache.Keys
 	publisher  ClickEventPublisher
@@ -65,8 +65,8 @@ type RedirectService struct {
 
 // NewRedirectService constructs a RedirectService and starts its regulated batch workers.
 func NewRedirectService(
-	shortLinks repository.ShortLinkRepository,
-	bioLinks repository.BioLinkRepository,
+	shortLinks linkrepo.ShortLinkRepository,
+	bioLinks linkrepo.BioLinkRepository,
 	cacheStore *cache.Cache,
 	publisher ClickEventPublisher,
 ) *RedirectService {
@@ -92,13 +92,13 @@ func NewRedirectService(
 func (s *RedirectService) ResolveShortLink(ctx context.Context, code string) (*RedirectTarget, error) {
 	normalized := strings.ToLower(strings.TrimSpace(code))
 	if normalized == "" {
-		return nil, ErrRedirectNotFound
+		return nil, shared.ErrRedirectNotFound
 	}
 
 	loader := func(loadCtx context.Context) (RedirectTarget, error) {
 		sl, err := s.shortLinks.FindByCode(loadCtx, normalized)
 		if err != nil {
-			if errors.Is(err, repository.ErrNotFound) {
+			if errors.Is(err, dberr.ErrNotFound) {
 				return RedirectTarget{}, cache.ErrCacheNotFound
 			}
 			return RedirectTarget{}, err
@@ -121,7 +121,7 @@ func (s *RedirectService) ResolveShortLink(ctx context.Context, code string) (*R
 		return nil, err
 	}
 	if !target.IsActive || (target.ExpiresAt != nil && !target.ExpiresAt.After(time.Now().UTC())) {
-		return nil, ErrRedirectNotFound
+		return nil, shared.ErrRedirectNotFound
 	}
 	return target, nil
 }
@@ -131,7 +131,7 @@ func (s *RedirectService) ResolveBioLink(ctx context.Context, linkID uuid.UUID) 
 	loader := func(loadCtx context.Context) (RedirectTarget, error) {
 		t, err := s.bioLinks.FindActiveTargetByID(loadCtx, linkID)
 		if err != nil {
-			if errors.Is(err, repository.ErrNotFound) {
+			if errors.Is(err, dberr.ErrNotFound) {
 				return RedirectTarget{}, cache.ErrCacheNotFound
 			}
 			return RedirectTarget{}, err
@@ -153,7 +153,7 @@ func (s *RedirectService) ResolveBioLink(ctx context.Context, linkID uuid.UUID) 
 		return nil, err
 	}
 	if !target.IsActive {
-		return nil, ErrRedirectNotFound
+		return nil, shared.ErrRedirectNotFound
 	}
 	return target, nil
 }
@@ -263,7 +263,7 @@ func (s *RedirectService) loadTarget(
 	}
 	if err != nil {
 		if errors.Is(err, cache.ErrCacheNotFound) {
-			return nil, ErrRedirectNotFound
+			return nil, shared.ErrRedirectNotFound
 		}
 		return nil, err
 	}

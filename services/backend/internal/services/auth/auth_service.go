@@ -1,4 +1,4 @@
-package services
+package auth
 
 import (
 	"context"
@@ -11,17 +11,11 @@ import (
 
 	"github.com/vivek6201/biolynq/internal/adapters/cache"
 	"github.com/vivek6201/biolynq/internal/models"
-	"github.com/vivek6201/biolynq/internal/repository"
+	authrepo "github.com/vivek6201/biolynq/internal/repository/auth"
+	"github.com/vivek6201/biolynq/internal/repository/dberr"
+	profilerepo "github.com/vivek6201/biolynq/internal/repository/profile"
+	"github.com/vivek6201/biolynq/internal/shared"
 	"github.com/vivek6201/biolynq/internal/utils"
-)
-
-var (
-	ErrInvalidCredentials = errors.New("invalid email or password")
-	ErrAccountSuspended   = errors.New("account is suspended")
-	ErrUnauthenticated    = errors.New("unauthenticated")
-	ErrInvalidInput         = errors.New("invalid input")
-	ErrUsernameNotAvailable = errors.New("username not available")
-	ErrEmailOrUsernameTaken = errors.New("email or username is already taken")
 )
 
 const defaultSessionTTL = 7 * 24 * time.Hour
@@ -66,9 +60,9 @@ type UserPrincipal struct {
 
 // AuthService orchestrates user registration, login, and stateful session management.
 type AuthService struct {
-	users      repository.UserRepository
-	sessions   repository.SessionRepository
-	profiles   repository.ProfileRepository
+	users      authrepo.UserRepository
+	sessions   authrepo.SessionRepository
+	profiles   profilerepo.Repository
 	cache      cache.Store
 	keys       cache.Keys
 	sessionTTL time.Duration
@@ -76,9 +70,9 @@ type AuthService struct {
 
 // NewAuthService constructs an AuthService.
 func NewAuthService(
-	users repository.UserRepository,
-	sessions repository.SessionRepository,
-	profiles repository.ProfileRepository,
+	users authrepo.UserRepository,
+	sessions authrepo.SessionRepository,
+	profiles profilerepo.Repository,
 	store cache.Store,
 ) *AuthService {
 	return &AuthService{
@@ -100,7 +94,7 @@ func (s *AuthService) Register(ctx context.Context, in RegisterInput, meta Clien
 	}
 
 	if errs := utils.ValidateStruct(&in); errs != nil {
-		return nil, fmt.Errorf("%w: %v", ErrInvalidInput, errs)
+		return nil, fmt.Errorf("%w: %v", shared.ErrInvalidInput, errs)
 	}
 	if s.profiles != nil {
 		exists, err := s.profiles.ExistsByUsername(ctx, in.Username)
@@ -108,7 +102,7 @@ func (s *AuthService) Register(ctx context.Context, in RegisterInput, meta Clien
 			return nil, err
 		}
 		if exists {
-			return nil, ErrUsernameNotAvailable
+			return nil, shared.ErrUsernameNotAvailable
 		}
 	}
 
@@ -129,8 +123,8 @@ func (s *AuthService) Register(ctx context.Context, in RegisterInput, meta Clien
 	}
 
 	if err := s.users.CreateWithProfile(ctx, user, profile); err != nil {
-		if errors.Is(err, repository.ErrConflict) {
-			return nil, ErrEmailOrUsernameTaken
+		if errors.Is(err, dberr.ErrConflict) {
+			return nil, shared.ErrEmailOrUsernameTaken
 		}
 		return nil, err
 	}
@@ -151,23 +145,23 @@ func (s *AuthService) Register(ctx context.Context, in RegisterInput, meta Clien
 func (s *AuthService) Login(ctx context.Context, in LoginInput, meta ClientMeta) (*AuthResult, error) {
 	in.Email = strings.ToLower(strings.TrimSpace(in.Email))
 	if errs := utils.ValidateStruct(&in); errs != nil {
-		return nil, ErrInvalidCredentials
+		return nil, shared.ErrInvalidCredentials
 	}
 
 	user, err := s.users.FindByEmail(ctx, in.Email)
 	if err != nil {
-		if errors.Is(err, repository.ErrNotFound) {
-			return nil, ErrInvalidCredentials
+		if errors.Is(err, dberr.ErrNotFound) {
+			return nil, shared.ErrInvalidCredentials
 		}
 		return nil, err
 	}
 
 	ok, err := VerifyPassword(in.Password, user.PasswordHash)
 	if err != nil || !ok {
-		return nil, ErrInvalidCredentials
+		return nil, shared.ErrInvalidCredentials
 	}
 	if user.Status != models.UserStatusActive {
-		return nil, ErrAccountSuspended
+		return nil, shared.ErrAccountSuspended
 	}
 
 	rawToken, expiresAt, err := s.issueSession(ctx, user, meta)
@@ -182,31 +176,31 @@ func (s *AuthService) Login(ctx context.Context, in LoginInput, meta ClientMeta)
 	}, nil
 }
 
-// Authenticate validates a raw session token against Redis first, falling back to Postgres.
+// Authenticate validates a raw session token against cache first, falling back to Postgres.
 func (s *AuthService) Authenticate(ctx context.Context, rawToken string) (*UserPrincipal, error) {
 	if strings.TrimSpace(rawToken) == "" {
-		return nil, ErrUnauthenticated
+		return nil, shared.ErrUnauthenticated
 	}
 
 	tokenHash := HashToken(rawToken)
 	cacheKey := s.keys.Build("sess", "user", tokenHash)
 	now := time.Now().UTC()
 
-	if p, ok := readCachedJSON[UserPrincipal](ctx, s.cache, cacheKey); ok && p.ExpiresAt.After(now) {
+	if p, ok := shared.ReadCachedJSON[UserPrincipal](ctx, s.cache, cacheKey); ok && p.ExpiresAt.After(now) {
 		return p, nil
 	}
 
 	sess, err := s.sessions.FindByTokenHash(ctx, tokenHash)
 	if err != nil {
-		return nil, ErrUnauthenticated
+		return nil, shared.ErrUnauthenticated
 	}
 	if sess.RevokedAt != nil || !sess.ExpiresAt.After(now) {
-		return nil, ErrUnauthenticated
+		return nil, shared.ErrUnauthenticated
 	}
 
 	user, err := s.users.FindByID(ctx, sess.UserID)
 	if err != nil || user.Status != models.UserStatusActive {
-		return nil, ErrUnauthenticated
+		return nil, shared.ErrUnauthenticated
 	}
 
 	username := ""
@@ -222,13 +216,13 @@ func (s *AuthService) Authenticate(ctx context.Context, rawToken string) (*UserP
 		ExpiresAt: sess.ExpiresAt,
 	}
 
-	writeCachedJSON(ctx, s.cache, cacheKey, principal, time.Until(sess.ExpiresAt))
+	shared.WriteCachedJSON(ctx, s.cache, cacheKey, principal, time.Until(sess.ExpiresAt))
 	_ = s.sessions.Touch(ctx, sess.ID, now)
 
 	return principal, nil
 }
 
-// Logout revokes a single session in Postgres and removes it from Redis.
+// Logout revokes a single session in Postgres and removes it from cache.
 func (s *AuthService) Logout(ctx context.Context, rawToken string) error {
 	if strings.TrimSpace(rawToken) == "" {
 		return nil
@@ -243,7 +237,7 @@ func (s *AuthService) Logout(ctx context.Context, rawToken string) error {
 	return nil
 }
 
-// LogoutAll revokes every active session for a user in Postgres and Redis.
+// LogoutAll revokes every active session for a user in Postgres and cache.
 func (s *AuthService) LogoutAll(ctx context.Context, userID uuid.UUID) error {
 	hashes, err := s.sessions.RevokeAllByUser(ctx, userID, time.Now().UTC())
 	if err != nil {
@@ -295,7 +289,7 @@ func (s *AuthService) issueSession(ctx context.Context, user *models.User, meta 
 		Username:  username,
 		ExpiresAt: expiresAt,
 	}
-	writeCachedJSON(ctx, s.cache, s.keys.Build("sess", "user", tokenHash), principal, s.sessionTTL)
+	shared.WriteCachedJSON(ctx, s.cache, s.keys.Build("sess", "user", tokenHash), principal, s.sessionTTL)
 
 	return rawToken, expiresAt, nil
 }

@@ -1,4 +1,4 @@
-package services
+package shortener
 
 import (
 	"context"
@@ -15,13 +15,10 @@ import (
 
 	"github.com/vivek6201/biolynq/internal/adapters/cache"
 	"github.com/vivek6201/biolynq/internal/models"
-	"github.com/vivek6201/biolynq/internal/repository"
+	"github.com/vivek6201/biolynq/internal/repository/dberr"
+	linkrepo "github.com/vivek6201/biolynq/internal/repository/link"
+	"github.com/vivek6201/biolynq/internal/shared"
 	"github.com/vivek6201/biolynq/internal/utils"
-)
-
-var (
-	ErrShortLinkNotFound = errors.New("short link not found")
-	ErrAliasNotAvailable = errors.New("alias is not available")
 )
 
 const (
@@ -62,13 +59,13 @@ type AliasAvailability struct {
 // ShortenerService manages short links, custom aliases, and Base62 code generation.
 // It is also invoked on demand by LinkService when a bio link enables shortening.
 type ShortenerService struct {
-	shortLinks repository.ShortLinkRepository
+	shortLinks linkrepo.ShortLinkRepository
 	cache      cache.Store
 	keys       cache.Keys
 }
 
 // NewShortenerService constructs a ShortenerService.
-func NewShortenerService(shortLinks repository.ShortLinkRepository, store cache.Store) *ShortenerService {
+func NewShortenerService(shortLinks linkrepo.ShortLinkRepository, store cache.Store) *ShortenerService {
 	return &ShortenerService{
 		shortLinks: shortLinks,
 		cache:      store,
@@ -115,9 +112,9 @@ func (s *ShortenerService) BuildShortLink(ctx context.Context, userID uuid.UUID,
 	in.Alias = strings.TrimSpace(in.Alias)
 
 	if errs := utils.ValidateStruct(&in); errs != nil {
-		return nil, fmt.Errorf("%w: %v", ErrInvalidInput, errs)
+		return nil, fmt.Errorf("%w: %v", shared.ErrInvalidInput, errs)
 	}
-	if err := ValidateTargetURL(in.TargetURL); err != nil {
+	if err := shared.ValidateTargetURL(in.TargetURL); err != nil {
 		return nil, err
 	}
 
@@ -125,7 +122,7 @@ func (s *ShortenerService) BuildShortLink(ctx context.Context, userID uuid.UUID,
 	if len(deepLink) == 0 {
 		deepLink = json.RawMessage(`{}`)
 	} else if !json.Valid(deepLink) {
-		return nil, fmt.Errorf("%w: deep_link_config must be valid JSON", ErrInvalidInput)
+		return nil, fmt.Errorf("%w: deep_link_config must be valid JSON", shared.ErrInvalidInput)
 	}
 
 	var code string
@@ -137,9 +134,9 @@ func (s *ShortenerService) BuildShortLink(ctx context.Context, userID uuid.UUID,
 		}
 		if !avail.Available {
 			if avail.Reason == "alias is already taken" {
-				return nil, ErrAliasNotAvailable
+				return nil, shared.ErrAliasNotAvailable
 			}
-			return nil, fmt.Errorf("%w: %s", ErrInvalidInput, avail.Reason)
+			return nil, fmt.Errorf("%w: %s", shared.ErrInvalidInput, avail.Reason)
 		}
 		code = avail.Code
 		isCustom = true
@@ -169,8 +166,8 @@ func (s *ShortenerService) CreateShortLink(ctx context.Context, userID uuid.UUID
 		return nil, err
 	}
 	if err := s.shortLinks.Create(ctx, sl); err != nil {
-		if errors.Is(err, repository.ErrConflict) {
-			return nil, ErrAliasNotAvailable
+		if errors.Is(err, dberr.ErrConflict) {
+			return nil, shared.ErrAliasNotAvailable
 		}
 		return nil, err
 	}
@@ -185,20 +182,20 @@ func (s *ShortenerService) ListShortLinks(ctx context.Context, userID uuid.UUID)
 // UpdateShortLink updates a short link and invalidates its redirect cache.
 func (s *ShortenerService) UpdateShortLink(ctx context.Context, userID, linkID uuid.UUID, in UpdateShortLinkInput) (*models.ShortLink, error) {
 	if errs := utils.ValidateStruct(&in); errs != nil {
-		return nil, fmt.Errorf("%w: %v", ErrInvalidInput, errs)
+		return nil, fmt.Errorf("%w: %v", shared.ErrInvalidInput, errs)
 	}
 
 	sl, err := s.shortLinks.FindByIDAndUser(ctx, linkID, userID)
 	if err != nil {
-		if errors.Is(err, repository.ErrNotFound) {
-			return nil, ErrShortLinkNotFound
+		if errors.Is(err, dberr.ErrNotFound) {
+			return nil, shared.ErrShortLinkNotFound
 		}
 		return nil, err
 	}
 
 	if in.TargetURL != nil {
 		trimmed := strings.TrimSpace(*in.TargetURL)
-		if err := ValidateTargetURL(trimmed); err != nil {
+		if err := shared.ValidateTargetURL(trimmed); err != nil {
 			return nil, err
 		}
 		sl.TargetURL = trimmed
@@ -208,7 +205,7 @@ func (s *ShortenerService) UpdateShortLink(ctx context.Context, userID, linkID u
 	}
 	if len(in.DeepLinkConfig) > 0 {
 		if !json.Valid(in.DeepLinkConfig) {
-			return nil, fmt.Errorf("%w: deep_link_config must be valid JSON", ErrInvalidInput)
+			return nil, fmt.Errorf("%w: deep_link_config must be valid JSON", shared.ErrInvalidInput)
 		}
 		sl.DeepLinkConfig = in.DeepLinkConfig
 	}
@@ -227,14 +224,14 @@ func (s *ShortenerService) UpdateShortLink(ctx context.Context, userID, linkID u
 func (s *ShortenerService) DeleteShortLink(ctx context.Context, userID, linkID uuid.UUID) error {
 	sl, err := s.shortLinks.FindByIDAndUser(ctx, linkID, userID)
 	if err != nil {
-		if errors.Is(err, repository.ErrNotFound) {
-			return ErrShortLinkNotFound
+		if errors.Is(err, dberr.ErrNotFound) {
+			return shared.ErrShortLinkNotFound
 		}
 		return err
 	}
 	if err := s.shortLinks.Delete(ctx, linkID, userID); err != nil {
-		if errors.Is(err, repository.ErrNotFound) {
-			return ErrShortLinkNotFound
+		if errors.Is(err, dberr.ErrNotFound) {
+			return shared.ErrShortLinkNotFound
 		}
 		return err
 	}

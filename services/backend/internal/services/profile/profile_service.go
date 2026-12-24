@@ -1,4 +1,4 @@
-package services
+package profile
 
 import (
 	"context"
@@ -12,11 +12,11 @@ import (
 
 	"github.com/vivek6201/biolynq/internal/adapters/cache"
 	"github.com/vivek6201/biolynq/internal/models"
-	"github.com/vivek6201/biolynq/internal/repository"
+	"github.com/vivek6201/biolynq/internal/repository/dberr"
+	profilerepo "github.com/vivek6201/biolynq/internal/repository/profile"
+	"github.com/vivek6201/biolynq/internal/shared"
 	"github.com/vivek6201/biolynq/internal/utils"
 )
-
-var ErrProfileNotFound = errors.New("profile not found")
 
 const (
 	publicProfileCacheTTL    = 5 * time.Minute
@@ -56,13 +56,13 @@ type PublicProfile struct {
 
 // ProfileService manages creator profile reads, updates, and public bio caching.
 type ProfileService struct {
-	profiles repository.ProfileRepository
+	profiles profilerepo.Repository
 	cache    *cache.Cache
 	keys     cache.Keys
 }
 
 // NewProfileService constructs a ProfileService.
-func NewProfileService(profiles repository.ProfileRepository, cacheStore *cache.Cache) *ProfileService {
+func NewProfileService(profiles profilerepo.Repository, cacheStore *cache.Cache) *ProfileService {
 	return &ProfileService{
 		profiles: profiles,
 		cache:    cacheStore,
@@ -73,8 +73,8 @@ func NewProfileService(profiles repository.ProfileRepository, cacheStore *cache.
 func (s *ProfileService) GetMyProfile(ctx context.Context, userID uuid.UUID) (*models.Profile, error) {
 	profile, err := s.profiles.FindByUserID(ctx, userID)
 	if err != nil {
-		if errors.Is(err, repository.ErrNotFound) {
-			return nil, ErrProfileNotFound
+		if errors.Is(err, dberr.ErrNotFound) {
+			return nil, shared.ErrProfileNotFound
 		}
 		return nil, err
 	}
@@ -101,17 +101,17 @@ func (s *ProfileService) UpdateMyProfile(ctx context.Context, userID uuid.UUID, 
 	}
 
 	if errs := utils.ValidateStruct(&in); errs != nil {
-		return nil, fmt.Errorf("%w: %v", ErrInvalidInput, errs)
+		return nil, fmt.Errorf("%w: %v", shared.ErrInvalidInput, errs)
 	}
 
 	if len(in.ThemeConfig) > 0 && !json.Valid(in.ThemeConfig) {
-		return nil, fmt.Errorf("%w: theme_config must be valid JSON", ErrInvalidInput)
+		return nil, fmt.Errorf("%w: theme_config must be valid JSON", shared.ErrInvalidInput)
 	}
 
 	profile, err := s.profiles.FindByUserID(ctx, userID)
 	if err != nil {
-		if errors.Is(err, repository.ErrNotFound) {
-			return nil, ErrProfileNotFound
+		if errors.Is(err, dberr.ErrNotFound) {
+			return nil, shared.ErrProfileNotFound
 		}
 		return nil, err
 	}
@@ -124,7 +124,7 @@ func (s *ProfileService) UpdateMyProfile(ctx context.Context, userID uuid.UUID, 
 			return nil, err
 		}
 		if exists {
-			return nil, ErrUsernameNotAvailable
+			return nil, shared.ErrUsernameNotAvailable
 		}
 		profile.Username = *in.Username
 	}
@@ -145,8 +145,8 @@ func (s *ProfileService) UpdateMyProfile(ctx context.Context, userID uuid.UUID, 
 	}
 
 	if err := s.profiles.Update(ctx, profile); err != nil {
-		if errors.Is(err, repository.ErrConflict) {
-			return nil, ErrUsernameNotAvailable
+		if errors.Is(err, dberr.ErrConflict) {
+			return nil, shared.ErrUsernameNotAvailable
 		}
 		return nil, err
 	}
@@ -159,13 +159,13 @@ func (s *ProfileService) UpdateMyProfile(ctx context.Context, userID uuid.UUID, 
 func (s *ProfileService) GetPublicProfile(ctx context.Context, username string) (*PublicProfile, error) {
 	normalized := strings.ToLower(strings.TrimSpace(username))
 	if normalized == "" {
-		return nil, ErrProfileNotFound
+		return nil, shared.ErrProfileNotFound
 	}
 
 	loader := func(loadCtx context.Context) (PublicProfile, error) {
 		profile, err := s.profiles.FindPublicByUsername(loadCtx, normalized)
 		if err != nil {
-			if errors.Is(err, repository.ErrNotFound) {
+			if errors.Is(err, dberr.ErrNotFound) {
 				return PublicProfile{}, cache.ErrCacheNotFound
 			}
 			return PublicProfile{}, err
@@ -183,7 +183,7 @@ func (s *ProfileService) GetPublicProfile(ctx context.Context, username string) 
 	}
 	if err != nil {
 		if errors.Is(err, cache.ErrCacheNotFound) {
-			return nil, ErrProfileNotFound
+			return nil, shared.ErrProfileNotFound
 		}
 		return nil, err
 	}
