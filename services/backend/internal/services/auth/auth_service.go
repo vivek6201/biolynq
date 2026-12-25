@@ -2,14 +2,21 @@ package auth
 
 import (
 	"context"
+	"crypto/rand"
+	"crypto/subtle"
 	"errors"
 	"fmt"
+	"log/slog"
+	"math/big"
+	"net/url"
+	"strconv"
 	"strings"
 	"time"
 
 	"github.com/google/uuid"
 
 	"github.com/vivek6201/biolynq/internal/adapters/cache"
+	"github.com/vivek6201/biolynq/internal/adapters/email"
 	"github.com/vivek6201/biolynq/internal/models"
 	authrepo "github.com/vivek6201/biolynq/internal/repository/auth"
 	"github.com/vivek6201/biolynq/internal/repository/dberr"
@@ -18,7 +25,13 @@ import (
 	"github.com/vivek6201/biolynq/internal/utils"
 )
 
-const defaultSessionTTL = 7 * 24 * time.Hour
+const (
+	defaultSessionTTL         = 7 * 24 * time.Hour
+	emailVerifyTTL            = 15 * time.Minute
+	emailVerifyCooldown       = 60 * time.Second
+	emailVerifyMaxAttempts    = 5
+	emailVerifyTTLMinutes     = int(emailVerifyTTL / time.Minute)
+)
 
 // ClientMeta captures device/network context for session auditing.
 type ClientMeta struct {
@@ -51,21 +64,24 @@ type AuthResult struct {
 
 // UserPrincipal represents an authenticated creator/user on a request.
 type UserPrincipal struct {
-	UserID    uuid.UUID `json:"user_id"`
-	SessionID uuid.UUID `json:"session_id"`
-	Email     string    `json:"email"`
-	Username  string    `json:"username"`
-	ExpiresAt time.Time `json:"expires_at"`
+	UserID        uuid.UUID `json:"user_id"`
+	SessionID     uuid.UUID `json:"session_id"`
+	Email         string    `json:"email"`
+	Username      string    `json:"username"`
+	EmailVerified bool      `json:"email_verified"`
+	ExpiresAt     time.Time `json:"expires_at"`
 }
 
 // AuthService orchestrates user registration, login, and stateful session management.
 type AuthService struct {
-	users      authrepo.UserRepository
-	sessions   authrepo.SessionRepository
-	profiles   profilerepo.Repository
-	cache      cache.Store
-	keys       cache.Keys
-	sessionTTL time.Duration
+	users       authrepo.UserRepository
+	sessions    authrepo.SessionRepository
+	profiles    profilerepo.Repository
+	cache       cache.Store
+	keys        cache.Keys
+	sessionTTL  time.Duration
+	emailSender email.Sender
+	appURL      string
 }
 
 // NewAuthService constructs an AuthService.
@@ -82,6 +98,14 @@ func NewAuthService(
 		cache:      store,
 		sessionTTL: defaultSessionTTL,
 	}
+}
+
+// WithEmailSender configures the swappable email sender and frontend base URL
+// used for verification links, OTP codes, welcome emails, and security alerts.
+func (s *AuthService) WithEmailSender(sender email.Sender, appURL string) *AuthService {
+	s.emailSender = sender
+	s.appURL = strings.TrimRight(strings.TrimSpace(appURL), "/")
+	return s
 }
 
 // Register creates a new User + default Profile transactionally and opens a session.
@@ -132,6 +156,10 @@ func (s *AuthService) Register(ctx context.Context, in RegisterInput, meta Clien
 	rawToken, expiresAt, err := s.issueSession(ctx, user, meta)
 	if err != nil {
 		return nil, err
+	}
+
+	if err := s.SendVerificationEmail(ctx, user.ID); err != nil {
+		slog.Warn("failed to send initial verification email", "user_id", user.ID, "error", err)
 	}
 
 	return &AuthResult{
@@ -209,11 +237,12 @@ func (s *AuthService) Authenticate(ctx context.Context, rawToken string) (*UserP
 	}
 
 	principal := &UserPrincipal{
-		UserID:    user.ID,
-		SessionID: sess.ID,
-		Email:     user.Email,
-		Username:  username,
-		ExpiresAt: sess.ExpiresAt,
+		UserID:        user.ID,
+		SessionID:     sess.ID,
+		Email:         user.Email,
+		Username:      username,
+		EmailVerified: user.EmailVerifiedAt != nil,
+		ExpiresAt:     sess.ExpiresAt,
 	}
 
 	shared.WriteCachedJSON(ctx, s.cache, cacheKey, principal, time.Until(sess.ExpiresAt))
@@ -338,7 +367,148 @@ func (s *AuthService) ChangePassword(ctx context.Context, userID, currentSession
 		return 0, err
 	}
 	s.evictSessions(ctx, hashes)
+
+	if s.emailSender != nil {
+		displayName := ""
+		if user.Profile != nil {
+			displayName = user.Profile.DisplayName
+		}
+		settingsURL := s.buildAppURL("/dashboard/settings")
+		if err := s.emailSender.SendPasswordChanged(ctx, user.Email, displayName, settingsURL); err != nil {
+			slog.Warn("failed to send password changed email", "user_id", user.ID, "error", err)
+		}
+	}
 	return len(hashes), nil
+}
+
+// SendVerificationEmail generates a 6-digit hashed verification code, stores it in Redis,
+// enforces a 60s resend cooldown, and dispatches the verification email via the configured adapter.
+func (s *AuthService) SendVerificationEmail(ctx context.Context, userID uuid.UUID) error {
+	if s.emailSender == nil || s.cache == nil {
+		return nil
+	}
+
+	user, err := s.users.FindByID(ctx, userID)
+	if err != nil {
+		if errors.Is(err, dberr.ErrNotFound) {
+			return shared.ErrUnauthenticated
+		}
+		return err
+	}
+	if user.EmailVerifiedAt != nil {
+		return fmt.Errorf("%w: email is already verified", shared.ErrInvalidInput)
+	}
+
+	cooldownKey := s.keys.Build("verify", "email", "cooldown", userID.String())
+	if raw, err := s.cache.Get(ctx, cooldownKey); err == nil && len(raw) > 0 {
+		return fmt.Errorf("%w: please wait a moment before requesting another code", shared.ErrInvalidInput)
+	}
+
+	code, err := generateSixDigitCode()
+	if err != nil {
+		return err
+	}
+
+	codeKey := s.keys.Build("verify", "email", "code", userID.String())
+	attemptsKey := s.keys.Build("verify", "email", "attempts", userID.String())
+
+	if err := s.cache.Set(ctx, codeKey, []byte(HashToken(code)), emailVerifyTTL); err != nil {
+		return err
+	}
+	_ = s.cache.Delete(ctx, attemptsKey)
+	_ = s.cache.Set(ctx, cooldownKey, []byte("1"), emailVerifyCooldown)
+
+	verifyURL := s.buildAppURL("/verify-email?code=" + url.QueryEscape(code))
+	return s.emailSender.SendEmailVerification(ctx, user.Email, verifyURL, code, emailVerifyTTLMinutes)
+}
+
+// VerifyEmail validates the 6-digit code, marks the user's email as verified in Postgres,
+// invalidates the active session cache entry, and sends a welcome email.
+func (s *AuthService) VerifyEmail(ctx context.Context, userID uuid.UUID, rawToken, code string) error {
+	code = strings.TrimSpace(code)
+	if len(code) != 6 {
+		return fmt.Errorf("%w: enter the 6-digit verification code", shared.ErrInvalidInput)
+	}
+
+	user, err := s.users.FindByID(ctx, userID)
+	if err != nil {
+		if errors.Is(err, dberr.ErrNotFound) {
+			return shared.ErrUnauthenticated
+		}
+		return err
+	}
+	if user.EmailVerifiedAt != nil {
+		return nil
+	}
+	if s.cache == nil {
+		return fmt.Errorf("%w: verification store unavailable", shared.ErrInvalidInput)
+	}
+
+	codeKey := s.keys.Build("verify", "email", "code", userID.String())
+	attemptsKey := s.keys.Build("verify", "email", "attempts", userID.String())
+
+	storedHash, err := s.cache.Get(ctx, codeKey)
+	if err != nil {
+		if errors.Is(err, cache.ErrCacheNotFound) {
+			return fmt.Errorf("%w: verification code expired or not found", shared.ErrInvalidInput)
+		}
+		return err
+	}
+	if len(storedHash) == 0 {
+		return fmt.Errorf("%w: verification code expired or not found", shared.ErrInvalidInput)
+	}
+
+	attempts := 0
+	if rawAttempts, err := s.cache.Get(ctx, attemptsKey); err == nil {
+		attempts, _ = strconv.Atoi(string(rawAttempts))
+	}
+	if attempts >= emailVerifyMaxAttempts {
+		_ = s.cache.Delete(ctx, codeKey, attemptsKey)
+		return fmt.Errorf("%w: too many invalid attempts, request a new code", shared.ErrInvalidInput)
+	}
+
+	candidateHash := HashToken(code)
+	if subtle.ConstantTimeCompare(storedHash, []byte(candidateHash)) != 1 {
+		_ = s.cache.Set(ctx, attemptsKey, []byte(strconv.Itoa(attempts+1)), emailVerifyTTL)
+		return fmt.Errorf("%w: invalid verification code", shared.ErrInvalidInput)
+	}
+
+	now := time.Now().UTC()
+	if err := s.users.MarkEmailVerified(ctx, user.ID, now); err != nil {
+		return err
+	}
+
+	_ = s.cache.Delete(ctx, codeKey, attemptsKey, s.keys.Build("verify", "email", "cooldown", userID.String()))
+	if strings.TrimSpace(rawToken) != "" {
+		_ = s.cache.Delete(ctx, s.keys.Build("sess", "user", HashToken(rawToken)))
+	}
+
+	if s.emailSender != nil {
+		displayName := ""
+		if user.Profile != nil {
+			displayName = user.Profile.DisplayName
+		}
+		if err := s.emailSender.SendWelcome(ctx, user.Email, displayName, s.buildAppURL("/dashboard")); err != nil {
+			slog.Warn("failed to send welcome email", "user_id", user.ID, "error", err)
+		}
+	}
+	return nil
+}
+
+func (s *AuthService) buildAppURL(path string) string {
+	base := s.appURL
+	if base == "" {
+		base = "http://localhost:3000"
+	}
+	return base + path
+}
+
+func generateSixDigitCode() (string, error) {
+	n, err := rand.Int(rand.Reader, big.NewInt(1_000_000))
+	if err != nil {
+		return "", err
+	}
+	return fmt.Sprintf("%06d", n.Int64()), nil
 }
 
 func (s *AuthService) evictSessions(ctx context.Context, hashes []string) {
@@ -386,11 +556,12 @@ func (s *AuthService) issueSession(ctx context.Context, user *models.User, meta 
 	}
 
 	principal := &UserPrincipal{
-		UserID:    user.ID,
-		SessionID: sess.ID,
-		Email:     user.Email,
-		Username:  username,
-		ExpiresAt: expiresAt,
+		UserID:        user.ID,
+		SessionID:     sess.ID,
+		Email:         user.Email,
+		Username:      username,
+		EmailVerified: user.EmailVerifiedAt != nil,
+		ExpiresAt:     expiresAt,
 	}
 	shared.WriteCachedJSON(ctx, s.cache, s.keys.Build("sess", "user", tokenHash), principal, s.sessionTTL)
 

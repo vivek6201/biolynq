@@ -42,10 +42,11 @@ func (h *AuthHandler) Register(c *fiber.Ctx) error {
 	SetSessionCookie(c, middleware.UserSessionCookie, res.RawToken, res.ExpiresAt)
 	return utils.Created(c, fiber.Map{
 		"user": fiber.Map{
-			"id":       res.User.ID,
-			"email":    res.User.Email,
-			"status":   res.User.Status,
-			"username": username,
+			"id":             res.User.ID,
+			"email":          res.User.Email,
+			"status":         res.User.Status,
+			"username":       username,
+			"email_verified": res.User.EmailVerifiedAt != nil,
 		},
 		"expires_at": res.ExpiresAt,
 	})
@@ -70,10 +71,11 @@ func (h *AuthHandler) Login(c *fiber.Ctx) error {
 	SetSessionCookie(c, middleware.UserSessionCookie, res.RawToken, res.ExpiresAt)
 	return utils.OK(c, fiber.Map{
 		"user": fiber.Map{
-			"id":       res.User.ID,
-			"email":    res.User.Email,
-			"status":   res.User.Status,
-			"username": username,
+			"id":             res.User.ID,
+			"email":          res.User.Email,
+			"status":         res.User.Status,
+			"username":       username,
+			"email_verified": res.User.EmailVerifiedAt != nil,
 		},
 		"expires_at": res.ExpiresAt,
 	})
@@ -168,4 +170,43 @@ func (h *AuthHandler) ChangePassword(c *fiber.Ctx) error {
 		}
 	}
 	return utils.OK(c, fiber.Map{"changed": true, "revoked_other_sessions": revokedCount})
+}
+
+type verifyEmailRequest struct {
+	Code string `json:"code" validate:"required,len=6,numeric"`
+}
+
+// VerifyEmail confirms the authenticated user's email address using a 6-digit code.
+func (h *AuthHandler) VerifyEmail(c *fiber.Ctx) error {
+	principal, ok := middleware.UserFromCtx(c)
+	if !ok {
+		return utils.FailMessage(c, fiber.StatusUnauthorized, "UNAUTHENTICATED", "authentication required")
+	}
+	req, ok := utils.ParseAndValidate[verifyEmailRequest](c)
+	if !ok {
+		return nil
+	}
+	tok := middleware.ExtractToken(c, middleware.UserSessionCookie)
+	if err := h.users.VerifyEmail(c.UserContext(), principal.UserID, tok, req.Code); err != nil {
+		if errors.Is(err, shared.ErrInvalidInput) {
+			return utils.FailMessage(c, fiber.StatusBadRequest, "INVALID_CODE", err.Error())
+		}
+		return utils.FailMessage(c, fiber.StatusInternalServerError, "VERIFY_FAILED", "failed to verify email")
+	}
+	return utils.OK(c, fiber.Map{"verified": true})
+}
+
+// ResendVerification sends a fresh 6-digit email verification code to the authenticated user.
+func (h *AuthHandler) ResendVerification(c *fiber.Ctx) error {
+	principal, ok := middleware.UserFromCtx(c)
+	if !ok {
+		return utils.FailMessage(c, fiber.StatusUnauthorized, "UNAUTHENTICATED", "authentication required")
+	}
+	if err := h.users.SendVerificationEmail(c.UserContext(), principal.UserID); err != nil {
+		if errors.Is(err, shared.ErrInvalidInput) {
+			return utils.FailMessage(c, fiber.StatusBadRequest, "RESEND_UNAVAILABLE", err.Error())
+		}
+		return utils.FailMessage(c, fiber.StatusInternalServerError, "RESEND_FAILED", "failed to send verification email")
+	}
+	return utils.OK(c, fiber.Map{"sent": true})
 }

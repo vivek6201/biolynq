@@ -28,4 +28,6 @@ func RegisterAuthRoutes(
 	auth.Get("/sessions", middleware.RequireUser(authSvc), h.ListSessions)
 	auth.Delete("/sessions/:id", middleware.RequireUser(authSvc), h.RevokeSession)
 	auth.Post("/change-password", middleware.RequireUser(authSvc), h.ChangePassword)
+	auth.Post("/verify-email", authLimiter, middleware.RequireUser(authSvc), h.VerifyEmail)
+	auth.Post("/resend-verification", authLimiter, middleware.RequireUser(authSvc), h.ResendVerification)
 }

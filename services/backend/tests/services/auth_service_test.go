@@ -33,6 +33,10 @@ func (m *memUserRepo) UpdatePasswordHash(_ context.Context, _ uuid.UUID, _ strin
 	return nil
 }
 
+func (m *memUserRepo) MarkEmailVerified(_ context.Context, _ uuid.UUID, _ time.Time) error {
+	return nil
+}
+
 func (m *memUserRepo) CreateWithProfile(_ context.Context, u *models.User, p *models.Profile) error {
 	if _, exists := m.byEmail[u.Email]; exists {
 		return dberr.ErrConflict

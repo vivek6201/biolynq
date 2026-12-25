@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"strings"
+	"time"
 
 	"github.com/google/uuid"
 	"gorm.io/gorm"
@@ -18,6 +19,7 @@ type UserRepository interface {
 	FindByEmail(ctx context.Context, email string) (*models.User, error)
 	FindByID(ctx context.Context, id uuid.UUID) (*models.User, error)
 	UpdatePasswordHash(ctx context.Context, id uuid.UUID, passwordHash string) error
+	MarkEmailVerified(ctx context.Context, id uuid.UUID, verifiedAt time.Time) error
 }
 
 type gormUserRepo struct {
@@ -63,6 +65,13 @@ func (r *gormUserRepo) UpdatePasswordHash(ctx context.Context, id uuid.UUID, pas
 		Model(&models.User{}).
 		Where("id = ?", id).
 		Update("password_hash", passwordHash).Error
+}
+
+func (r *gormUserRepo) MarkEmailVerified(ctx context.Context, id uuid.UUID, verifiedAt time.Time) error {
+	return r.db.WithContext(ctx).
+		Model(&models.User{}).
+		Where("id = ? AND email_verified_at IS NULL", id).
+		Update("email_verified_at", verifiedAt).Error
 }
 
 func (r *gormUserRepo) FindByID(ctx context.Context, id uuid.UUID) (*models.User, error) {

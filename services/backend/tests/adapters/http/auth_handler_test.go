@@ -28,6 +28,9 @@ type stubUserRepo struct {
 func (s *stubUserRepo) UpdatePasswordHash(_ context.Context, _ uuid.UUID, _ string) error {
 	return nil
 }
+func (s *stubUserRepo) MarkEmailVerified(_ context.Context, _ uuid.UUID, _ time.Time) error {
+	return nil
+}
 
 func (s *stubUserRepo) CreateWithProfile(_ context.Context, u *models.User, p *models.Profile) error {
 	u.ID = uuid.New()

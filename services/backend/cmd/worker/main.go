@@ -7,11 +7,15 @@ import (
 	"os/signal"
 	"syscall"
 
+	"golang.org/x/sync/errgroup"
+
 	"github.com/vivek6201/biolynq/internal/adapters/cache"
+	"github.com/vivek6201/biolynq/internal/adapters/email"
 	"github.com/vivek6201/biolynq/internal/adapters/stream"
 	"github.com/vivek6201/biolynq/internal/config"
 	"github.com/vivek6201/biolynq/internal/db"
 	telemetryrepo "github.com/vivek6201/biolynq/internal/repository/telemetry"
+	"github.com/vivek6201/biolynq/internal/services/emailworker"
 	telemetrysvc "github.com/vivek6201/biolynq/internal/services/telemetry"
 )
 
@@ -62,18 +66,36 @@ func main() {
 		hashSalt = "biolynq-dev-salt"
 	}
 
-	worker := telemetrysvc.NewTelemetryWorker(
+	emailProvider, err := email.NewProvider(email.Config{
+		Provider: cfg.EmailProvider,
+		From:     cfg.EmailFrom,
+		APIKey:   cfg.ResendAPIKey,
+	})
+	if err != nil {
+		slog.Error("failed to initialize email provider", "error", err)
+		os.Exit(1)
+	}
+	emailMailer := email.NewMailer(emailProvider)
+	slog.Info("email adapter initialized in worker", "provider", cfg.EmailProvider, "from", cfg.EmailFrom)
+
+	hostname := os.Getenv("HOSTNAME")
+	telemetryWorker := telemetrysvc.NewTelemetryWorker(
 		streamClient,
 		telemetryRepo,
 		visitorTracker,
 		nil, // optional GeoIP .mmdb resolver can be plugged in here
-		os.Getenv("HOSTNAME"),
+		hostname,
 		hashSalt,
 	)
+	emailWorker := emailworker.NewEmailWorker(streamClient, emailMailer, hostname)
 
-	if err := worker.Run(ctx); err != nil {
-		slog.Error("telemetry worker exited with error", "error", err)
+	eg, gCtx := errgroup.WithContext(ctx)
+	eg.Go(func() error { return telemetryWorker.Run(gCtx) })
+	eg.Go(func() error { return emailWorker.Run(gCtx) })
+
+	if err := eg.Wait(); err != nil {
+		slog.Error("worker exited with error", "error", err)
 		os.Exit(1)
 	}
-	slog.Info("telemetry worker stopped cleanly")
+	slog.Info("workers stopped cleanly")
 }

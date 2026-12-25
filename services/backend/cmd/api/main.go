@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/vivek6201/biolynq/internal/adapters/cache"
+	"github.com/vivek6201/biolynq/internal/adapters/email"
 	"github.com/vivek6201/biolynq/internal/adapters/http/handler"
 	"github.com/vivek6201/biolynq/internal/adapters/http/router"
 	"github.com/vivek6201/biolynq/internal/adapters/storage"
@@ -85,7 +86,13 @@ func main() {
 	redirectSvc := redirectsvc.NewRedirectService(shortLinkRepo, bioLinkRepo, cacheStore, clickPub)
 	analyticsSvc := analyticssvc.NewAnalyticsService(analyticsRepo, profileRepo, bioLinkRepo, shortLinkRepo, cacheStore)
 
-	// Object Storage (MinIO in dev, Cloudflare R2 / AWS S3 in prod)
+	// Email adapter: enqueue jobs asynchronously onto Redis Stream bl:v1:stream:emails
+	// so API requests return immediately while cmd/worker renders templates & delivers mail.
+	emailPub := stream.NewEmailPublisher(streamAdapter)
+	authSvc.WithEmailSender(email.NewAsyncSender(emailPub), cfg.AppURL)
+	slog.Info("async email publisher enabled", "stream", stream.StreamKey(stream.EmailStreamName))
+
+	// Object Storage (RustFS in dev, Cloudflare R2 / AWS S3 in prod)
 	var uploadHandler *handler.UploadHandler
 	if cfg.S3Endpoint != "" && cfg.S3Bucket != "" && cfg.S3AccessKeyID != "" && cfg.S3SecretAccessKey != "" {
 		objectStore, err := storage.NewS3Store(storage.S3Config{

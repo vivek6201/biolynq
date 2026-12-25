@@ -14,6 +14,7 @@ const (
 	streamNamespace   = "bl:v1:stream"
 	defaultMaxLen     = 100000
 	ClickStreamName   = "clicks"
+	EmailStreamName   = "emails"
 	WebhookStreamName = "webhooks"
 )
 
