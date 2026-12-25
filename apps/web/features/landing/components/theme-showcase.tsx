@@ -87,7 +87,14 @@ export function ThemeShowcase() {
             </div>
           </div>
           <h3 className={cn("mt-3.5 text-lg", theme.titleClass)}>Maya Lin</h3>
-          <p className={cn("text-xs", theme.subtitleClass)}>@mayalin</p>
+          <p
+            className={cn(
+              "mt-0.5 text-[10px] font-medium tracking-wider opacity-75",
+              theme.subtitleClass,
+            )}
+          >
+            @mayalin
+          </p>
 
           {/* Pinned badges preview */}
           <div className="mt-2.5 flex flex-wrap justify-center gap-1.5">
@@ -95,7 +102,8 @@ export function ThemeShowcase() {
               <span
                 key={p.title}
                 className={cn(
-                  "inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[10px] font-medium",
+                  "inline-flex items-center gap-1 px-2.5 py-0.5 text-[10px] font-medium",
+                  theme.badgeShapeClass,
                   theme.badgeClass,
                 )}
               >
@@ -147,7 +155,14 @@ export function ThemeShowcase() {
                   >
                     {item.badge}
                   </span>
-                  <ArrowUpRight className="h-3.5 w-3.5 opacity-65 transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5" />
+                  <span
+                    className={cn(
+                      "flex h-6 w-6 items-center justify-center transition-all",
+                      theme.linkIconClass,
+                    )}
+                  >
+                    <ArrowUpRight className="h-3 w-3 transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5" />
+                  </span>
                 </span>
               </motion.div>
             ))}

@@ -10,6 +10,22 @@ export function BioBackdrop({ theme }: { theme: BioThemePreset }) {
       aria-hidden
       className="pointer-events-none absolute inset-0 overflow-hidden"
     >
+      {theme.backgroundImage ? (
+        <>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src={theme.backgroundImage}
+            alt=""
+            className="absolute inset-0 h-full w-full object-cover object-center opacity-85"
+          />
+          {theme.backgroundOverlayClass ? (
+            <div
+              className={cn("absolute inset-0", theme.backgroundOverlayClass)}
+            />
+          ) : null}
+        </>
+      ) : null}
+
       {theme.backdropKind === "dots" ? (
         <div
           className="absolute inset-0 opacity-[0.35]"
@@ -29,6 +45,18 @@ export function BioBackdrop({ theme }: { theme: BioThemePreset }) {
             backgroundImage:
               "linear-gradient(to right, rgba(255,255,255,0.12) 1px, transparent 1px), linear-gradient(to bottom, rgba(255,255,255,0.12) 1px, transparent 1px)",
             backgroundSize: "36px 36px",
+          }}
+        />
+      ) : null}
+
+      {theme.backdropKind === "checker" ? (
+        <div
+          className="absolute inset-0 opacity-[0.28]"
+          style={{
+            backgroundImage:
+              "linear-gradient(45deg, rgba(16,185,129,0.22) 25%, transparent 25%), linear-gradient(-45deg, rgba(16,185,129,0.22) 25%, transparent 25%), linear-gradient(45deg, transparent 75%, rgba(16,185,129,0.22) 75%), linear-gradient(-45deg, transparent 75%, rgba(16,185,129,0.22) 75%)",
+            backgroundSize: "40px 40px",
+            backgroundPosition: "0 0, 0 20px, 20px -20px, -20px 0",
           }}
         />
       ) : null}

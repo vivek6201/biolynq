@@ -1,3 +1,4 @@
+import { cache } from "react"
 import type { Metadata } from "next"
 import { notFound } from "next/navigation"
 import { ApiError } from "@workspace/api-client"
@@ -17,6 +18,12 @@ const RESERVED = new Set([
   "sitemap.xml",
 ])
 
+// Deduplicate profile fetch between generateMetadata() and PublicBioPage()
+// within a single request so each visit records exactly 1 profile_view.
+const getCachedPublicProfile = cache(async (username: string) => {
+  return createServerApi().profile.getPublic(username)
+})
+
 export async function generateMetadata({
   params,
 }: {
@@ -26,13 +33,39 @@ export async function generateMetadata({
   if (RESERVED.has(username.toLowerCase())) return {}
 
   try {
-    const profile = await createServerApi().profile.getPublic(username)
+    const profile = await getCachedPublicProfile(username)
+    const displayTitle = `${profile.display_name || profile.username} (@${profile.username})`
+    const description =
+      profile.bio ||
+      `Explore ${profile.display_name || `@${profile.username}`}'s links on BioLynq.`
+    const images = profile.avatar_url
+      ? [{ url: profile.avatar_url, alt: displayTitle }]
+      : [{ url: "/brand/logo-512.png", width: 512, height: 512, alt: "BioLynq" }]
+
     return {
-      title: `${profile.display_name || profile.username} (@${profile.username}) — BioLynq`,
-      description: profile.bio || `Check out ${profile.display_name}'s links.`,
+      title: displayTitle,
+      description,
+      alternates: { canonical: `/${profile.username}` },
+      openGraph: {
+        type: "profile",
+        username: profile.username,
+        title: `${displayTitle} | BioLynq`,
+        description,
+        images,
+      },
+      twitter: {
+        card: "summary",
+        title: `${displayTitle} | BioLynq`,
+        description,
+        images: images.map((i) => i.url),
+      },
+      robots: { index: true, follow: true },
     }
   } catch {
-    return { title: "Profile not found — BioLynq" }
+    return {
+      title: "Profile not found",
+      robots: { index: false, follow: false },
+    }
   }
 }
 
@@ -56,6 +89,11 @@ export default async function PublicBioPage({
     typeof profile.theme_config?.preset === "string"
       ? profile.theme_config.preset
       : "midnight"
+  const backgroundImage =
+    typeof profile.theme_config?.background_image === "string" &&
+    profile.theme_config.background_image
+      ? profile.theme_config.background_image
+      : undefined
 
   return (
     <BioPageView
@@ -63,11 +101,13 @@ export default async function PublicBioPage({
       displayName={profile.display_name}
       bio={profile.bio}
       avatarUrl={profile.avatar_url || undefined}
+      backgroundImage={backgroundImage}
       themePreset={preset}
       links={profile.links.map((l) => ({
         id: l.id,
         title: l.title,
         url: l.url,
+        thumbnail_url: l.thumbnail_url || undefined,
         is_pinned: l.is_pinned,
         short_code: l.short_code,
       }))}

@@ -2,10 +2,12 @@
 
 import * as React from "react"
 import { motion } from "motion/react"
-import { ArrowUpRight, Check, Pin, Share2, Sparkles } from "lucide-react"
+import { ArrowUpRight, Pin, Share2 } from "lucide-react"
 
 import { BioBackdrop } from "@/features/bio/components/bio-backdrop"
 import { BioDecorations } from "@/features/bio/components/bio-decorations"
+import { BioJoinFooter } from "@/features/bio/components/bio-join-footer"
+import { ShareProfileModal } from "@/features/bio/components/share-profile-modal"
 import { resolveBioTheme } from "@/features/bio/themes"
 import { cn } from "@workspace/ui/lib/utils"
 
@@ -13,6 +15,7 @@ export interface PreviewLinkItem {
   id: string
   title: string
   url: string
+  thumbnail_url?: string
   is_pinned?: boolean
   short_code?: string
 }
@@ -22,6 +25,7 @@ export function BioPageView({
   displayName,
   bio,
   avatarUrl,
+  backgroundImage,
   themePreset,
   links,
   compact = false,
@@ -31,13 +35,23 @@ export function BioPageView({
   displayName: string
   bio: string
   avatarUrl?: string
+  backgroundImage?: string
   themePreset: string
   links: PreviewLinkItem[]
   compact?: boolean
   interactive?: boolean
 }) {
-  const theme = resolveBioTheme({ preset: themePreset })
-  const [copied, setCopied] = React.useState(false)
+  const baseTheme = resolveBioTheme({ preset: themePreset })
+  const theme = backgroundImage
+    ? {
+        ...baseTheme,
+        backgroundImage,
+        backgroundOverlayClass:
+          baseTheme.backgroundOverlayClass ??
+          (baseTheme.isDark ? "bg-black/50" : "bg-white/35"),
+      }
+    : baseTheme
+  const [shareOpen, setShareOpen] = React.useState(false)
 
   const initials = (displayName || username || "BL")
     .split(" ")
@@ -53,26 +67,6 @@ export function BioPageView({
       ? `/s/${encodeURIComponent(link.short_code)}`
       : `/l/${encodeURIComponent(link.id)}`
 
-  async function handleShare() {
-    if (!interactive || typeof window === "undefined") return
-    const url = window.location.href
-    try {
-      if (navigator.share) {
-        await navigator.share({ title: displayName || `@${username}`, url })
-        return
-      }
-    } catch {
-      // Fall back to clipboard copy
-    }
-    try {
-      await navigator.clipboard.writeText(url)
-      setCopied(true)
-      setTimeout(() => setCopied(false), 1800)
-    } catch {
-      // Ignore clipboard errors in restricted browsers
-    }
-  }
-
   return (
     <div
       className={cn(
@@ -80,7 +74,7 @@ export function BioPageView({
         theme.pageClass,
         compact
           ? "min-h-140 rounded-[2.25rem] border-[6px] border-zinc-900/90 p-5 shadow-2xl dark:border-zinc-800"
-          : "min-h-screen px-4 py-14 sm:px-6 sm:py-20",
+          : "min-h-screen px-4 py-14 sm:px-6 sm:py-20"
       )}
     >
       <BioBackdrop theme={theme} />
@@ -90,7 +84,7 @@ export function BioPageView({
       {!compact && interactive ? (
         <motion.button
           type="button"
-          onClick={handleShare}
+          onClick={() => setShareOpen(true)}
           initial={{ opacity: 0, y: -8 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.4, delay: 0.1 }}
@@ -98,29 +92,20 @@ export function BioPageView({
           whileTap={{ scale: 0.94 }}
           aria-label="Share profile"
           className={cn(
-            "absolute right-4 top-4 z-20 inline-flex items-center gap-1.5 rounded-full px-3.5 py-2 text-xs font-medium transition sm:right-6 sm:top-6",
+            "absolute top-4 right-4 z-20 inline-flex items-center gap-1.5 rounded-full px-3.5 py-2 text-xs font-medium transition sm:top-6 sm:right-6",
             theme.footerPillClass,
-            theme.footerClass,
+            theme.footerClass
           )}
         >
-          {copied ? (
-            <>
-              <Check className="h-3.5 w-3.5" />
-              <span>Copied</span>
-            </>
-          ) : (
-            <>
-              <Share2 className="h-3.5 w-3.5" />
-              <span>Share</span>
-            </>
-          )}
+          <Share2 className="h-3.5 w-3.5" />
+          <span>Share</span>
         </motion.button>
       ) : null}
 
       <div
         className={cn(
           "relative z-10 mx-auto flex w-full flex-1 flex-col items-center text-center",
-          compact ? "max-w-xs pt-4" : "max-w-lg",
+          compact ? "max-w-xs pt-4" : "max-w-lg"
         )}
       >
         {/* Avatar with optional animated gradient halo */}
@@ -137,7 +122,7 @@ export function BioPageView({
               transition={{ duration: 10, repeat: Infinity, ease: "linear" }}
               className={cn(
                 "absolute -inset-1 rounded-full bg-linear-to-tr opacity-75 blur-[3px]",
-                theme.avatarHaloClass,
+                theme.avatarHaloClass
               )}
             />
           ) : null}
@@ -150,7 +135,7 @@ export function BioPageView({
               className={cn(
                 "relative rounded-full object-cover",
                 compact ? "h-16 w-16" : "h-24 w-24",
-                theme.avatarRingClass,
+                theme.avatarRingClass
               )}
             />
           ) : (
@@ -158,7 +143,7 @@ export function BioPageView({
               className={cn(
                 "relative flex items-center justify-center rounded-full bg-linear-to-br from-indigo-500 via-violet-500 to-fuchsia-500 font-bold text-white",
                 compact ? "h-16 w-16 text-lg" : "h-24 w-24 text-2xl",
-                theme.avatarRingClass,
+                theme.avatarRingClass
               )}
             >
               {initials}
@@ -174,16 +159,19 @@ export function BioPageView({
           className={cn(
             "mt-4",
             compact ? "text-lg" : "text-2xl sm:text-3xl",
-            theme.titleClass,
+            theme.titleClass
           )}
         >
           {displayName || username}
         </motion.h1>
         <motion.p
-          initial={interactive ? { opacity: 0, y: 8 } : false}
+          initial={interactive ? { opacity: 0, y: 6 } : false}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.35, delay: 0.14 }}
-          className={cn("mt-0.5 text-xs sm:text-sm", theme.subtitleClass)}
+          className={cn(
+            "mt-0.5 text-[11px] font-medium tracking-wider opacity-75 sm:text-xs",
+            theme.subtitleClass
+          )}
         >
           @{username}
         </motion.p>
@@ -198,8 +186,9 @@ export function BioPageView({
           >
             {pinnedLinks.map((link, idx) => {
               const badgeClasses = cn(
-                "inline-flex items-center gap-1 rounded-full px-3 py-1 text-[11px] font-medium backdrop-blur-md transition duration-200 hover:-translate-y-0.5 hover:scale-[1.04]",
-                theme.badgeClass,
+                "inline-flex items-center gap-1 px-3 py-1 text-[11px] font-medium transition duration-200 hover:-translate-y-0.5 hover:scale-[1.04]",
+                theme.badgeShapeClass,
+                theme.badgeClass
               )
               return interactive ? (
                 <motion.a
@@ -239,7 +228,7 @@ export function BioPageView({
             className={cn(
               "mt-3.5 max-w-md leading-relaxed",
               compact ? "text-xs" : "text-sm sm:text-[15px]",
-              theme.bioClass,
+              theme.bioClass
             )}
           >
             {bio}
@@ -253,7 +242,7 @@ export function BioPageView({
               <div
                 className={cn(
                   "rounded-2xl border border-dashed px-4 py-6 text-xs opacity-70",
-                  theme.cardClass,
+                  theme.cardClass
                 )}
               >
                 No links published yet.
@@ -268,22 +257,44 @@ export function BioPageView({
                     aria-hidden
                     className={cn(
                       "pointer-events-none absolute inset-0 -translate-x-full bg-linear-to-r from-transparent to-transparent transition-transform duration-700 ease-out group-hover:translate-x-full",
-                      theme.shimmerClass,
+                      theme.shimmerClass
                     )}
                   />
-                  <span className="relative z-10 truncate">{link.title}</span>
+                  <span className="relative z-10 flex min-w-0 items-center gap-3">
+                    {link.thumbnail_url ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img
+                        src={link.thumbnail_url}
+                        alt=""
+                        className={cn(
+                          "shrink-0 object-cover ring-1 ring-black/10 dark:ring-white/15",
+                          compact
+                            ? "h-7 w-7 rounded-lg"
+                            : "h-9 w-9 rounded-xl",
+                        )}
+                      />
+                    ) : null}
+                    <span className="truncate">{link.title}</span>
+                  </span>
                   <span className="relative z-10 flex shrink-0 items-center gap-2">
                     {link.short_code ? (
                       <span
                         className={cn(
                           "rounded-full px-2 py-0.5 font-mono text-[10px]",
-                          theme.badgeClass,
+                          theme.badgeClass
                         )}
                       >
                         /{link.short_code}
                       </span>
                     ) : null}
-                    <ArrowUpRight className="h-4 w-4 opacity-65 transition-transform duration-200 group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:opacity-100" />
+                    <span
+                      className={cn(
+                        "flex h-7 w-7 items-center justify-center transition-all duration-200",
+                        theme.linkIconClass
+                      )}
+                    >
+                      <ArrowUpRight className="h-3.5 w-3.5 transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
+                    </span>
                   </span>
                 </>
               )
@@ -295,7 +306,7 @@ export function BioPageView({
                   ? "px-4 py-3 text-xs"
                   : "px-5 py-4 text-sm sm:text-[15px]",
                 theme.linkClass,
-                theme.linkHoverClass,
+                theme.linkHoverClass
               )
 
               return interactive ? (
@@ -327,25 +338,24 @@ export function BioPageView({
           )}
         </div>
 
-        {/* Floating footer pill */}
-        <motion.div
-          initial={interactive ? { opacity: 0 } : false}
-          animate={{ opacity: 1 }}
-          transition={{ duration: 0.5, delay: 0.45 }}
-          className="mt-auto pt-12"
-        >
-          <span
-            className={cn(
-              "inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-[11px] font-medium tracking-wide",
-              theme.footerPillClass,
-              theme.footerClass,
-            )}
-          >
-            <Sparkles className="h-3 w-3 opacity-80" />
-            <span>Powered by BioLynq</span>
-          </span>
-        </motion.div>
+        <BioJoinFooter
+          username={username}
+          isDark={theme.isDark}
+          compact={compact}
+          interactive={interactive}
+        />
       </div>
+
+      {!compact && interactive ? (
+        <ShareProfileModal
+          open={shareOpen}
+          onClose={() => setShareOpen(false)}
+          username={username}
+          displayName={displayName}
+          avatarUrl={avatarUrl}
+          initials={initials}
+        />
+      ) : null}
     </div>
   )
 }
