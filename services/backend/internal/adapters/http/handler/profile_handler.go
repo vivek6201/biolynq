@@ -63,6 +63,15 @@ func (h *ProfileHandler) UpdateMe(c *fiber.Ctx) error {
 	return utils.OK(c, profile)
 }
 
+// ListPublicUsernames returns published usernames and updated timestamps for sitemap generation.
+func (h *ProfileHandler) ListPublicUsernames(c *fiber.Ctx) error {
+	entries, err := h.profiles.ListPublishedUsernames(c.UserContext(), 5000)
+	if err != nil {
+		return mapProfileError(c, err)
+	}
+	return utils.OK(c, entries)
+}
+
 // CheckUsername checks whether a profile username is valid and available in the DB.
 func (h *ProfileHandler) CheckUsername(c *fiber.Ctx) error {
 	username := c.Query("username")

@@ -9,6 +9,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/vivek6201/biolynq/internal/models"
+	profilerepo "github.com/vivek6201/biolynq/internal/repository/profile"
 	"github.com/vivek6201/biolynq/internal/repository/dberr"
 	authsvc "github.com/vivek6201/biolynq/internal/services/auth"
 	"github.com/vivek6201/biolynq/internal/shared"
@@ -118,6 +119,10 @@ func (m *memProfileRepo) FindByUserID(_ context.Context, _ uuid.UUID) (*models.P
 
 func (m *memProfileRepo) FindPublicByUsername(_ context.Context, _ string) (*models.Profile, error) {
 	return nil, dberr.ErrNotFound
+}
+
+func (m *memProfileRepo) ListPublishedUsernames(_ context.Context, _ int) ([]profilerepo.PublishedProfileEntry, error) {
+	return nil, nil
 }
 
 func (m *memProfileRepo) Update(_ context.Context, _ *models.Profile) error { return nil }

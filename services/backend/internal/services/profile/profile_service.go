@@ -48,6 +48,7 @@ type PublicBioLink struct {
 	ID             uuid.UUID       `json:"id"`
 	Title          string          `json:"title"`
 	URL            string          `json:"url"`
+	ThumbnailURL   string          `json:"thumbnail_url,omitempty"`
 	Position       int             `json:"position"`
 	IsPinned       bool            `json:"is_pinned"`
 	ShortCode      string          `json:"short_code,omitempty"`
@@ -68,9 +69,10 @@ type PublicProfile struct {
 
 // ProfileService manages creator profile reads, updates, and public bio caching.
 type ProfileService struct {
-	profiles profilerepo.Repository
-	cache    *cache.Cache
-	keys     cache.Keys
+	profiles         profilerepo.Repository
+	cache            *cache.Cache
+	keys             cache.Keys
+	publicAssetBase  string
 }
 
 // NewProfileService constructs a ProfileService.
@@ -79,6 +81,18 @@ func NewProfileService(profiles profilerepo.Repository, cacheStore *cache.Cache)
 		profiles: profiles,
 		cache:    cacheStore,
 	}
+}
+
+// WithPublicAssetBaseURL trusts avatar URLs hosted under the configured object storage
+// public base URL (e.g., local RustFS http://localhost:9000/biolynq-uploads in dev).
+func (s *ProfileService) WithPublicAssetBaseURL(baseURL string) *ProfileService {
+	s.publicAssetBase = strings.TrimRight(strings.TrimSpace(baseURL), "/")
+	return s
+}
+
+// ListPublishedUsernames returns published usernames and update times for sitemap.xml generation.
+func (s *ProfileService) ListPublishedUsernames(ctx context.Context, limit int) ([]profilerepo.PublishedProfileEntry, error) {
+	return s.profiles.ListPublishedUsernames(ctx, limit)
 }
 
 // CheckUsernameAvailable validates username format and checks availability against the profiles table.
@@ -145,7 +159,7 @@ func (s *ProfileService) UpdateMyProfile(ctx context.Context, userID uuid.UUID, 
 	}
 
 	if in.AvatarURL != nil && *in.AvatarURL != "" {
-		if err := shared.ValidateTargetURL(*in.AvatarURL); err != nil {
+		if err := shared.ValidateAssetURL(*in.AvatarURL, s.publicAssetBase); err != nil {
 			return nil, fmt.Errorf("%w: avatar_url must be a valid http or https URL", shared.ErrInvalidInput)
 		}
 	}
@@ -276,6 +290,7 @@ func toPublicProfile(p *models.Profile) PublicProfile {
 			ID:             l.ID,
 			Title:          l.Title,
 			URL:            l.URL,
+			ThumbnailURL:   l.ThumbnailURL,
 			Position:       l.Position,
 			IsPinned:       l.IsPinned,
 			DeepLinkConfig: l.DeepLinkConfig,

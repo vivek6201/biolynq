@@ -9,6 +9,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/vivek6201/biolynq/internal/models"
+	profilerepo "github.com/vivek6201/biolynq/internal/repository/profile"
 	"github.com/vivek6201/biolynq/internal/repository/dberr"
 	profilesvc "github.com/vivek6201/biolynq/internal/services/profile"
 	"github.com/vivek6201/biolynq/internal/shared"
@@ -52,6 +53,10 @@ func (s *stubProfileRepo) FindPublicByUsername(_ context.Context, username strin
 	}
 	cp := *p
 	return &cp, nil
+}
+
+func (s *stubProfileRepo) ListPublishedUsernames(_ context.Context, _ int) ([]profilerepo.PublishedProfileEntry, error) {
+	return nil, nil
 }
 
 func (s *stubProfileRepo) Update(_ context.Context, profile *models.Profile) error {

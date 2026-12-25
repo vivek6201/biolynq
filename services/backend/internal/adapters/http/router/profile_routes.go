@@ -25,6 +25,7 @@ func RegisterProfileRoutes(
 	}
 
 	public := v1.Group("/public/profiles")
+	public.Get("/sitemap", h.ListPublicUsernames)
 	public.Get("/check-username", h.CheckUsername)
 	public.Get("/:username", h.GetPublic)
 }

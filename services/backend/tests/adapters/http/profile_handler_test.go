@@ -14,6 +14,7 @@ import (
 	"github.com/vivek6201/biolynq/internal/adapters/http/middleware"
 	"github.com/vivek6201/biolynq/internal/adapters/http/router"
 	"github.com/vivek6201/biolynq/internal/models"
+	profilerepo "github.com/vivek6201/biolynq/internal/repository/profile"
 	"github.com/vivek6201/biolynq/internal/repository/dberr"
 	authsvc "github.com/vivek6201/biolynq/internal/services/auth"
 	profilesvc "github.com/vivek6201/biolynq/internal/services/profile"
@@ -46,6 +47,10 @@ func (s *stubHTTPProfileRepo) FindPublicByUsername(_ context.Context, username s
 	}
 	cp := *p
 	return &cp, nil
+}
+
+func (s *stubHTTPProfileRepo) ListPublishedUsernames(_ context.Context, _ int) ([]profilerepo.PublishedProfileEntry, error) {
+	return nil, nil
 }
 
 func (s *stubHTTPProfileRepo) Update(_ context.Context, profile *models.Profile) error {

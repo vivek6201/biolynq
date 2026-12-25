@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"strings"
+	"time"
 
 	"github.com/google/uuid"
 	"gorm.io/gorm"
@@ -12,11 +13,18 @@ import (
 	"github.com/vivek6201/biolynq/internal/repository/dberr"
 )
 
+// PublishedProfileEntry is a minimal projection for sitemap generation.
+type PublishedProfileEntry struct {
+	Username  string    `json:"username"`
+	UpdatedAt time.Time `json:"updated_at"`
+}
+
 // Repository defines persistence operations for public creator profiles.
 type Repository interface {
 	ExistsByUsername(ctx context.Context, username string) (bool, error)
 	FindByUserID(ctx context.Context, userID uuid.UUID) (*models.Profile, error)
 	FindPublicByUsername(ctx context.Context, username string) (*models.Profile, error)
+	ListPublishedUsernames(ctx context.Context, limit int) ([]PublishedProfileEntry, error)
 	Update(ctx context.Context, profile *models.Profile) error
 }
 
@@ -70,6 +78,21 @@ func (r *gormRepo) FindPublicByUsername(ctx context.Context, username string) (*
 		return nil, err
 	}
 	return &p, nil
+}
+
+func (r *gormRepo) ListPublishedUsernames(ctx context.Context, limit int) ([]PublishedProfileEntry, error) {
+	if limit <= 0 || limit > 50000 {
+		limit = 5000
+	}
+	var entries []PublishedProfileEntry
+	err := r.db.WithContext(ctx).
+		Model(&models.Profile{}).
+		Select("username, updated_at").
+		Where("is_published = true AND deleted_at IS NULL").
+		Order("updated_at DESC").
+		Limit(limit).
+		Find(&entries).Error
+	return entries, err
 }
 
 func (r *gormRepo) Update(ctx context.Context, p *models.Profile) error {

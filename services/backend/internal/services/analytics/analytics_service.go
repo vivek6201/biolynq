@@ -24,8 +24,8 @@ const (
 	maxRangeDays       = 365
 	defaultLimit       = 10
 	maxLimit           = 50
-	analyticsCacheTTL  = 60 * time.Second
-	analyticsNegTTL    = 15 * time.Second
+	analyticsCacheTTL  = 10 * time.Second
+	analyticsNegTTL    = 5 * time.Second
 	dateLayoutISO      = "2006-01-02"
 )
 
@@ -188,11 +188,23 @@ func (s *AnalyticsService) GetLinkAnalytics(ctx context.Context, userID uuid.UUI
 			}
 			return nil, err
 		}
-		if _, err := s.bioLinks.FindByIDAndProfile(ctx, targetID, profile.ID); err != nil {
+		bioLink, err := s.bioLinks.FindByIDAndProfile(ctx, targetID, profile.ID)
+		if err != nil {
 			if errors.Is(err, dberr.ErrNotFound) {
 				return nil, shared.ErrBioLinkNotFound
 			}
 			return nil, err
+		}
+		// Shortened bio links route public clicks through /s/:code, so telemetry
+		// events are recorded under target_type="short_link" with short_link_id.
+		if bioLink.ShortLinkID != nil && *bioLink.ShortLinkID != uuid.Nil {
+			report, err := s.loadTargetReport(ctx, models.AnalyticsTargetShortLink, *bioLink.ShortLinkID, userID, dr, q.IncludeBots, limit)
+			if err != nil {
+				return nil, err
+			}
+			report.TargetType = models.AnalyticsTargetBioLink
+			report.TargetID = bioLink.ID
+			return report, nil
 		}
 	case models.AnalyticsTargetShortLink:
 		if _, err := s.shortLinks.FindByIDAndUser(ctx, targetID, userID); err != nil {
