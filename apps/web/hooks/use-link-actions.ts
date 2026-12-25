@@ -1,0 +1,137 @@
+"use client"
+
+import { ApiError, type BioLink, type ShortLink } from "@workspace/api-client"
+import { toast } from "sonner"
+import { useBioLinks, useShortLinks } from "@/hooks/use-biolynq-data"
+import { api } from "@/lib/api"
+
+export function useBioLinkActions() {
+  const { data: links = [], isLoading, mutate } = useBioLinks()
+
+  async function createLink(input: Parameters<typeof api.links.create>[0]) {
+    const created = await api.links.create(input)
+    await mutate([...links, created], { revalidate: false })
+    toast.success("Link added!")
+    return created
+  }
+
+  async function toggleActive(link: BioLink) {
+    try {
+      const updated = await api.links.update(link.ID, {
+        is_active: !link.IsActive,
+      })
+      await mutate(
+        links.map((l) => (l.ID === link.ID ? updated : l)),
+        { revalidate: false },
+      )
+    } catch (err) {
+      toast.error(err instanceof ApiError ? err.message : "Update failed")
+    }
+  }
+
+  async function togglePinned(link: BioLink) {
+    try {
+      const updated = await api.links.update(link.ID, {
+        is_pinned: !link.IsPinned,
+      })
+      const next = links
+        .map((l) => (l.ID === link.ID ? updated : l))
+        .sort((a, b) => Number(b.IsPinned) - Number(a.IsPinned))
+      await mutate(next, { revalidate: false })
+      toast.success(
+        updated.IsPinned
+          ? "Pinned below username on your bio page"
+          : "Unpinned",
+      )
+    } catch (err) {
+      toast.error(err instanceof ApiError ? err.message : "Pin update failed")
+    }
+  }
+
+  async function removeLink(id: string) {
+    try {
+      await api.links.remove(id)
+      await mutate(
+        links.filter((l) => l.ID !== id),
+        { revalidate: false },
+      )
+      toast.success("Link removed")
+    } catch (err) {
+      toast.error(err instanceof ApiError ? err.message : "Delete failed")
+    }
+  }
+
+  async function moveLink(index: number, direction: -1 | 1) {
+    const target = index + direction
+    if (target < 0 || target >= links.length) return
+    const next = [...links]
+    const [moved] = next.splice(index, 1)
+    if (!moved) return
+    next.splice(target, 0, moved)
+    await mutate(next, { revalidate: false })
+    try {
+      await api.links.reorder({ link_ids: next.map((l) => l.ID) })
+    } catch (err) {
+      toast.error(err instanceof ApiError ? err.message : "Reorder failed")
+      await mutate()
+    }
+  }
+
+  return {
+    links,
+    isLoading,
+    createLink,
+    toggleActive,
+    togglePinned,
+    removeLink,
+    moveLink,
+  }
+}
+
+export function useShortLinkActions() {
+  const { data: links = [], isLoading, mutate } = useShortLinks()
+
+  async function createShortLink(
+    input: Parameters<typeof api.shortener.create>[0],
+  ) {
+    const created = await api.shortener.create(input)
+    await mutate([created, ...links], { revalidate: false })
+    toast.success(`Short link /s/${created.Code} created!`)
+    return created
+  }
+
+  async function toggleActive(sl: ShortLink) {
+    try {
+      const updated = await api.shortener.update(sl.ID, {
+        is_active: !sl.IsActive,
+      })
+      await mutate(
+        links.map((x) => (x.ID === sl.ID ? updated : x)),
+        { revalidate: false },
+      )
+    } catch (err) {
+      toast.error(err instanceof ApiError ? err.message : "Update failed")
+    }
+  }
+
+  async function removeShortLink(id: string) {
+    try {
+      await api.shortener.remove(id)
+      await mutate(
+        links.filter((x) => x.ID !== id),
+        { revalidate: false },
+      )
+      toast.success("Short link deleted")
+    } catch (err) {
+      toast.error(err instanceof ApiError ? err.message : "Delete failed")
+    }
+  }
+
+  return {
+    links,
+    isLoading,
+    createShortLink,
+    toggleActive,
+    removeShortLink,
+  }
+}
