@@ -1,31 +1,6 @@
 import * as React from "react"
 import { cn } from "@workspace/ui/lib/utils"
 
-export function Field({
-  label,
-  hint,
-  error,
-  children,
-  className,
-}: {
-  label: string
-  hint?: string
-  error?: string
-  children: React.ReactNode
-  className?: string
-}) {
-  return (
-    <div className={cn("space-y-1.5", className)}>
-      <div className="flex items-center justify-between">
-        <label className="text-xs font-medium text-foreground/90">{label}</label>
-        {hint ? <span className="text-xs text-muted-foreground">{hint}</span> : null}
-      </div>
-      {children}
-      {error ? <p className="text-xs text-destructive">{error}</p> : null}
-    </div>
-  )
-}
-
 export const Input = React.forwardRef<
   HTMLInputElement,
   React.InputHTMLAttributes<HTMLInputElement>
@@ -48,7 +23,7 @@ export const Textarea = React.forwardRef<
   <textarea
     ref={ref}
     className={cn(
-      "min-h-[88px] w-full resize-none rounded-xl border border-input bg-background/80 px-3.5 py-2.5 text-sm text-foreground placeholder:text-muted-foreground/70 shadow-xs transition focus-visible:border-ring focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/25 disabled:cursor-not-allowed disabled:opacity-60",
+      "min-h-22 w-full resize-none rounded-xl border border-input bg-background/80 px-3.5 py-2.5 text-sm text-foreground placeholder:text-muted-foreground/70 shadow-xs transition focus-visible:border-ring focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/25 disabled:cursor-not-allowed disabled:opacity-60",
       className,
     )}
     {...props}

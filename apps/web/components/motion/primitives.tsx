@@ -81,7 +81,7 @@ export function AuraBackground({
         }}
         transition={{ duration: 18, repeat: Infinity, ease: "easeInOut" }}
         className={cn(
-          "absolute -top-32 left-1/4 h-[28rem] w-[28rem] rounded-full blur-[110px]",
+          "absolute -top-32 left-1/4 h-112 w-md rounded-full blur-[110px]",
           blobAClass,
         )}
       />
@@ -93,7 +93,7 @@ export function AuraBackground({
         }}
         transition={{ duration: 22, repeat: Infinity, ease: "easeInOut" }}
         className={cn(
-          "absolute -bottom-32 right-1/4 h-[26rem] w-[26rem] rounded-full blur-[120px]",
+          "absolute -bottom-32 right-1/4 h-104 w-104 rounded-full blur-[120px]",
           blobBClass,
         )}
       />
@@ -130,11 +130,13 @@ export function BlurFade({
  */
 export function AnimatedNumber({ value }: { value: number }) {
   const [display, setDisplay] = React.useState(0)
+  const prevRef = React.useRef(0)
 
   React.useEffect(() => {
-    const start = display
+    const start = prevRef.current
     const diff = value - start
     if (diff === 0) return
+    prevRef.current = value
     const duration = 500
     const startTime = performance.now()
     let raf = 0
@@ -148,7 +150,6 @@ export function AnimatedNumber({ value }: { value: number }) {
 
     raf = requestAnimationFrame(tick)
     return () => cancelAnimationFrame(raf)
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [value])
 
   return <span>{display.toLocaleString()}</span>
