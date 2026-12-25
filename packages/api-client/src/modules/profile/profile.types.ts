@@ -25,11 +25,18 @@ export interface UpdateProfileInput {
   is_published?: boolean;
 }
 
+export interface UsernameAvailability {
+  username: string;
+  available: boolean;
+  reason?: string;
+}
+
 export interface PublicBioLink {
   id: string;
   title: string;
   url: string;
   position: number;
+  is_pinned: boolean;
   short_code?: string;
   deep_link_config?: JsonObject;
 }

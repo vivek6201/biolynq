@@ -11,6 +11,7 @@ export interface BioLink {
   URL: string;
   Position: number;
   IsActive: boolean;
+  IsPinned: boolean;
   DeepLinkConfig: JsonObject;
   ClickCount: number;
   CreatedAt: string;
@@ -22,6 +23,7 @@ export interface CreateBioLinkInput {
   url: string;
   shorten?: boolean;
   alias?: string;
+  is_pinned?: boolean;
   deep_link_config?: JsonObject;
 }
 
@@ -29,6 +31,7 @@ export interface UpdateBioLinkInput {
   title?: string;
   url?: string;
   is_active?: boolean;
+  is_pinned?: boolean;
   deep_link_config?: JsonObject;
 }
 
