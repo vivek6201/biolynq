@@ -29,6 +29,10 @@ type Config struct {
 	S3SecretAccessKey string
 	S3PublicBaseURL   string
 	S3UsePathStyle    bool
+	EmailProvider     string
+	ResendAPIKey      string
+	EmailFrom         string
+	AppURL            string
 }
 
 // Load reads configuration from .env (if present) and environment variables.
@@ -57,6 +61,10 @@ func Load() (*Config, error) {
 		S3SecretAccessKey: os.Getenv("S3_SECRET_ACCESS_KEY"),
 		S3PublicBaseURL:   os.Getenv("S3_PUBLIC_BASE_URL"),
 		S3UsePathStyle:    getEnvBool("S3_USE_PATH_STYLE", true),
+		EmailProvider:     os.Getenv("EMAIL_PROVIDER"),
+		ResendAPIKey:      os.Getenv("RESEND_API_KEY"),
+		EmailFrom:         getEnv("EMAIL_FROM", "BioLynq <onboarding@resend.dev>"),
+		AppURL:            getEnv("APP_URL", "http://localhost:3000"),
 	}
 
 	if cfg.DatabaseURL == "" {
