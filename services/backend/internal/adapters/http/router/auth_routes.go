@@ -25,4 +25,7 @@ func RegisterAuthRoutes(
 	auth.Post("/logout", h.Logout)
 	auth.Post("/logout-all", middleware.RequireUser(authSvc), h.LogoutAll)
 	auth.Get("/me", middleware.RequireUser(authSvc), h.Me)
+	auth.Get("/sessions", middleware.RequireUser(authSvc), h.ListSessions)
+	auth.Delete("/sessions/:id", middleware.RequireUser(authSvc), h.RevokeSession)
+	auth.Post("/change-password", middleware.RequireUser(authSvc), h.ChangePassword)
 }

@@ -20,15 +20,12 @@ func NewAdminAuthHandler(admins *authsvc.AdminAuthService) *AdminAuthHandler {
 
 // Login authenticates an internal admin and issues an isolated admin session cookie.
 func (h *AdminAuthHandler) Login(c *fiber.Ctx) error {
-	req, ok := utils.ParseAndValidate[loginRequest](c)
+	req, ok := utils.ParseAndValidate[authsvc.LoginInput](c)
 	if !ok {
 		return nil
 	}
 
-	res, err := h.admins.Login(c.UserContext(), authsvc.LoginInput{
-		Email:    req.Email,
-		Password: req.Password,
-	}, ClientMeta(c))
+	res, err := h.admins.Login(c.UserContext(), *req, ClientMeta(c))
 	if err != nil {
 		return MapAuthError(c, err)
 	}

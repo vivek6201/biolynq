@@ -17,6 +17,7 @@ type UserRepository interface {
 	CreateWithProfile(ctx context.Context, user *models.User, profile *models.Profile) error
 	FindByEmail(ctx context.Context, email string) (*models.User, error)
 	FindByID(ctx context.Context, id uuid.UUID) (*models.User, error)
+	UpdatePasswordHash(ctx context.Context, id uuid.UUID, passwordHash string) error
 }
 
 type gormUserRepo struct {
@@ -55,6 +56,13 @@ func (r *gormUserRepo) FindByEmail(ctx context.Context, email string) (*models.U
 		return nil, err
 	}
 	return &user, nil
+}
+
+func (r *gormUserRepo) UpdatePasswordHash(ctx context.Context, id uuid.UUID, passwordHash string) error {
+	return r.db.WithContext(ctx).
+		Model(&models.User{}).
+		Where("id = ?", id).
+		Update("password_hash", passwordHash).Error
 }
 
 func (r *gormUserRepo) FindByID(ctx context.Context, id uuid.UUID) (*models.User, error) {

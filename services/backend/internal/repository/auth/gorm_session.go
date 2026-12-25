@@ -16,9 +16,12 @@ import (
 type SessionRepository interface {
 	Create(ctx context.Context, session *models.Session) error
 	FindByTokenHash(ctx context.Context, tokenHash string) (*models.Session, error)
+	ListActiveByUser(ctx context.Context, userID uuid.UUID, now time.Time) ([]models.Session, error)
 	Touch(ctx context.Context, id uuid.UUID, seenAt time.Time) error
 	RevokeByTokenHash(ctx context.Context, tokenHash string, revokedAt time.Time) error
+	RevokeByIDAndUser(ctx context.Context, id, userID uuid.UUID, revokedAt time.Time) (string, error)
 	RevokeAllByUser(ctx context.Context, userID uuid.UUID, revokedAt time.Time) ([]string, error)
+	RevokeAllExceptByUser(ctx context.Context, userID, keepSessionID uuid.UUID, revokedAt time.Time) ([]string, error)
 }
 
 type gormSessionRepo struct {
@@ -44,6 +47,55 @@ func (r *gormSessionRepo) FindByTokenHash(ctx context.Context, tokenHash string)
 		return nil, err
 	}
 	return &sess, nil
+}
+
+func (r *gormSessionRepo) ListActiveByUser(ctx context.Context, userID uuid.UUID, now time.Time) ([]models.Session, error) {
+	var sessions []models.Session
+	err := r.db.WithContext(ctx).
+		Where("user_id = ? AND revoked_at IS NULL AND expires_at > ?", userID, now).
+		Order("last_seen_at DESC").
+		Find(&sessions).Error
+	return sessions, err
+}
+
+func (r *gormSessionRepo) RevokeByIDAndUser(ctx context.Context, id, userID uuid.UUID, revokedAt time.Time) (string, error) {
+	var tokenHash string
+	err := r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		var sess models.Session
+		if err := tx.Where("id = ? AND user_id = ? AND revoked_at IS NULL", id, userID).
+			First(&sess).Error; err != nil {
+			if errors.Is(err, gorm.ErrRecordNotFound) {
+				return dberr.ErrNotFound
+			}
+			return err
+		}
+		if err := tx.Model(&models.Session{}).
+			Where("id = ? AND user_id = ? AND revoked_at IS NULL", id, userID).
+			Update("revoked_at", revokedAt).Error; err != nil {
+			return err
+		}
+		tokenHash = sess.TokenHash
+		return nil
+	})
+	return tokenHash, err
+}
+
+func (r *gormSessionRepo) RevokeAllExceptByUser(ctx context.Context, userID, keepSessionID uuid.UUID, revokedAt time.Time) ([]string, error) {
+	var hashes []string
+	err := r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		if err := tx.Model(&models.Session{}).
+			Where("user_id = ? AND id <> ? AND revoked_at IS NULL", userID, keepSessionID).
+			Pluck("token_hash", &hashes).Error; err != nil {
+			return err
+		}
+		if len(hashes) == 0 {
+			return nil
+		}
+		return tx.Model(&models.Session{}).
+			Where("user_id = ? AND id <> ? AND revoked_at IS NULL", userID, keepSessionID).
+			Update("revoked_at", revokedAt).Error
+	})
+	return hashes, err
 }
 
 func (r *gormSessionRepo) Touch(ctx context.Context, id uuid.UUID, seenAt time.Time) error {

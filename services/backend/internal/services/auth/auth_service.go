@@ -243,14 +243,117 @@ func (s *AuthService) LogoutAll(ctx context.Context, userID uuid.UUID) error {
 	if err != nil {
 		return err
 	}
-	if s.cache != nil && len(hashes) > 0 {
-		keys := make([]string, 0, len(hashes))
-		for _, h := range hashes {
+	s.evictSessions(ctx, hashes)
+	return nil
+}
+
+// SessionInfo is the safe public representation of an active device session.
+type SessionInfo struct {
+	ID         uuid.UUID `json:"id"`
+	DeviceID   string    `json:"device_id"`
+	DeviceName string    `json:"device_name"`
+	IPAddress  string    `json:"ip_address"`
+	UserAgent  string    `json:"user_agent"`
+	LastLogin  time.Time `json:"last_login"`
+	LastSeenAt time.Time `json:"last_seen_at"`
+	ExpiresAt  time.Time `json:"expires_at"`
+	IsCurrent  bool      `json:"is_current"`
+}
+
+// ListSessions returns all active (non-revoked, non-expired) sessions for userID.
+func (s *AuthService) ListSessions(ctx context.Context, userID, currentSessionID uuid.UUID) ([]SessionInfo, error) {
+	rows, err := s.sessions.ListActiveByUser(ctx, userID, time.Now().UTC())
+	if err != nil {
+		return nil, err
+	}
+	out := make([]SessionInfo, 0, len(rows))
+	for _, r := range rows {
+		out = append(out, SessionInfo{
+			ID:         r.ID,
+			DeviceID:   r.DeviceID,
+			DeviceName: r.DeviceName,
+			IPAddress:  r.IPAddress,
+			UserAgent:  r.UserAgent,
+			LastLogin:  r.LastLogin,
+			LastSeenAt: r.LastSeenAt,
+			ExpiresAt:  r.ExpiresAt,
+			IsCurrent:  r.ID == currentSessionID,
+		})
+	}
+	return out, nil
+}
+
+// RevokeSession revokes a single session owned by userID and evicts it from cache.
+func (s *AuthService) RevokeSession(ctx context.Context, userID, sessionID uuid.UUID) error {
+	hash, err := s.sessions.RevokeByIDAndUser(ctx, sessionID, userID, time.Now().UTC())
+	if err != nil {
+		return err
+	}
+	s.evictSessions(ctx, []string{hash})
+	return nil
+}
+
+// ChangePasswordInput holds current and new passwords for an authenticated user.
+type ChangePasswordInput struct {
+	CurrentPassword string `json:"current_password" validate:"required"`
+	NewPassword     string `json:"new_password" validate:"required,min=8,max=128"`
+}
+
+// ChangePassword verifies the current password, updates the password hash,
+// and revokes all other active sessions (keeping currentSessionID signed in).
+func (s *AuthService) ChangePassword(ctx context.Context, userID, currentSessionID uuid.UUID, in ChangePasswordInput) (int, error) {
+	if errs := utils.ValidateStruct(&in); errs != nil {
+		return 0, fmt.Errorf("%w: %v", shared.ErrInvalidInput, errs)
+	}
+	if in.CurrentPassword == in.NewPassword {
+		return 0, fmt.Errorf("%w: new password must be different from current password", shared.ErrInvalidInput)
+	}
+
+	user, err := s.users.FindByID(ctx, userID)
+	if err != nil {
+		if errors.Is(err, dberr.ErrNotFound) {
+			return 0, shared.ErrUnauthenticated
+		}
+		return 0, err
+	}
+
+	ok, err := VerifyPassword(in.CurrentPassword, user.PasswordHash)
+	if err != nil {
+		return 0, err
+	}
+	if !ok {
+		return 0, shared.ErrInvalidCredentials
+	}
+
+	newHash, err := HashPassword(in.NewPassword)
+	if err != nil {
+		return 0, err
+	}
+	if err := s.users.UpdatePasswordHash(ctx, user.ID, newHash); err != nil {
+		return 0, err
+	}
+
+	hashes, err := s.sessions.RevokeAllExceptByUser(ctx, user.ID, currentSessionID, time.Now().UTC())
+	if err != nil {
+		return 0, err
+	}
+	s.evictSessions(ctx, hashes)
+	return len(hashes), nil
+}
+
+func (s *AuthService) evictSessions(ctx context.Context, hashes []string) {
+	if s.cache == nil || len(hashes) == 0 {
+		return
+	}
+	keys := make([]string, 0, len(hashes))
+	for _, h := range hashes {
+		if h != "" {
 			keys = append(keys, s.keys.Build("sess", "user", h))
 		}
+	}
+	if len(keys) > 0 {
 		_ = s.cache.Delete(ctx, keys...)
 	}
-	return nil
 }
 
 func (s *AuthService) issueSession(ctx context.Context, user *models.User, meta ClientMeta) (string, time.Time, error) {

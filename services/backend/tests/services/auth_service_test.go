@@ -29,6 +29,10 @@ func newMemUserRepo() *memUserRepo {
 	}
 }
 
+func (m *memUserRepo) UpdatePasswordHash(_ context.Context, _ uuid.UUID, _ string) error {
+	return nil
+}
+
 func (m *memUserRepo) CreateWithProfile(_ context.Context, u *models.User, p *models.Profile) error {
 	if _, exists := m.byEmail[u.Email]; exists {
 		return dberr.ErrConflict
@@ -91,6 +95,18 @@ func (m *memSessionRepo) RevokeByTokenHash(_ context.Context, hash string, revok
 		s.RevokedAt = &revokedAt
 	}
 	return nil
+}
+
+func (m *memSessionRepo) ListActiveByUser(_ context.Context, _ uuid.UUID, _ time.Time) ([]models.Session, error) {
+	return nil, nil
+}
+
+func (m *memSessionRepo) RevokeByIDAndUser(_ context.Context, _, _ uuid.UUID, _ time.Time) (string, error) {
+	return "", nil
+}
+
+func (m *memSessionRepo) RevokeAllExceptByUser(_ context.Context, _, _ uuid.UUID, _ time.Time) ([]string, error) {
+	return nil, nil
 }
 
 func (m *memSessionRepo) RevokeAllByUser(_ context.Context, userID uuid.UUID, revokedAt time.Time) ([]string, error) {

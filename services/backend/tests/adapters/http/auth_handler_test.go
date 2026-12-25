@@ -25,6 +25,10 @@ type stubUserRepo struct {
 	byID    map[uuid.UUID]*models.User
 }
 
+func (s *stubUserRepo) UpdatePasswordHash(_ context.Context, _ uuid.UUID, _ string) error {
+	return nil
+}
+
 func (s *stubUserRepo) CreateWithProfile(_ context.Context, u *models.User, p *models.Profile) error {
 	u.ID = uuid.New()
 	p.ID = uuid.New()
@@ -76,6 +80,18 @@ func (s *stubSessionRepo) RevokeByTokenHash(_ context.Context, h string, at time
 		sess.RevokedAt = &at
 	}
 	return nil
+}
+
+func (s *stubSessionRepo) ListActiveByUser(_ context.Context, _ uuid.UUID, _ time.Time) ([]models.Session, error) {
+	return nil, nil
+}
+
+func (s *stubSessionRepo) RevokeByIDAndUser(_ context.Context, _, _ uuid.UUID, _ time.Time) (string, error) {
+	return "", nil
+}
+
+func (s *stubSessionRepo) RevokeAllExceptByUser(_ context.Context, _, _ uuid.UUID, _ time.Time) ([]string, error) {
+	return nil, nil
 }
 
 func (s *stubSessionRepo) RevokeAllByUser(_ context.Context, uid uuid.UUID, at time.Time) ([]string, error) {
