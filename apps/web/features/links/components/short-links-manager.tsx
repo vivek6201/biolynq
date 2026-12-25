@@ -23,11 +23,13 @@ import {
 } from "@/components/ui/form"
 import { EmptyState, Input, Skeleton } from "@/components/ui/primitives"
 import { useAliasAvailability } from "@/hooks/use-availability"
+import { useBioLinks } from "@/hooks/use-biolynq-data"
 import { useShortLinkActions } from "@/features/links/hooks/use-link-actions"
 
 export function ShortLinksManager() {
   const { links, isLoading, createShortLink, toggleActive, removeShortLink } =
     useShortLinkActions()
+  const { data: bioLinks = [] } = useBioLinks()
 
   const form = useForm<CreateShortLinkFormValues>({
     resolver: zodResolver(createShortLinkSchema),
@@ -139,14 +141,18 @@ export function ShortLinksManager() {
             description="Paste any URL above to generate a fast tracked short link."
           />
         ) : (
-          links.map((sl) => (
-            <ShortLinkRow
-              key={sl.id}
-              link={sl}
-              onToggleActive={toggleActive}
-              onDelete={removeShortLink}
-            />
-          ))
+          links.map((sl) => {
+            const linkedBio = bioLinks.find((bl) => bl.short_link_id === sl.id)
+            return (
+              <ShortLinkRow
+                key={sl.id}
+                link={sl}
+                linkedBioLink={linkedBio}
+                onToggleActive={toggleActive}
+                onDelete={removeShortLink}
+              />
+            )
+          })
         )}
       </div>
     </div>

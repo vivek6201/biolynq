@@ -1,9 +1,11 @@
 "use client"
 
+import Link from "next/link"
 import type { BioLink } from "@workspace/api-client"
 import {
   ArrowDown,
   ArrowUp,
+  BarChart3,
   Copy,
   ExternalLink,
   Pin,
@@ -69,6 +71,15 @@ export function BioLinkRow({
             </button>
           </div>
 
+          {link.thumbnail_url ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img
+              src={link.thumbnail_url}
+              alt=""
+              className="h-10 w-10 shrink-0 rounded-xl object-cover ring-1 ring-border"
+            />
+          ) : null}
+
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
               <p className="truncate text-sm font-semibold">{link.title}</p>
@@ -90,6 +101,13 @@ export function BioLinkRow({
         </div>
 
         <div className="flex items-center gap-2">
+          <Link
+            href={`/dashboard/links/${encodeURIComponent(link.id)}`}
+            title="View link analytics"
+            className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-border/70 text-muted-foreground transition hover:bg-accent hover:text-foreground"
+          >
+            <BarChart3 className="h-3.5 w-3.5" />
+          </Link>
           <button
             type="button"
             onClick={() => onTogglePin(link)}

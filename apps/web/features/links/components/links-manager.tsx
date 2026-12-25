@@ -12,6 +12,7 @@ import { useForm, useWatch } from "react-hook-form"
 import { toast } from "sonner"
 
 import { BioLinkRow } from "@/features/links/components/bio-link-row"
+import { ThumbnailUploader } from "@/features/links/components/thumbnail-uploader"
 import { BlurFade, SpotlightCard } from "@/components/motion/primitives"
 import { AvailabilityStatus } from "@/components/shared/availability-status"
 import {
@@ -47,6 +48,7 @@ export function LinksManager() {
     defaultValues: {
       title: "",
       url: "",
+      thumbnail_url: "",
       shorten: false,
       alias: "",
       is_pinned: false,
@@ -68,6 +70,7 @@ export function LinksManager() {
       await createLink({
         title: values.title,
         url: values.url,
+        thumbnail_url: values.thumbnail_url || undefined,
         shorten: values.shorten,
         alias: values.shorten && values.alias ? values.alias : undefined,
         is_pinned: values.is_pinned,
@@ -203,6 +206,22 @@ export function LinksManager() {
                   </motion.div>
                 ) : null}
               </AnimatePresence>
+
+              <FormField
+                control={form.control}
+                name="thumbnail_url"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormControl>
+                      <ThumbnailUploader
+                        value={field.value}
+                        onChange={field.onChange}
+                      />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
 
               <button
                 type="submit"

@@ -1,7 +1,8 @@
 "use client"
 
-import type { ShortLink } from "@workspace/api-client"
-import { Copy, ExternalLink, Trash2 } from "lucide-react"
+import Link from "next/link"
+import type { BioLink, ShortLink } from "@workspace/api-client"
+import { BarChart3, Copy, ExternalLink, Link2, Trash2 } from "lucide-react"
 
 import { SpotlightCard } from "@/components/motion/primitives"
 import { Badge, Switch } from "@/components/ui/primitives"
@@ -10,10 +11,12 @@ import { buildPublicShortUrl } from "@/lib/api"
 
 export function ShortLinkRow({
   link,
+  linkedBioLink,
   onToggleActive,
   onDelete,
 }: {
   link: ShortLink
+  linkedBioLink?: BioLink
   onToggleActive: (link: ShortLink) => void
   onDelete: (id: string) => void
 }) {
@@ -27,6 +30,18 @@ export function ShortLinkRow({
             /s/{link.code}
           </span>
           {link.is_custom_alias ? <Badge variant="default">Custom</Badge> : null}
+          {linkedBioLink ? (
+            <Link
+              href={`/dashboard/links/${encodeURIComponent(linkedBioLink.id)}`}
+              title={`Attached to bio link "${linkedBioLink.title}"`}
+              className="transition hover:opacity-85"
+            >
+              <Badge variant="success">
+                <Link2 className="h-2.5 w-2.5" />
+                Bio: {linkedBioLink.title}
+              </Badge>
+            </Link>
+          ) : null}
           <Badge variant="muted">{link.click_count} clicks</Badge>
         </div>
         <p className="mt-0.5 truncate text-xs text-muted-foreground">
@@ -35,6 +50,14 @@ export function ShortLinkRow({
       </div>
 
       <div className="flex items-center gap-2">
+        <Link
+          href={`/dashboard/short-links/${encodeURIComponent(link.id)}`}
+          title="View detailed analytics"
+          className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-border/70 px-2.5 text-xs font-medium text-muted-foreground transition hover:bg-accent hover:text-foreground"
+        >
+          <BarChart3 className="h-3.5 w-3.5" />
+          <span className="hidden sm:inline">Analytics</span>
+        </Link>
         <button
           type="button"
           onClick={() => void copy(buildPublicShortUrl(link.code))}

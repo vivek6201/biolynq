@@ -1,7 +1,10 @@
 "use client"
 
 import useSWR from "swr"
-import type { AnalyticsQueryParams } from "@workspace/api-client"
+import type {
+  AnalyticsQueryParams,
+  LinkAnalyticsTargetType,
+} from "@workspace/api-client"
 import { api } from "@/lib/api"
 
 export function useMyProfile() {
@@ -32,7 +35,30 @@ export function useOwnerAnalytics(params?: AnalyticsQueryParams) {
   ] as const
 
   return useSWR(key, () => api.analytics.ownerOverview(params), {
-    revalidateOnFocus: false,
+    revalidateOnFocus: true,
+    keepPreviousData: true,
+  })
+}
+
+export function useLinkAnalytics(
+  targetType: LinkAnalyticsTargetType,
+  id: string,
+  params?: AnalyticsQueryParams,
+) {
+  const key = id
+    ? ([
+        "link-analytics",
+        targetType,
+        id,
+        params?.from ?? "",
+        params?.to ?? "",
+        params?.include_bots ? "1" : "0",
+        params?.limit ?? 8,
+      ] as const)
+    : null
+
+  return useSWR(key, () => api.analytics.linkStats(targetType, id, params), {
+    revalidateOnFocus: true,
     keepPreviousData: true,
   })
 }
