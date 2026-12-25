@@ -96,7 +96,7 @@ export function EditBioLinkModal({
         <Form {...form}>
           <form
             onSubmit={form.handleSubmit(onSubmit)}
-            className="mt-2 space-y-4"
+            className="mt-3 space-y-5"
           >
             <FormField
               control={form.control}

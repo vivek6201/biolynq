@@ -10,18 +10,25 @@ import {
 } from "@workspace/api-client"
 import { Button } from "@workspace/ui/components/button"
 import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@workspace/ui/components/card"
+import {
   Tabs,
   TabsContent,
   TabsList,
   TabsTrigger,
 } from "@workspace/ui/components/tabs"
-import { Loader2, Palette, Save, User } from "lucide-react"
+import { Globe, Loader2, Palette, Save, User } from "lucide-react"
 import { useForm, useWatch } from "react-hook-form"
 import { toast } from "sonner"
 
 import { BioPageView } from "@/features/bio/components/bio-page-view"
 import { AvatarUploader } from "@/features/profile/components/avatar-uploader"
-import { BlurFade, SpotlightCard } from "@/components/motion/primitives"
+import { BlurFade } from "@/components/motion/primitives"
 
 const ThemePicker = dynamic(
   () =>
@@ -157,181 +164,232 @@ export function ProfileEditor() {
                 </TabsTrigger>
               </TabsList>
 
-              <TabsContent value="profile">
-                <SpotlightCard className="space-y-4 p-6">
-                  <div className="flex items-center justify-between">
-                    <h2 className="text-sm font-semibold">Profile Details</h2>
+              <TabsContent value="profile" className="space-y-5">
+                <Card>
+                  <CardHeader>
+                    <CardTitle className="text-sm font-semibold">
+                      Identity
+                    </CardTitle>
+                    <CardDescription className="text-xs">
+                      How visitors see you at the top of your BioLynq page.
+                    </CardDescription>
+                  </CardHeader>
+
+                  <CardContent className="space-y-6">
+                    <FormField
+                      control={form.control}
+                      name="avatar_url"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel>Profile Photo</FormLabel>
+                          <FormControl>
+                            <AvatarUploader
+                              value={field.value}
+                              initials={(
+                                values.display_name ||
+                                values.username ||
+                                "BL"
+                              )
+                                .split(" ")
+                                .map((s) => s[0])
+                                .join("")
+                                .slice(0, 2)
+                                .toUpperCase()}
+                              onChange={field.onChange}
+                            />
+                          </FormControl>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+
+                    <div className="border-t border-border/60 pt-6">
+                      <div className="grid gap-5 sm:grid-cols-2">
+                        <FormField
+                          control={form.control}
+                          name="display_name"
+                          render={({ field }) => (
+                            <FormItem>
+                              <FormLabel>Display name</FormLabel>
+                              <FormControl>
+                                <Input
+                                  placeholder="Your name"
+                                  {...field}
+                                />
+                              </FormControl>
+                              <FormMessage />
+                            </FormItem>
+                          )}
+                        />
+
+                        <FormField
+                          control={form.control}
+                          name="username"
+                          render={({ field }) => (
+                            <FormItem>
+                              <div className="flex items-center justify-between">
+                                <FormLabel>Username</FormLabel>
+                                <span className="font-mono text-[11px] text-muted-foreground">
+                                  /{values.username}
+                                </span>
+                              </div>
+                              <FormControl>
+                                <Input
+                                  placeholder="yourhandle"
+                                  {...field}
+                                  onChange={(e) =>
+                                    field.onChange(
+                                      e.target.value
+                                        .toLowerCase()
+                                        .replace(/[^a-z0-9_-]/g, ""),
+                                    )
+                                  }
+                                />
+                              </FormControl>
+                              {!usernameCheck.isUnchanged &&
+                              (values.username ?? "").length >= 3 ? (
+                                <AvailabilityStatus
+                                  checking={usernameCheck.checking}
+                                  available={usernameCheck.available}
+                                  reason={usernameCheck.reason}
+                                />
+                              ) : null}
+                              <FormMessage />
+                            </FormItem>
+                          )}
+                        />
+                      </div>
+                    </div>
+
+                    <FormField
+                      control={form.control}
+                      name="bio"
+                      render={({ field }) => (
+                        <FormItem>
+                          <div className="flex items-center justify-between">
+                            <FormLabel>Bio</FormLabel>
+                            <span className="text-[11px] text-muted-foreground">
+                              {(values.bio ?? "").length}/500
+                            </span>
+                          </div>
+                          <FormControl>
+                            <Textarea
+                              rows={3}
+                              maxLength={500}
+                              placeholder="Tell visitors what you create..."
+                              {...field}
+                            />
+                          </FormControl>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+                  </CardContent>
+                </Card>
+
+                <Card>
+                  <CardContent className="flex items-center justify-between gap-4">
+                    <div className="flex items-start gap-3">
+                      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-border/70 bg-muted/40 text-foreground">
+                        <Globe className="h-4 w-4" />
+                      </span>
+                      <div className="space-y-0.5">
+                        <p className="text-sm font-semibold leading-none">
+                          Public Page Visibility
+                        </p>
+                        <p className="text-xs text-muted-foreground">
+                          {values.is_published
+                            ? "Your bio page is live and visible to everyone."
+                            : "Hidden from visitors while you edit."}
+                        </p>
+                      </div>
+                    </div>
                     <FormField
                       control={form.control}
                       name="is_published"
                       render={({ field }) => (
-                        <div className="flex items-center gap-2.5 text-xs text-muted-foreground">
-                          <span>{field.value ? "Published" : "Hidden"}</span>
-                          <Switch
-                            checked={field.value}
-                            onCheckedChange={field.onChange}
-                            label="Publish profile"
-                          />
-                        </div>
+                        <Switch
+                          checked={field.value}
+                          onCheckedChange={field.onChange}
+                          label="Publish profile"
+                        />
                       )}
                     />
-                  </div>
-
-                  <div className="grid gap-4 sm:grid-cols-2">
-                    <FormField
-                      control={form.control}
-                      name="display_name"
-                      render={({ field }) => (
-                        <FormItem>
-                          <FormLabel>Display name</FormLabel>
-                          <FormControl>
-                            <Input {...field} />
-                          </FormControl>
-                          <FormMessage />
-                        </FormItem>
-                      )}
-                    />
-
-                    <FormField
-                      control={form.control}
-                      name="username"
-                      render={({ field }) => (
-                        <FormItem>
-                          <div className="flex items-center justify-between">
-                            <FormLabel>Username</FormLabel>
-                            <span className="text-[11px] text-muted-foreground">
-                              /{values.username}
-                            </span>
-                          </div>
-                          <FormControl>
-                            <Input
-                              {...field}
-                              onChange={(e) =>
-                                field.onChange(
-                                  e.target.value
-                                    .toLowerCase()
-                                    .replace(/[^a-z0-9_-]/g, ""),
-                                )
-                              }
-                            />
-                          </FormControl>
-                          {!usernameCheck.isUnchanged &&
-                          (values.username ?? "").length >= 3 ? (
-                            <AvailabilityStatus
-                              checking={usernameCheck.checking}
-                              available={usernameCheck.available}
-                              reason={usernameCheck.reason}
-                            />
-                          ) : null}
-                          <FormMessage />
-                        </FormItem>
-                      )}
-                    />
-                  </div>
-
-                  <FormField
-                    control={form.control}
-                    name="bio"
-                    render={({ field }) => (
-                      <FormItem>
-                        <div className="flex items-center justify-between">
-                          <FormLabel>Bio</FormLabel>
-                          <span className="text-[11px] text-muted-foreground">
-                            {(values.bio ?? "").length}/500
-                          </span>
-                        </div>
-                        <FormControl>
-                          <Textarea
-                            maxLength={500}
-                            placeholder="Tell visitors what you create..."
-                            {...field}
-                          />
-                        </FormControl>
-                        <FormMessage />
-                      </FormItem>
-                    )}
-                  />
-
-                  <FormField
-                    control={form.control}
-                    name="avatar_url"
-                    render={({ field }) => (
-                      <FormItem>
-                        <FormLabel>Profile Photo</FormLabel>
-                        <FormControl>
-                          <AvatarUploader
-                            value={field.value}
-                            initials={(
-                              values.display_name ||
-                              values.username ||
-                              "BL"
-                            )
-                              .split(" ")
-                              .map((s) => s[0])
-                              .join("")
-                              .slice(0, 2)
-                              .toUpperCase()}
-                            onChange={field.onChange}
-                          />
-                        </FormControl>
-                        <FormMessage />
-                      </FormItem>
-                    )}
-                  />
-                </SpotlightCard>
+                  </CardContent>
+                </Card>
               </TabsContent>
 
-              <TabsContent value="appearance">
-                <SpotlightCard className="space-y-5 p-6">
-                  <div>
-                    <h2 className="text-sm font-semibold">Choose a Theme</h2>
-                    <p className="mt-0.5 text-xs text-muted-foreground">
+              <TabsContent value="appearance" className="space-y-5">
+                <Card>
+                  <CardHeader>
+                    <CardTitle className="text-sm font-semibold">
+                      Theme
+                    </CardTitle>
+                    <CardDescription className="text-xs">
                       Applied instantly to your live preview on the right.
-                    </p>
-                  </div>
+                    </CardDescription>
+                  </CardHeader>
+                  <CardContent>
+                    <FormField
+                      control={form.control}
+                      name="preset"
+                      render={({ field }) => (
+                        <ThemePicker
+                          value={field.value}
+                          onChange={field.onChange}
+                        />
+                      )}
+                    />
+                  </CardContent>
+                </Card>
 
-                  <FormField
-                    control={form.control}
-                    name="preset"
-                    render={({ field }) => (
-                      <ThemePicker
-                        value={field.value}
-                        onChange={field.onChange}
-                      />
-                    )}
-                  />
-
-                  <FormField
-                    control={form.control}
-                    name="background_image"
-                    render={({ field }) => (
-                      <FormItem>
-                        <FormControl>
-                          <BackgroundUploader
-                            value={field.value ?? ""}
-                            onChange={field.onChange}
-                          />
-                        </FormControl>
-                        <FormMessage />
-                      </FormItem>
-                    )}
-                  />
-                </SpotlightCard>
+                <Card>
+                  <CardHeader>
+                    <CardTitle className="text-sm font-semibold">
+                      Custom Background
+                    </CardTitle>
+                    <CardDescription className="text-xs">
+                      Optional image that overrides the selected theme backdrop.
+                    </CardDescription>
+                  </CardHeader>
+                  <CardContent>
+                    <FormField
+                      control={form.control}
+                      name="background_image"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormControl>
+                            <BackgroundUploader
+                              value={field.value ?? ""}
+                              onChange={field.onChange}
+                            />
+                          </FormControl>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+                  </CardContent>
+                </Card>
               </TabsContent>
             </Tabs>
 
-            <Button
-              type="submit"
-              disabled={form.formState.isSubmitting}
-              className="h-10 rounded-xl bg-linear-to-r from-indigo-600 to-violet-600 px-6 text-sm font-medium text-white shadow-md shadow-indigo-500/20 hover:opacity-95"
-            >
-              {form.formState.isSubmitting ? (
-                <Loader2 className="h-4 w-4 animate-spin" />
-              ) : (
-                <Save className="h-4 w-4" />
-              )}
-              Save changes
-            </Button>
+            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border/60 pt-5">
+              <p className="text-xs text-muted-foreground">
+                Changes preview live on the right before you save.
+              </p>
+              <Button
+                type="submit"
+                disabled={form.formState.isSubmitting}
+                className="h-10 w-full rounded-xl bg-linear-to-r from-indigo-600 to-violet-600 px-6 text-sm font-medium text-white shadow-md shadow-indigo-500/20 hover:opacity-95 sm:w-auto"
+              >
+                {form.formState.isSubmitting ? (
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                ) : (
+                  <Save className="h-4 w-4" />
+                )}
+                Save changes
+              </Button>
+            </div>
           </form>
         </Form>
       </BlurFade>

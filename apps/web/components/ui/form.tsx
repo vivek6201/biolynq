@@ -64,7 +64,7 @@ function FormItem({
   const id = React.useId()
   return (
     <FormItemContext.Provider value={{ id }}>
-      <div className={cn("space-y-1.5", className)} {...props} />
+      <div className={cn("space-y-2", className)} {...props} />
     </FormItemContext.Provider>
   )
 }
@@ -78,7 +78,7 @@ function FormLabel({
     <Label
       htmlFor={formItemId}
       className={cn(
-        "text-xs font-medium leading-none text-foreground/90",
+        "text-xs font-medium leading-snug text-foreground/90",
         error && "text-destructive",
         className,
       )}

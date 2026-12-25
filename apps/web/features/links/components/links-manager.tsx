@@ -99,8 +99,8 @@ export function LinksManager() {
       <BlurFade delay={0.04}>
         <SpotlightCard className="p-6">
           <Form {...form}>
-            <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
-              <div className="grid gap-4 sm:grid-cols-2">
+            <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-5">
+              <div className="grid gap-5 sm:grid-cols-2">
                 <FormField
                   control={form.control}
                   name="title"

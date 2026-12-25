@@ -75,7 +75,7 @@ export function PasswordCard() {
 
       <CardContent>
         <Form {...form}>
-          <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
+          <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-5">
             <FormField
               control={form.control}
               name="current_password"
@@ -95,7 +95,7 @@ export function PasswordCard() {
               )}
             />
 
-            <div className="grid max-w-2xl gap-4 sm:grid-cols-2">
+            <div className="grid max-w-2xl gap-5 sm:grid-cols-2">
               <FormField
                 control={form.control}
                 name="new_password"
