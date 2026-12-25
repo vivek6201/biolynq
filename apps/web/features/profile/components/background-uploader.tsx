@@ -1,17 +1,12 @@
 "use client"
 
-import * as React from "react"
-import { ApiError, type AllowedImageMime } from "@workspace/api-client"
 import { ImagePlus, Loader2, Trash2 } from "lucide-react"
-import { toast } from "sonner"
 
-import { api } from "@/lib/api"
+import {
+  ALLOWED_IMAGE_ACCEPT,
+  useImageUpload,
+} from "@/hooks/use-image-upload"
 
-const ALLOWED_TYPES: AllowedImageMime[] = [
-  "image/jpeg",
-  "image/png",
-  "image/webp",
-]
 const MAX_BG_BYTES = 5 * 1024 * 1024 // 5 MB
 
 export function BackgroundUploader({
@@ -21,50 +16,13 @@ export function BackgroundUploader({
   value: string
   onChange: (nextUrl: string) => void
 }) {
-  const inputRef = React.useRef<HTMLInputElement>(null)
-  const [uploading, setUploading] = React.useState(false)
-
-  async function handleFile(file: File) {
-    if (!ALLOWED_TYPES.includes(file.type as AllowedImageMime)) {
-      toast.error("Please choose a JPEG, PNG, or WebP image.")
-      return
-    }
-    if (file.size > MAX_BG_BYTES) {
-      toast.error("Background image must be 5 MB or smaller.")
-      return
-    }
-
-    setUploading(true)
-    try {
-      const presigned = await api.uploads.presign({
-        content_type: file.type as AllowedImageMime,
-        size_bytes: file.size,
-        purpose: "background",
-      })
-
-      const putRes = await fetch(presigned.upload_url, {
-        method: "PUT",
-        headers: { "Content-Type": presigned.content_type },
-        body: file,
-      })
-
-      if (!putRes.ok) {
-        throw new Error(`Upload failed (${putRes.status})`)
-      }
-
-      onChange(presigned.public_url)
-      toast.success("Background uploaded! Click Save changes to apply.")
-    } catch (err) {
-      toast.error(
-        err instanceof ApiError
-          ? err.message
-          : "Could not upload background. Make sure local storage is running.",
-      )
-    } finally {
-      setUploading(false)
-      if (inputRef.current) inputRef.current.value = ""
-    }
-  }
+  const { inputRef, uploading, handleFile, openPicker } = useImageUpload({
+    purpose: "background",
+    maxBytes: MAX_BG_BYTES,
+    label: "Background image",
+    successMessage: "Background uploaded! Click Save changes to apply.",
+    onUploaded: onChange,
+  })
 
   return (
     <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-dashed border-border bg-muted/20 p-4">
@@ -93,7 +51,7 @@ export function BackgroundUploader({
       <input
         ref={inputRef}
         type="file"
-        accept={ALLOWED_TYPES.join(",")}
+        accept={ALLOWED_IMAGE_ACCEPT}
         className="hidden"
         onChange={(e) => {
           const file = e.target.files?.[0]
@@ -104,7 +62,7 @@ export function BackgroundUploader({
         <button
           type="button"
           disabled={uploading}
-          onClick={() => inputRef.current?.click()}
+          onClick={openPicker}
           className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-border bg-background px-3 text-xs font-medium shadow-xs transition hover:bg-accent disabled:opacity-60"
         >
           {uploading ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : null}

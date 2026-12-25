@@ -1,9 +1,12 @@
 "use client"
 
+import * as React from "react"
+import dynamic from "next/dynamic"
 import { zodResolver } from "@hookform/resolvers/zod"
 import {
   ApiError,
   createBioLinkSchema,
+  type BioLink,
   type CreateBioLinkFormValues,
 } from "@workspace/api-client"
 import { Link2, Loader2, Pin, Plus, Scissors } from "lucide-react"
@@ -13,6 +16,14 @@ import { toast } from "sonner"
 
 import { BioLinkRow } from "@/features/links/components/bio-link-row"
 import { ThumbnailUploader } from "@/features/links/components/thumbnail-uploader"
+
+const EditBioLinkModal = dynamic(
+  () =>
+    import("@/features/links/components/edit-bio-link-modal").then(
+      (m) => m.EditBioLinkModal,
+    ),
+  { ssr: false },
+)
 import { BlurFade, SpotlightCard } from "@/components/motion/primitives"
 import { AvailabilityStatus } from "@/components/shared/availability-status"
 import {
@@ -37,11 +48,13 @@ export function LinksManager() {
     links,
     isLoading,
     createLink,
+    updateLink,
     toggleActive,
     togglePinned,
     removeLink,
     moveLink,
   } = useBioLinkActions()
+  const [editingLink, setEditingLink] = React.useState<BioLink | null>(null)
 
   const form = useForm<CreateBioLinkFormValues>({
     resolver: zodResolver(createBioLinkSchema),
@@ -261,6 +274,7 @@ export function LinksManager() {
                 index={idx}
                 total={links.length}
                 onMove={moveLink}
+                onEdit={setEditingLink}
                 onTogglePin={togglePinned}
                 onToggleActive={toggleActive}
                 onDelete={removeLink}
@@ -269,6 +283,14 @@ export function LinksManager() {
           </AnimatePresence>
         )}
       </div>
+
+      {editingLink ? (
+        <EditBioLinkModal
+          link={editingLink}
+          onClose={() => setEditingLink(null)}
+          onSave={updateLink}
+        />
+      ) : null}
     </div>
   )
 }

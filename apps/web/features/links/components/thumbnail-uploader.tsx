@@ -1,17 +1,12 @@
 "use client"
 
-import * as React from "react"
-import { ApiError, type AllowedImageMime } from "@workspace/api-client"
 import { ImagePlus, Loader2, Trash2 } from "lucide-react"
-import { toast } from "sonner"
 
-import { api } from "@/lib/api"
+import {
+  ALLOWED_IMAGE_ACCEPT,
+  useImageUpload,
+} from "@/hooks/use-image-upload"
 
-const ALLOWED_TYPES: AllowedImageMime[] = [
-  "image/jpeg",
-  "image/png",
-  "image/webp",
-]
 const MAX_THUMBNAIL_BYTES = 2 * 1024 * 1024 // 2 MB
 
 export function ThumbnailUploader({
@@ -21,50 +16,13 @@ export function ThumbnailUploader({
   value: string
   onChange: (nextUrl: string) => void
 }) {
-  const inputRef = React.useRef<HTMLInputElement>(null)
-  const [uploading, setUploading] = React.useState(false)
-
-  async function handleFile(file: File) {
-    if (!ALLOWED_TYPES.includes(file.type as AllowedImageMime)) {
-      toast.error("Please choose a JPEG, PNG, or WebP image.")
-      return
-    }
-    if (file.size > MAX_THUMBNAIL_BYTES) {
-      toast.error("Thumbnail must be 2 MB or smaller.")
-      return
-    }
-
-    setUploading(true)
-    try {
-      const presigned = await api.uploads.presign({
-        content_type: file.type as AllowedImageMime,
-        size_bytes: file.size,
-        purpose: "thumbnail",
-      })
-
-      const putRes = await fetch(presigned.upload_url, {
-        method: "PUT",
-        headers: { "Content-Type": presigned.content_type },
-        body: file,
-      })
-
-      if (!putRes.ok) {
-        throw new Error(`Upload failed (${putRes.status})`)
-      }
-
-      onChange(presigned.public_url)
-      toast.success("Thumbnail uploaded!")
-    } catch (err) {
-      toast.error(
-        err instanceof ApiError
-          ? err.message
-          : "Could not upload thumbnail. Make sure local storage is running.",
-      )
-    } finally {
-      setUploading(false)
-      if (inputRef.current) inputRef.current.value = ""
-    }
-  }
+  const { inputRef, uploading, handleFile, openPicker } = useImageUpload({
+    purpose: "thumbnail",
+    maxBytes: MAX_THUMBNAIL_BYTES,
+    label: "Thumbnail",
+    successMessage: "Thumbnail uploaded!",
+    onUploaded: onChange,
+  })
 
   return (
     <div className="flex items-center gap-3 rounded-xl border border-dashed border-border bg-muted/20 p-3">
@@ -93,7 +51,7 @@ export function ThumbnailUploader({
       <input
         ref={inputRef}
         type="file"
-        accept={ALLOWED_TYPES.join(",")}
+        accept={ALLOWED_IMAGE_ACCEPT}
         className="hidden"
         onChange={(e) => {
           const file = e.target.files?.[0]
@@ -104,7 +62,7 @@ export function ThumbnailUploader({
         <button
           type="button"
           disabled={uploading}
-          onClick={() => inputRef.current?.click()}
+          onClick={openPicker}
           className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-border bg-background px-2.5 text-xs font-medium shadow-xs transition hover:bg-accent disabled:opacity-60"
         >
           {uploading ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : null}

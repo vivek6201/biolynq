@@ -1,6 +1,7 @@
 "use client"
 
 import * as React from "react"
+import dynamic from "next/dynamic"
 import Link from "next/link"
 import type { LinkAnalyticsTargetType } from "@workspace/api-client"
 import {
@@ -15,12 +16,22 @@ import {
 import { SpotlightCard } from "@/components/motion/primitives"
 import { Skeleton, Switch } from "@/components/ui/primitives"
 import { BreakdownCard } from "@/features/analytics/components/breakdown-card"
-import { ClickTrendChart } from "@/features/analytics/components/click-trend-chart"
 import { KpiCard } from "@/features/dashboard/components/kpi-card"
 import { useBioLinks, useLinkAnalytics, useShortLinks } from "@/hooks/use-biolynq-data"
 import { useCopyToClipboard } from "@/hooks/use-copy"
 import { buildPublicShortUrl } from "@/lib/api"
 import { cn } from "@workspace/ui/lib/utils"
+
+const ClickTrendChart = dynamic(
+  () =>
+    import("@/features/analytics/components/click-trend-chart").then(
+      (m) => m.ClickTrendChart,
+    ),
+  {
+    ssr: false,
+    loading: () => <Skeleton className="h-64 w-full" />,
+  },
+)
 
 function isoDaysAgo(days: number) {
   const d = new Date()

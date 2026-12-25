@@ -1,7 +1,21 @@
 "use client"
 
 import * as React from "react"
-import { AnimatePresence, motion } from "motion/react"
+import { Button } from "@workspace/ui/components/button"
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+} from "@workspace/ui/components/dialog"
+import { Label } from "@workspace/ui/components/label"
+import {
+  Tabs,
+  TabsContent,
+  TabsList,
+  TabsTrigger,
+} from "@workspace/ui/components/tabs"
+import { motion } from "motion/react"
 import { QRCodeCanvas } from "qrcode.react"
 import {
   Check,
@@ -14,9 +28,9 @@ import {
   QrCode,
   Send,
   Share2,
-  X,
 } from "lucide-react"
 
+import { useCopyToClipboard } from "@/hooks/use-copy"
 import { cn } from "@workspace/ui/lib/utils"
 
 interface SharePlatform {
@@ -157,8 +171,7 @@ export function ShareProfileModal({
   avatarUrl?: string
   initials: string
 }) {
-  const [copied, setCopied] = React.useState(false)
-  const [tab, setTab] = React.useState<"share" | "qr">("share")
+  const { copied, copy } = useCopyToClipboard("Profile link copied!")
   const [shareUrl, setShareUrl] = React.useState("")
   const [canNativeShare, setCanNativeShare] = React.useState(false)
   const qrCanvasRef = React.useRef<HTMLDivElement>(null)
@@ -178,26 +191,11 @@ export function ShareProfileModal({
     setCanNativeShare(typeof navigator.share === "function")
   }, [open])
 
-  React.useEffect(() => {
-    if (!open) return
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose()
-    }
-    window.addEventListener("keydown", onKeyDown)
-    return () => window.removeEventListener("keydown", onKeyDown)
-  }, [open, onClose])
-
   const shareText = `Check out ${displayName || `@${username}`} on BioLynq`
 
   async function handleCopy() {
     if (!shareUrl) return
-    try {
-      await navigator.clipboard.writeText(shareUrl)
-      setCopied(true)
-      setTimeout(() => setCopied(false), 1800)
-    } catch {
-      // Ignore clipboard failures in restricted contexts
-    }
+    await copy(shareUrl)
   }
 
   async function handleNativeShare() {
@@ -210,210 +208,166 @@ export function ShareProfileModal({
   }
 
   return (
-    <AnimatePresence>
-      {open ? (
-        <div
-          className="fixed inset-0 z-50 flex items-end justify-center p-4 sm:items-center"
-          role="dialog"
-          aria-modal="true"
-          aria-label="Share profile"
-        >
-          {/* Backdrop */}
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 0.2 }}
-            onClick={onClose}
-            className="absolute inset-0 bg-black/55 backdrop-blur-sm"
-          />
+    <Dialog
+      open={open}
+      onOpenChange={(next) => {
+        if (!next) onClose()
+      }}
+    >
+      <DialogContent className="sm:max-w-md">
+        <DialogHeader className="pr-8">
+          <DialogTitle>Share BioLynq</DialogTitle>
+        </DialogHeader>
 
-          {/* Modal Card */}
-          <motion.div
-            initial={{ opacity: 0, y: 24, scale: 0.96 }}
-            animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: 16, scale: 0.96 }}
-            transition={{ type: "spring", stiffness: 320, damping: 26 }}
-            className="relative z-10 w-full max-w-md overflow-hidden rounded-3xl border border-zinc-200/80 bg-white p-6 text-zinc-950 shadow-2xl dark:border-white/12 dark:bg-zinc-950 dark:text-white"
-          >
-            {/* Header */}
-            <div className="flex items-center justify-between">
-              <h2 className="text-base font-semibold tracking-tight">
-                Share BioLynq
-              </h2>
-              <button
-                type="button"
-                onClick={onClose}
-                aria-label="Close share modal"
-                className="flex h-8 w-8 items-center justify-center rounded-full border border-zinc-200 text-zinc-500 transition hover:bg-zinc-100 hover:text-zinc-900 dark:border-white/12 dark:text-zinc-400 dark:hover:bg-white/10 dark:hover:text-white"
-              >
-                <X className="h-4 w-4" />
-              </button>
+        {/* Profile Preview Card */}
+        <div className="flex items-center gap-3.5 rounded-2xl border border-border/80 bg-muted/40 p-3.5">
+          {avatarUrl ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img
+              src={avatarUrl}
+              alt={displayName || username}
+              className="h-12 w-12 shrink-0 rounded-full object-cover ring-2 ring-background"
+            />
+          ) : (
+            <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-linear-to-br from-indigo-500 via-violet-500 to-fuchsia-500 text-sm font-bold text-white ring-2 ring-background">
+              {initials}
             </div>
+          )}
+          <div className="min-w-0">
+            <p className="truncate text-sm font-semibold">
+              {displayName || username}
+            </p>
+            <p className="truncate text-xs text-muted-foreground">
+              @{username}
+            </p>
+          </div>
+        </div>
 
-            {/* Profile Preview Card */}
-            <div className="mt-4 flex items-center gap-3.5 rounded-2xl border border-zinc-200/80 bg-zinc-50 p-3.5 dark:border-white/10 dark:bg-white/[0.04]">
-              {avatarUrl ? (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img
-                  src={avatarUrl}
-                  alt={displayName || username}
-                  className="h-12 w-12 shrink-0 rounded-full object-cover ring-2 ring-white dark:ring-white/20"
-                />
-              ) : (
-                <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-linear-to-br from-indigo-500 via-violet-500 to-fuchsia-500 text-sm font-bold text-white ring-2 ring-white dark:ring-white/20">
-                  {initials}
-                </div>
-              )}
-              <div className="min-w-0">
-                <p className="truncate text-sm font-semibold">
-                  {displayName || username}
-                </p>
-                <p className="truncate text-xs text-zinc-500 dark:text-zinc-400">
-                  @{username}
-                </p>
-              </div>
+        {/* Share / QR Tabs */}
+        <Tabs defaultValue="share" className="gap-4">
+          <TabsList className="grid w-full grid-cols-2">
+            <TabsTrigger value="share">
+              <Share2 />
+              <span>Share link</span>
+            </TabsTrigger>
+            <TabsTrigger value="qr">
+              <QrCode />
+              <span>QR code</span>
+            </TabsTrigger>
+          </TabsList>
+
+          <TabsContent value="qr" className="flex flex-col items-center pt-1 text-center">
+            <div
+              ref={qrCanvasRef}
+              className="rounded-2xl border border-zinc-200 bg-white p-4 shadow-sm"
+            >
+              <QRCodeCanvas
+                value={shareUrl || `https://biolynq.app/${username}`}
+                size={188}
+                level="M"
+                fgColor="#09090b"
+                bgColor="#ffffff"
+              />
             </div>
+            <p className="mt-3 text-xs text-muted-foreground">
+              Scan to open{" "}
+              <span className="font-medium text-foreground">@{username}</span>
+            </p>
+            <Button
+              type="button"
+              onClick={handleDownloadQr}
+              className="mt-4 h-10 w-full rounded-xl text-xs font-semibold"
+            >
+              <Download className="h-3.5 w-3.5" />
+              <span>Download QR code (PNG)</span>
+            </Button>
+          </TabsContent>
 
-            {/* Segmented Share / QR Tab */}
-            <div className="mt-4 grid grid-cols-2 rounded-xl border border-zinc-200 bg-zinc-100/80 p-1 dark:border-white/10 dark:bg-white/[0.04]">
-              {(
-                [
-                  { id: "share", label: "Share link", icon: Share2 },
-                  { id: "qr", label: "QR code", icon: QrCode },
-                ] as const
-              ).map(({ id, label, icon: Icon }) => (
-                <button
-                  key={id}
+          <TabsContent value="share" className="space-y-4">
+            {/* Copy Link Bar */}
+            <div>
+              <Label className="mb-1.5 block text-xs text-muted-foreground">
+                Copy profile link
+              </Label>
+              <div className="flex items-center gap-2 rounded-2xl border border-border bg-muted/40 p-1.5 pl-3">
+                <Link2 className="h-4 w-4 shrink-0 text-muted-foreground" />
+                <span className="min-w-0 flex-1 truncate font-mono text-xs text-foreground/80">
+                  {shareUrl || `/${username}`}
+                </span>
+                <Button
                   type="button"
-                  onClick={() => setTab(id)}
+                  size="sm"
+                  onClick={handleCopy}
                   className={cn(
-                    "inline-flex items-center justify-center gap-1.5 rounded-lg py-1.5 text-xs font-medium transition",
-                    tab === id
-                      ? "bg-white text-zinc-950 shadow-xs dark:bg-zinc-800 dark:text-white"
-                      : "text-zinc-500 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-white",
+                    "h-8 shrink-0 rounded-xl px-3 text-xs",
+                    copied && "bg-emerald-600 text-white hover:bg-emerald-600/90",
                   )}
                 >
-                  <Icon className="h-3.5 w-3.5" />
-                  <span>{label}</span>
-                </button>
-              ))}
+                  {copied ? (
+                    <>
+                      <Check className="h-3.5 w-3.5" />
+                      <span>Copied</span>
+                    </>
+                  ) : (
+                    <>
+                      <Copy className="h-3.5 w-3.5" />
+                      <span>Copy</span>
+                    </>
+                  )}
+                </Button>
+              </div>
             </div>
 
-            {tab === "qr" ? (
-              <div className="mt-5 flex flex-col items-center text-center">
-                <div
-                  ref={qrCanvasRef}
-                  className="rounded-2xl border border-zinc-200 bg-white p-4 shadow-sm"
-                >
-                  <QRCodeCanvas
-                    value={shareUrl || `https://biolynq.app/${username}`}
-                    size={188}
-                    level="M"
-                    fgColor="#09090b"
-                    bgColor="#ffffff"
-                  />
-                </div>
-                <p className="mt-3 text-xs text-zinc-500 dark:text-zinc-400">
-                  Scan to open <span className="font-medium text-zinc-900 dark:text-white">@{username}</span>
-                </p>
-                <button
-                  type="button"
-                  onClick={handleDownloadQr}
-                  className="mt-4 inline-flex h-10 w-full items-center justify-center gap-2 rounded-xl bg-zinc-950 text-xs font-semibold text-white transition hover:bg-zinc-800 dark:bg-white dark:text-zinc-950 dark:hover:bg-zinc-200"
-                >
-                  <Download className="h-3.5 w-3.5" />
-                  <span>Download QR code (PNG)</span>
-                </button>
-              </div>
-            ) : (
-              <>
-                {/* Copy Link Bar */}
-                <div className="mt-4">
-                  <label className="mb-1.5 block text-xs font-medium text-zinc-500 dark:text-zinc-400">
-                    Copy profile link
-                  </label>
-                  <div className="flex items-center gap-2 rounded-2xl border border-zinc-200 bg-zinc-50 p-1.5 pl-3 dark:border-white/12 dark:bg-white/[0.04]">
-                    <Link2 className="h-4 w-4 shrink-0 text-zinc-400" />
-                    <span className="min-w-0 flex-1 truncate font-mono text-xs text-zinc-700 dark:text-zinc-300">
-                      {shareUrl || `/${username}`}
-                    </span>
-                    <button
-                      type="button"
-                      onClick={handleCopy}
+            {/* Social Handles Grid */}
+            <div>
+              <p className="mb-2.5 text-xs font-medium text-muted-foreground">
+                Share on social
+              </p>
+              <div className="grid grid-cols-3 gap-2.5">
+                {SHARE_PLATFORMS.map((platform) => (
+                  <motion.a
+                    key={platform.id}
+                    href={platform.buildUrl(
+                      shareUrl || `/${username}`,
+                      shareText,
+                    )}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    whileHover={{ y: -2 }}
+                    whileTap={{ scale: 0.96 }}
+                    className="flex flex-col items-center gap-1.5 rounded-2xl border border-border/70 bg-muted/30 px-2 py-3 text-center transition hover:border-border hover:bg-muted/70"
+                  >
+                    <span
                       className={cn(
-                        "inline-flex h-8 shrink-0 items-center gap-1.5 rounded-xl px-3 text-xs font-medium transition",
-                        copied
-                          ? "bg-emerald-600 text-white"
-                          : "bg-zinc-950 text-white hover:bg-zinc-800 dark:bg-white dark:text-zinc-950 dark:hover:bg-zinc-200",
+                        "flex h-9 w-9 items-center justify-center rounded-xl border",
+                        platform.colorClass,
                       )}
                     >
-                      {copied ? (
-                        <>
-                          <Check className="h-3.5 w-3.5" />
-                          <span>Copied</span>
-                        </>
-                      ) : (
-                        <>
-                          <Copy className="h-3.5 w-3.5" />
-                          <span>Copy</span>
-                        </>
-                      )}
-                    </button>
-                  </div>
-                </div>
+                      {platform.icon}
+                    </span>
+                    <span className="text-[11px] font-medium text-foreground/80">
+                      {platform.name}
+                    </span>
+                  </motion.a>
+                ))}
+              </div>
+            </div>
 
-                {/* Social Handles Grid */}
-                <div className="mt-5">
-                  <p className="mb-2.5 text-xs font-medium text-zinc-500 dark:text-zinc-400">
-                    Share on social
-                  </p>
-                  <div className="grid grid-cols-3 gap-2.5">
-                    {SHARE_PLATFORMS.map((platform) => (
-                      <motion.a
-                        key={platform.id}
-                        href={platform.buildUrl(
-                          shareUrl || `/${username}`,
-                          shareText,
-                        )}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        whileHover={{ y: -2 }}
-                        whileTap={{ scale: 0.96 }}
-                        className="flex flex-col items-center gap-1.5 rounded-2xl border border-zinc-200/70 bg-zinc-50/70 px-2 py-3 text-center transition hover:border-zinc-300 hover:bg-zinc-100 dark:border-white/8 dark:bg-white/[0.03] dark:hover:border-white/20 dark:hover:bg-white/[0.07]"
-                      >
-                        <span
-                          className={cn(
-                            "flex h-9 w-9 items-center justify-center rounded-xl border",
-                            platform.colorClass,
-                          )}
-                        >
-                          {platform.icon}
-                        </span>
-                        <span className="text-[11px] font-medium text-zinc-700 dark:text-zinc-300">
-                          {platform.name}
-                        </span>
-                      </motion.a>
-                    ))}
-                  </div>
-                </div>
-
-                {/* Native Share Option */}
-                {canNativeShare ? (
-                  <button
-                    type="button"
-                    onClick={handleNativeShare}
-                    className="mt-4 inline-flex h-10 w-full items-center justify-center gap-2 rounded-xl border border-zinc-200 bg-zinc-50 text-xs font-medium text-zinc-900 transition hover:bg-zinc-100 dark:border-white/12 dark:bg-white/[0.05] dark:text-white dark:hover:bg-white/10"
-                  >
-                    <Share2 className="h-3.5 w-3.5" />
-                    <span>More share options</span>
-                  </button>
-                ) : null}
-              </>
-            )}
-          </motion.div>
-        </div>
-      ) : null}
-    </AnimatePresence>
+            {/* Native Share Option */}
+            {canNativeShare ? (
+              <Button
+                type="button"
+                variant="outline"
+                onClick={handleNativeShare}
+                className="h-10 w-full rounded-xl text-xs"
+              >
+                <Share2 className="h-3.5 w-3.5" />
+                <span>More share options</span>
+              </Button>
+            ) : null}
+          </TabsContent>
+        </Tabs>
+      </DialogContent>
+    </Dialog>
   )
 }

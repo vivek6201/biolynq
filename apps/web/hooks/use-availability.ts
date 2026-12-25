@@ -4,6 +4,17 @@ import * as React from "react"
 import useSWR from "swr"
 import { api } from "@/lib/api"
 
+function useDebouncedValue<T>(value: T, delayMs = 350): T {
+  const [debounced, setDebounced] = React.useState(value)
+
+  React.useEffect(() => {
+    const t = setTimeout(() => setDebounced(value), delayMs)
+    return () => clearTimeout(t)
+  }, [value, delayMs])
+
+  return debounced
+}
+
 /**
  * Debounces a username input and polls GET /v1/public/profiles/check-username via SWR.
  * Passing `currentUsername` marks the user's existing handle as unchanged/available.
@@ -13,12 +24,7 @@ export function useUsernameAvailability(
   currentUsername?: string,
 ) {
   const normalized = rawUsername.trim().toLowerCase()
-  const [debounced, setDebounced] = React.useState(normalized)
-
-  React.useEffect(() => {
-    const t = setTimeout(() => setDebounced(normalized), 350)
-    return () => clearTimeout(t)
-  }, [normalized])
+  const debounced = useDebouncedValue(normalized)
 
   const isUnchanged =
     Boolean(currentUsername) &&
@@ -35,7 +41,10 @@ export function useUsernameAvailability(
   )
 
   return {
-    checking: (normalized !== debounced && normalized.length >= 3) || isLoading || isValidating,
+    checking:
+      (normalized !== debounced && normalized.length >= 3) ||
+      isLoading ||
+      isValidating,
     isUnchanged,
     available: isUnchanged ? true : data?.available,
     reason: isUnchanged ? undefined : data?.reason,
@@ -47,12 +56,7 @@ export function useUsernameAvailability(
  */
 export function useAliasAvailability(rawAlias: string, enabled: boolean) {
   const normalized = rawAlias.trim()
-  const [debounced, setDebounced] = React.useState(normalized)
-
-  React.useEffect(() => {
-    const t = setTimeout(() => setDebounced(normalized), 350)
-    return () => clearTimeout(t)
-  }, [normalized])
+  const debounced = useDebouncedValue(normalized)
 
   const shouldFetch = enabled && debounced.length >= 3
 
@@ -66,7 +70,10 @@ export function useAliasAvailability(rawAlias: string, enabled: boolean) {
   )
 
   return {
-    checking: (enabled && normalized !== debounced && normalized.length >= 3) || isLoading || isValidating,
+    checking:
+      (enabled && normalized !== debounced && normalized.length >= 3) ||
+      isLoading ||
+      isValidating,
     available: data?.available,
     reason: data?.reason,
   }

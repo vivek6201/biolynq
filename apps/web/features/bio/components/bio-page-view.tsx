@@ -1,15 +1,23 @@
 "use client"
 
 import * as React from "react"
+import dynamic from "next/dynamic"
 import { motion } from "motion/react"
 import { ArrowUpRight, Pin, Share2 } from "lucide-react"
 
 import { BioBackdrop } from "@/features/bio/components/bio-backdrop"
 import { BioDecorations } from "@/features/bio/components/bio-decorations"
 import { BioJoinFooter } from "@/features/bio/components/bio-join-footer"
-import { ShareProfileModal } from "@/features/bio/components/share-profile-modal"
 import { resolveBioTheme } from "@/features/bio/themes"
 import { cn } from "@workspace/ui/lib/utils"
+
+const ShareProfileModal = dynamic(
+  () =>
+    import("@/features/bio/components/share-profile-modal").then(
+      (m) => m.ShareProfileModal,
+    ),
+  { ssr: false },
+)
 
 export interface PreviewLinkItem {
   id: string
@@ -266,6 +274,8 @@ export function BioPageView({
                       <img
                         src={link.thumbnail_url}
                         alt=""
+                        loading="lazy"
+                        decoding="async"
                         className={cn(
                           "shrink-0 object-cover ring-1 ring-black/10 dark:ring-white/15",
                           compact
@@ -346,7 +356,7 @@ export function BioPageView({
         />
       </div>
 
-      {!compact && interactive ? (
+      {!compact && interactive && shareOpen ? (
         <ShareProfileModal
           open={shareOpen}
           onClose={() => setShareOpen(false)}

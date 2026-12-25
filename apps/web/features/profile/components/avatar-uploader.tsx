@@ -1,22 +1,15 @@
 "use client"
 
 import * as React from "react"
-import {
-  ApiError,
-  type AllowedImageMime,
-} from "@workspace/api-client"
 import { Link2, Loader2, Trash2, UploadCloud } from "lucide-react"
-import { toast } from "sonner"
 
 import { Input } from "@/components/ui/primitives"
-import { api } from "@/lib/api"
+import {
+  ALLOWED_IMAGE_ACCEPT,
+  useImageUpload,
+} from "@/hooks/use-image-upload"
 import { cn } from "@workspace/ui/lib/utils"
 
-const ALLOWED_TYPES: AllowedImageMime[] = [
-  "image/jpeg",
-  "image/png",
-  "image/webp",
-]
 const MAX_AVATAR_BYTES = 2 * 1024 * 1024 // 2 MB
 
 export function AvatarUploader({
@@ -28,52 +21,15 @@ export function AvatarUploader({
   initials: string
   onChange: (nextUrl: string) => void
 }) {
-  const inputRef = React.useRef<HTMLInputElement>(null)
   const [dragging, setDragging] = React.useState(false)
-  const [uploading, setUploading] = React.useState(false)
   const [showUrlInput, setShowUrlInput] = React.useState(false)
-
-  async function handleFile(file: File) {
-    if (!ALLOWED_TYPES.includes(file.type as AllowedImageMime)) {
-      toast.error("Please choose a JPEG, PNG, or WebP image.")
-      return
-    }
-    if (file.size > MAX_AVATAR_BYTES) {
-      toast.error("Image must be 2 MB or smaller.")
-      return
-    }
-
-    setUploading(true)
-    try {
-      const presigned = await api.uploads.presign({
-        content_type: file.type as AllowedImageMime,
-        size_bytes: file.size,
-        purpose: "avatar",
-      })
-
-      const putRes = await fetch(presigned.upload_url, {
-        method: "PUT",
-        headers: { "Content-Type": presigned.content_type },
-        body: file,
-      })
-
-      if (!putRes.ok) {
-        throw new Error(`Upload failed (${putRes.status})`)
-      }
-
-      onChange(presigned.public_url)
-      toast.success("Avatar uploaded! Click Save changes to apply.")
-    } catch (err) {
-      toast.error(
-        err instanceof ApiError
-          ? err.message
-          : "Could not upload image. Make sure local storage is running.",
-      )
-    } finally {
-      setUploading(false)
-      if (inputRef.current) inputRef.current.value = ""
-    }
-  }
+  const { inputRef, uploading, handleFile, openPicker } = useImageUpload({
+    purpose: "avatar",
+    maxBytes: MAX_AVATAR_BYTES,
+    label: "Image",
+    successMessage: "Avatar uploaded! Click Save changes to apply.",
+    onUploaded: onChange,
+  })
 
   return (
     <div className="space-y-3">
@@ -123,7 +79,7 @@ export function AvatarUploader({
           <input
             ref={inputRef}
             type="file"
-            accept={ALLOWED_TYPES.join(",")}
+            accept={ALLOWED_IMAGE_ACCEPT}
             className="hidden"
             onChange={(e) => {
               const file = e.target.files?.[0]
@@ -133,7 +89,7 @@ export function AvatarUploader({
           <button
             type="button"
             disabled={uploading}
-            onClick={() => inputRef.current?.click()}
+            onClick={openPicker}
             className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-border bg-background px-3 text-xs font-medium shadow-xs transition hover:bg-accent disabled:opacity-60"
           >
             {uploading ? (

@@ -15,6 +15,8 @@ const SAMPLE_CARDS = [
   { name: "Leo Park", handle: "@leopark", initials: "LP" },
 ]
 
+const CARD_STRIDE = 292 // w-68 (272px) + gap-5 (20px)
+
 export function ThemeCarousel() {
   const scrollerRef = React.useRef<HTMLDivElement>(null)
   const [paused, setPaused] = React.useState(false)
@@ -23,8 +25,7 @@ export function ThemeCarousel() {
   const scrollByCard = React.useCallback((direction: 1 | -1) => {
     const el = scrollerRef.current
     if (!el) return
-    const cardWidth = 284
-    const nextLeft = el.scrollLeft + direction * cardWidth
+    const nextLeft = el.scrollLeft + direction * CARD_STRIDE
     if (direction === 1 && nextLeft + el.clientWidth >= el.scrollWidth - 8) {
       el.scrollTo({ left: 0, behavior: "smooth" })
       setActiveIndex(0)
@@ -61,14 +62,14 @@ export function ThemeCarousel() {
               onClick={() => {
                 const el = scrollerRef.current
                 if (!el) return
-                el.scrollTo({ left: idx * 284, behavior: "smooth" })
+                el.scrollTo({ left: idx * CARD_STRIDE, behavior: "smooth" })
                 setActiveIndex(idx)
               }}
               className={cn(
                 "h-1.5 rounded-full transition-all",
                 activeIndex % 6 === idx
                   ? "w-7 bg-foreground"
-                  : "w-1.5 bg-foreground/20 hover:bg-foreground/40",
+                  : "w-1.5 bg-foreground/20 hover:bg-foreground/40"
               )}
             />
           ))}
@@ -96,7 +97,7 @@ export function ThemeCarousel() {
       {/* Horizontal Carousel */}
       <div
         ref={scrollerRef}
-        className="flex snap-x snap-mandatory gap-5 overflow-x-auto pb-4 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+        className="scrollbar-none flex snap-x snap-mandatory gap-5 overflow-x-auto pb-4 [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden"
       >
         {BIO_THEME_LIST.map((theme, idx) => {
           const sample = SAMPLE_CARDS[idx % SAMPLE_CARDS.length]!
@@ -111,7 +112,7 @@ export function ThemeCarousel() {
               className={cn(
                 "relative flex h-96 w-68 shrink-0 snap-start flex-col items-center overflow-hidden rounded-4xl border p-5 text-center shadow-lg transition-shadow hover:shadow-xl",
                 theme.pageClass,
-                theme.isDark ? "border-white/12" : "border-black/10",
+                theme.isDark ? "border-white/12" : "border-black/10"
               )}
             >
               <BioDecorations theme={theme} compact />
@@ -120,7 +121,7 @@ export function ThemeCarousel() {
                 <span
                   className={cn(
                     "mb-4 rounded-full px-2.5 py-0.5 text-[10px] font-medium",
-                    theme.badgeClass,
+                    theme.badgeClass
                   )}
                 >
                   {theme.name}
@@ -129,7 +130,7 @@ export function ThemeCarousel() {
                 <div
                   className={cn(
                     "flex h-12 w-12 items-center justify-center rounded-full bg-linear-to-br from-indigo-500 via-violet-500 to-fuchsia-500 text-sm font-bold text-white",
-                    theme.avatarRingClass,
+                    theme.avatarRingClass
                   )}
                 >
                   {sample.initials}
@@ -140,7 +141,7 @@ export function ThemeCarousel() {
                 <p
                   className={cn(
                     "mt-0.5 text-[10px] font-medium tracking-wider opacity-75",
-                    theme.subtitleClass,
+                    theme.subtitleClass
                   )}
                 >
                   {sample.handle}
@@ -150,7 +151,7 @@ export function ThemeCarousel() {
                   className={cn(
                     "mt-2 inline-flex items-center gap-1 px-2 py-0.5 text-[10px] font-medium",
                     theme.badgeShapeClass,
-                    theme.badgeClass,
+                    theme.badgeClass
                   )}
                 >
                   <Pin className="h-2.5 w-2.5" />
@@ -165,24 +166,26 @@ export function ThemeCarousel() {
                         className={cn(
                           "flex items-center justify-between px-3.5 py-2.5 text-[11px] font-medium",
                           theme.linkRadiusClass,
-                          theme.linkClass,
+                          theme.linkClass
                         )}
                       >
                         <span className="truncate">{label}</span>
                         <span
                           className={cn(
                             "flex h-5 w-5 shrink-0 items-center justify-center",
-                            theme.linkIconClass,
+                            theme.linkIconClass
                           )}
                         >
                           <ArrowUpRight className="h-3 w-3" />
                         </span>
                       </div>
-                    ),
+                    )
                   )}
                 </div>
 
-                <p className={cn("mt-auto pt-4 text-[10px]", theme.footerClass)}>
+                <p
+                  className={cn("mt-auto pt-4 text-[10px]", theme.footerClass)}
+                >
                   {theme.tagline}
                 </p>
               </div>

@@ -1,5 +1,6 @@
 "use client"
 
+import dynamic from "next/dynamic"
 import Link from "next/link"
 import {
   ArrowRight,
@@ -11,11 +12,21 @@ import {
   Users,
 } from "lucide-react"
 
-import { ClickTrendChart } from "@/features/analytics/components/click-trend-chart"
 import { KpiCard } from "@/features/dashboard/components/kpi-card"
 import { BlurFade, SpotlightCard } from "@/components/motion/primitives"
-import { Badge } from "@/components/ui/primitives"
+import { Badge, Skeleton } from "@/components/ui/primitives"
 import { useBioLinks, useOwnerAnalytics } from "@/hooks/use-biolynq-data"
+
+const ClickTrendChart = dynamic(
+  () =>
+    import("@/features/analytics/components/click-trend-chart").then(
+      (m) => m.ClickTrendChart,
+    ),
+  {
+    ssr: false,
+    loading: () => <Skeleton className="h-64 w-full" />,
+  },
+)
 
 export function OverviewClient() {
   const { data: overview, isLoading } = useOwnerAnalytics({
