@@ -10,6 +10,7 @@ import {
   LayoutDashboard,
   Link2,
   LogOut,
+  MailWarning,
   Palette,
   Scissors,
   Settings,
@@ -184,6 +185,23 @@ export function DashboardShell({
         </nav>
 
         <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-8 sm:px-8">
+          {!user.email_verified ? (
+            <div className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-xs text-amber-900 dark:text-amber-200">
+              <div className="flex items-center gap-2.5">
+                <MailWarning className="h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400" />
+                <span>
+                  Please verify <span className="font-semibold">{user.email}</span>{" "}
+                  to secure your BioLynq account.
+                </span>
+              </div>
+              <Link
+                href="/verify-email"
+                className="inline-flex h-7 shrink-0 items-center rounded-lg bg-amber-600 px-3 text-xs font-semibold text-white transition hover:bg-amber-700"
+              >
+                Verify now
+              </Link>
+            </div>
+          ) : null}
           {children}
         </main>
       </div>
