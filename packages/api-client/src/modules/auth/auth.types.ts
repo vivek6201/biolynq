@@ -31,3 +31,25 @@ export interface LoginInput {
   email: string;
   password: string;
 }
+
+export interface UserSession {
+  id: string;
+  device_id: string;
+  device_name: string;
+  ip_address: string;
+  user_agent: string;
+  last_login: string;
+  last_seen_at: string;
+  expires_at: string;
+  is_current: boolean;
+}
+
+export interface ChangePasswordInput {
+  current_password: string;
+  new_password: string;
+}
+
+export interface ChangePasswordResponse {
+  changed: boolean;
+  revoked_other_sessions: number;
+}

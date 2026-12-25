@@ -1,9 +1,12 @@
 import type { HttpClient } from "../../core/client";
 import type {
   AuthSessionResponse,
+  ChangePasswordInput,
+  ChangePasswordResponse,
   LoginInput,
   RegisterInput,
   UserPrincipal,
+  UserSession,
 } from "./auth.types";
 
 export function createAuthModule(http: HttpClient) {
@@ -28,5 +31,19 @@ export function createAuthModule(http: HttpClient) {
 
     me: (signal?: AbortSignal) =>
       http.get<UserPrincipal>("/v1/auth/me", { signal }),
+
+    listSessions: (signal?: AbortSignal) =>
+      http.get<UserSession[]>("/v1/auth/sessions", { signal }),
+
+    revokeSession: (id: string, signal?: AbortSignal) =>
+      http.delete<{ revoked: boolean; session_id: string }>(
+        `/v1/auth/sessions/${encodeURIComponent(id)}`,
+        { signal },
+      ),
+
+    changePassword: (input: ChangePasswordInput, signal?: AbortSignal) =>
+      http.post<ChangePasswordResponse>("/v1/auth/change-password", input, {
+        signal,
+      }),
   };
 }

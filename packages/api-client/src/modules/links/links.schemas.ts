@@ -31,3 +31,22 @@ export const createBioLinkSchema = z
     }
   });
 export type CreateBioLinkFormValues = z.infer<typeof createBioLinkSchema>;
+
+export const updateBioLinkSchema = z.object({
+  title: z
+    .string()
+    .trim()
+    .min(1, "Title is required")
+    .max(160, "Max 160 characters"),
+  url: safeHttpUrl,
+  thumbnail_url: z
+    .string()
+    .trim()
+    .max(2048, "URL is too long")
+    .refine(
+      (val) => val === "" || safeHttpUrl.safeParse(val).success,
+      "Thumbnail URL must be a valid http or https URL",
+    ),
+  is_pinned: z.boolean(),
+});
+export type UpdateBioLinkFormValues = z.infer<typeof updateBioLinkSchema>;
