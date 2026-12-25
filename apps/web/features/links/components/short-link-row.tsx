@@ -2,7 +2,7 @@
 
 import Link from "next/link"
 import type { BioLink, ShortLink } from "@workspace/api-client"
-import { BarChart3, Copy, ExternalLink, Link2, Trash2 } from "lucide-react"
+import { BarChart3, Copy, ExternalLink, Link2, Pencil, Trash2 } from "lucide-react"
 
 import { SpotlightCard } from "@/components/motion/primitives"
 import { Badge, Switch } from "@/components/ui/primitives"
@@ -12,11 +12,13 @@ import { buildPublicShortUrl } from "@/lib/api"
 export function ShortLinkRow({
   link,
   linkedBioLink,
+  onEdit,
   onToggleActive,
   onDelete,
 }: {
   link: ShortLink
   linkedBioLink?: BioLink
+  onEdit: (link: ShortLink) => void
   onToggleActive: (link: ShortLink) => void
   onDelete: (id: string) => void
 }) {
@@ -75,6 +77,15 @@ export function ShortLinkRow({
         >
           <ExternalLink className="h-3.5 w-3.5" />
         </a>
+        <button
+          type="button"
+          onClick={() => onEdit(link)}
+          title="Edit short link"
+          aria-label={`Edit ${link.code}`}
+          className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-border/70 text-muted-foreground transition hover:bg-accent hover:text-foreground"
+        >
+          <Pencil className="h-3.5 w-3.5" />
+        </button>
         <Switch
           checked={link.is_active}
           onCheckedChange={() => onToggleActive(link)}

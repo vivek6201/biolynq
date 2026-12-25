@@ -114,6 +114,19 @@ export function useShortLinkActions() {
     return created
   }
 
+  async function updateShortLink(
+    id: string,
+    input: Parameters<typeof api.shortener.update>[1],
+  ) {
+    const updated = await api.shortener.update(id, input)
+    await mutate(
+      links.map((x) => (x.id === id ? updated : x)),
+      { revalidate: false },
+    )
+    toast.success(`Short link /s/${updated.code} updated!`)
+    return updated
+  }
+
   async function toggleActive(sl: ShortLink) {
     try {
       const updated = await api.shortener.update(sl.id, {
@@ -145,6 +158,7 @@ export function useShortLinkActions() {
     links,
     isLoading,
     createShortLink,
+    updateShortLink,
     toggleActive,
     removeShortLink,
   }

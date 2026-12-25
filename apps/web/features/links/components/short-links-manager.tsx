@@ -1,16 +1,27 @@
 "use client"
 
+import * as React from "react"
+import dynamic from "next/dynamic"
 import { zodResolver } from "@hookform/resolvers/zod"
 import {
   ApiError,
   createShortLinkSchema,
   type CreateShortLinkFormValues,
+  type ShortLink,
 } from "@workspace/api-client"
 import { Loader2, Plus, Scissors } from "lucide-react"
 import { useForm, useWatch } from "react-hook-form"
 import { toast } from "sonner"
 
 import { ShortLinkRow } from "@/features/links/components/short-link-row"
+
+const EditShortLinkModal = dynamic(
+  () =>
+    import("@/features/links/components/edit-short-link-modal").then(
+      (m) => m.EditShortLinkModal,
+    ),
+  { ssr: false },
+)
 import { BlurFade, SpotlightCard } from "@/components/motion/primitives"
 import { AvailabilityStatus } from "@/components/shared/availability-status"
 import {
@@ -27,9 +38,16 @@ import { useBioLinks } from "@/hooks/use-biolynq-data"
 import { useShortLinkActions } from "@/features/links/hooks/use-link-actions"
 
 export function ShortLinksManager() {
-  const { links, isLoading, createShortLink, toggleActive, removeShortLink } =
-    useShortLinkActions()
+  const {
+    links,
+    isLoading,
+    createShortLink,
+    updateShortLink,
+    toggleActive,
+    removeShortLink,
+  } = useShortLinkActions()
   const { data: bioLinks = [] } = useBioLinks()
+  const [editingLink, setEditingLink] = React.useState<ShortLink | null>(null)
 
   const form = useForm<CreateShortLinkFormValues>({
     resolver: zodResolver(createShortLinkSchema),
@@ -66,7 +84,7 @@ export function ShortLinksManager() {
           <Form {...form}>
             <form
               onSubmit={form.handleSubmit(onSubmit)}
-              className="grid items-start gap-4 sm:grid-cols-12"
+              className="grid items-start gap-5 sm:grid-cols-12"
             >
               <FormField
                 control={form.control}
@@ -148,6 +166,7 @@ export function ShortLinksManager() {
                 key={sl.id}
                 link={sl}
                 linkedBioLink={linkedBio}
+                onEdit={setEditingLink}
                 onToggleActive={toggleActive}
                 onDelete={removeShortLink}
               />
@@ -155,6 +174,14 @@ export function ShortLinksManager() {
           })
         )}
       </div>
+
+      {editingLink ? (
+        <EditShortLinkModal
+          link={editingLink}
+          onClose={() => setEditingLink(null)}
+          onSave={updateShortLink}
+        />
+      ) : null}
     </div>
   )
 }

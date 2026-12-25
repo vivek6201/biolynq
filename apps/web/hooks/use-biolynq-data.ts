@@ -40,6 +40,21 @@ export function useOwnerAnalytics(params?: AnalyticsQueryParams) {
   })
 }
 
+export function useProfileAnalytics(params?: AnalyticsQueryParams) {
+  const key = [
+    "profile-analytics",
+    params?.from ?? "",
+    params?.to ?? "",
+    params?.include_bots ? "1" : "0",
+    params?.limit ?? 8,
+  ] as const
+
+  return useSWR(key, () => api.analytics.profileStats(params), {
+    revalidateOnFocus: true,
+    keepPreviousData: true,
+  })
+}
+
 export function useLinkAnalytics(
   targetType: LinkAnalyticsTargetType,
   id: string,
