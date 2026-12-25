@@ -8,6 +8,7 @@ import {
   BarChart3,
   Copy,
   ExternalLink,
+  Pencil,
   Pin,
   Trash2,
 } from "lucide-react"
@@ -24,6 +25,7 @@ export function BioLinkRow({
   index,
   total,
   onMove,
+  onEdit,
   onTogglePin,
   onToggleActive,
   onDelete,
@@ -32,6 +34,7 @@ export function BioLinkRow({
   index: number
   total: number
   onMove: (index: number, direction: -1 | 1) => void
+  onEdit: (link: BioLink) => void
   onTogglePin: (link: BioLink) => void
   onToggleActive: (link: BioLink) => void
   onDelete: (id: string) => void
@@ -108,6 +111,14 @@ export function BioLinkRow({
           >
             <BarChart3 className="h-3.5 w-3.5" />
           </Link>
+          <button
+            type="button"
+            onClick={() => onEdit(link)}
+            title="Edit link"
+            className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-border/70 text-muted-foreground transition hover:bg-accent hover:text-foreground"
+          >
+            <Pencil className="h-3.5 w-3.5" />
+          </button>
           <button
             type="button"
             onClick={() => onTogglePin(link)}

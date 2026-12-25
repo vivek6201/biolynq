@@ -3,7 +3,7 @@
 import * as React from "react"
 import { Eye, EyeOff } from "lucide-react"
 
-import { Input } from "@/components/ui/primitives"
+import { Input } from "@workspace/ui/components/input"
 import { cn } from "@workspace/ui/lib/utils"
 
 export const PasswordInput = React.forwardRef<

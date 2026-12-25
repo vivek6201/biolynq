@@ -15,6 +15,19 @@ export function useBioLinkActions() {
     return created
   }
 
+  async function updateLink(
+    id: string,
+    input: Parameters<typeof api.links.update>[1],
+  ) {
+    const updated = await api.links.update(id, input)
+    const next = links
+      .map((l) => (l.id === id ? updated : l))
+      .sort((a, b) => Number(b.is_pinned) - Number(a.is_pinned))
+    await mutate(next, { revalidate: false })
+    toast.success("Link updated!")
+    return updated
+  }
+
   async function toggleActive(link: BioLink) {
     try {
       const updated = await api.links.update(link.id, {
@@ -81,6 +94,7 @@ export function useBioLinkActions() {
     links,
     isLoading,
     createLink,
+    updateLink,
     toggleActive,
     togglePinned,
     removeLink,

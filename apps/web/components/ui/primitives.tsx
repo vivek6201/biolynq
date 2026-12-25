@@ -1,108 +1,34 @@
+"use client"
+
 import * as React from "react"
-import { cn } from "@workspace/ui/lib/utils"
+import { Badge } from "@workspace/ui/components/badge"
+import { Input } from "@workspace/ui/components/input"
+import { Skeleton } from "@workspace/ui/components/skeleton"
+import { Switch as ShadcnSwitch } from "@workspace/ui/components/switch"
+import { Textarea } from "@workspace/ui/components/textarea"
 
-export const Input = React.forwardRef<
-  HTMLInputElement,
-  React.InputHTMLAttributes<HTMLInputElement>
->(({ className, ...props }, ref) => (
-  <input
-    ref={ref}
-    className={cn(
-      "h-10 w-full rounded-xl border border-input bg-background/80 px-3.5 text-sm text-foreground placeholder:text-muted-foreground/70 shadow-xs transition focus-visible:border-ring focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/25 disabled:cursor-not-allowed disabled:opacity-60",
-      className,
-    )}
-    {...props}
-  />
-))
-Input.displayName = "Input"
-
-export const Textarea = React.forwardRef<
-  HTMLTextAreaElement,
-  React.TextareaHTMLAttributes<HTMLTextAreaElement>
->(({ className, ...props }, ref) => (
-  <textarea
-    ref={ref}
-    className={cn(
-      "min-h-22 w-full resize-none rounded-xl border border-input bg-background/80 px-3.5 py-2.5 text-sm text-foreground placeholder:text-muted-foreground/70 shadow-xs transition focus-visible:border-ring focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/25 disabled:cursor-not-allowed disabled:opacity-60",
-      className,
-    )}
-    {...props}
-  />
-))
-Textarea.displayName = "Textarea"
-
-export function Badge({
-  children,
-  variant = "default",
-  className,
-}: {
-  children: React.ReactNode
-  variant?: "default" | "success" | "muted" | "danger"
-  className?: string
-}) {
-  const styles = {
-    default: "bg-indigo-500/10 text-indigo-600 dark:text-indigo-300 border-indigo-500/20",
-    success: "bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border-emerald-500/20",
-    muted: "bg-muted text-muted-foreground border-border",
-    danger: "bg-destructive/10 text-destructive border-destructive/20",
-  }[variant]
-
-  return (
-    <span
-      className={cn(
-        "inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[11px] font-medium",
-        styles,
-        className,
-      )}
-    >
-      {children}
-    </span>
-  )
-}
+export { Badge, Input, Skeleton, Textarea }
 
 export function Switch({
   checked,
   onCheckedChange,
   disabled,
   label,
+  className,
 }: {
   checked: boolean
   onCheckedChange: (next: boolean) => void
   disabled?: boolean
   label?: string
+  className?: string
 }) {
   return (
-    <button
-      type="button"
-      role="switch"
-      aria-checked={checked}
-      aria-label={label}
+    <ShadcnSwitch
+      checked={checked}
+      onCheckedChange={(next) => onCheckedChange(next)}
       disabled={disabled}
-      onClick={() => onCheckedChange(!checked)}
-      className={cn(
-        "relative inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full border transition-colors disabled:opacity-50",
-        checked
-          ? "border-indigo-500 bg-indigo-600"
-          : "border-border bg-muted",
-      )}
-    >
-      <span
-        className={cn(
-          "inline-block h-4 w-4 rounded-full bg-white shadow-sm transition-transform",
-          checked ? "translate-x-6" : "translate-x-1",
-        )}
-      />
-    </button>
-  )
-}
-
-export function Skeleton({ className }: { className?: string }) {
-  return (
-    <div
-      className={cn(
-        "animate-pulse rounded-xl bg-muted/80",
-        className,
-      )}
+      aria-label={label}
+      className={className}
     />
   )
 }

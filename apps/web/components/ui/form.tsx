@@ -9,6 +9,7 @@ import {
   type FieldPath,
   type FieldValues,
 } from "react-hook-form"
+import { Label } from "@workspace/ui/components/label"
 import { cn } from "@workspace/ui/lib/utils"
 
 const Form = FormProvider
@@ -71,10 +72,10 @@ function FormItem({
 function FormLabel({
   className,
   ...props
-}: React.LabelHTMLAttributes<HTMLLabelElement>) {
+}: React.ComponentProps<typeof Label>) {
   const { error, formItemId } = useFormField()
   return (
-    <label
+    <Label
       htmlFor={formItemId}
       className={cn(
         "text-xs font-medium leading-none text-foreground/90",

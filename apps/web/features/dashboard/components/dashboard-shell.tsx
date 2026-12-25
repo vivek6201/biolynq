@@ -12,6 +12,7 @@ import {
   LogOut,
   Palette,
   Scissors,
+  Settings,
 } from "lucide-react"
 import { motion } from "motion/react"
 import { toast } from "sonner"
@@ -27,6 +28,7 @@ const NAV_ITEMS = [
   { href: "/dashboard/short-links", label: "Short Links", icon: Scissors },
   { href: "/dashboard/profile", label: "Appearance", icon: Palette },
   { href: "/dashboard/analytics", label: "Analytics", icon: BarChart3 },
+  { href: "/dashboard/settings", label: "Settings", icon: Settings },
 ]
 
 export function DashboardShell({
