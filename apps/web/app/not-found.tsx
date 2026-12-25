@@ -1,6 +1,13 @@
+import type { Metadata } from "next"
 import Link from "next/link"
 import { BrandLogo } from "@/components/brand-logo"
 import { AuraBackground } from "@/components/motion/primitives"
+
+export const metadata: Metadata = {
+  title: "Page not found",
+  description: "This bio page doesn't exist or isn't published yet.",
+  robots: { index: false, follow: false },
+}
 
 export default function NotFound() {
   return (

@@ -1,4 +1,10 @@
+import type { Metadata } from "next"
 import { ProfileEditor } from "@/features/profile/components/profile-editor"
+
+export const metadata: Metadata = {
+  title: "Profile & Appearance",
+  description: "Customize your public bio page, photo, and theme.",
+}
 
 export default function ProfileAppearancePage() {
   return (

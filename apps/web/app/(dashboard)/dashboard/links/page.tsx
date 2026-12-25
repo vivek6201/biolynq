@@ -1,4 +1,10 @@
+import type { Metadata } from "next"
 import { LinksManager } from "@/features/links/components/links-manager"
+
+export const metadata: Metadata = {
+  title: "Bio Links",
+  description: "Add, pin, reorder, and upload thumbnails for your bio links.",
+}
 
 export default function BioLinksPage() {
   return (

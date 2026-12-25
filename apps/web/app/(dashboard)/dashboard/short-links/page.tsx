@@ -1,4 +1,10 @@
+import type { Metadata } from "next"
 import { ShortLinksManager } from "@/features/links/components/short-links-manager"
+
+export const metadata: Metadata = {
+  title: "Short Links",
+  description: "Create and manage tracked short URLs with custom aliases.",
+}
 
 export default function ShortLinksPage() {
   return (

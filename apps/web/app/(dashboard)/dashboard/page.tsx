@@ -1,6 +1,12 @@
+import type { Metadata } from "next"
 import Link from "next/link"
 import { Link2, Palette } from "lucide-react"
 import { OverviewClient } from "@/features/dashboard/components/overview-client"
+
+export const metadata: Metadata = {
+  title: "Overview",
+  description: "Your last 30 days of clicks, visitors, and link performance.",
+}
 
 export default function DashboardOverviewPage() {
   return (

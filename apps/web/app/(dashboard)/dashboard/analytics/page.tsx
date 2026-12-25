@@ -1,4 +1,10 @@
+import type { Metadata } from "next"
 import { AnalyticsClient } from "@/features/analytics/components/analytics-client"
+
+export const metadata: Metadata = {
+  title: "Analytics",
+  description: "Track clicks, devices, referrers, and campaigns across links.",
+}
 
 export default function AnalyticsPage() {
   return (
