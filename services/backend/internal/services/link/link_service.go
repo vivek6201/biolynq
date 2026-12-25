@@ -25,6 +25,7 @@ type CreateBioLinkInput struct {
 	URL            string          `json:"url" validate:"required,max=2048"`
 	Shorten        bool            `json:"shorten"`
 	Alias          string          `json:"alias" validate:"omitempty,min=3,max=32"`
+	IsPinned       bool            `json:"is_pinned"`
 	DeepLinkConfig json.RawMessage `json:"deep_link_config"`
 }
 
@@ -33,6 +34,7 @@ type UpdateBioLinkInput struct {
 	Title          *string         `json:"title" validate:"omitempty,min=1,max=160"`
 	URL            *string         `json:"url" validate:"omitempty,max=2048"`
 	IsActive       *bool           `json:"is_active"`
+	IsPinned       *bool           `json:"is_pinned"`
 	DeepLinkConfig json.RawMessage `json:"deep_link_config"`
 }
 
@@ -112,6 +114,7 @@ func (s *LinkService) CreateBioLink(ctx context.Context, userID uuid.UUID, in Cr
 		URL:            in.URL,
 		Position:       int(count),
 		IsActive:       true,
+		IsPinned:       in.IsPinned,
 		DeepLinkConfig: deepLink,
 	}
 
@@ -181,6 +184,9 @@ func (s *LinkService) UpdateBioLink(ctx context.Context, userID, linkID uuid.UUI
 	}
 	if in.IsActive != nil {
 		link.IsActive = *in.IsActive
+	}
+	if in.IsPinned != nil {
+		link.IsPinned = *in.IsPinned
 	}
 	if len(in.DeepLinkConfig) > 0 {
 		if !json.Valid(in.DeepLinkConfig) {

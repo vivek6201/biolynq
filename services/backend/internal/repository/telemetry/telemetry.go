@@ -106,6 +106,12 @@ func (r *gormRepo) SaveBatch(
 					UpdateColumn("click_count", gorm.Expr("click_count + ?", lr.TotalClicks)).Error; err != nil {
 					return err
 				}
+				// Also increment click_count on any bio link pointing to this short link.
+				if err := tx.Model(&models.BioLink{}).
+					Where("short_link_id = ?", lr.TargetID).
+					UpdateColumn("click_count", gorm.Expr("click_count + ?", lr.TotalClicks)).Error; err != nil {
+					return err
+				}
 			}
 		}
 

@@ -16,8 +16,15 @@ import (
 // ClientMeta extracts device and network metadata from an incoming Fiber request.
 func ClientMeta(c *fiber.Ctx) authsvc.ClientMeta {
 	did := strings.Clone(strings.TrimSpace(c.Cookies(middleware.DeviceCookieName)))
+	// Strip the ".<hmac-sig>" suffix from signed biolynq_did cookies so only the UUID (<=64 chars) is stored.
+	if id, _, hasSig := strings.Cut(did, "."); hasSig && id != "" {
+		did = id
+	}
 	if did == "" {
 		did = strings.Clone(strings.TrimSpace(c.Get("X-Device-ID")))
+	}
+	if len(did) > 64 {
+		did = did[:64]
 	}
 	return authsvc.ClientMeta{
 		DeviceID:   did,

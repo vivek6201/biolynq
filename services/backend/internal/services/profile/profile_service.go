@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"regexp"
 	"strings"
 	"time"
 
@@ -28,10 +29,19 @@ type UpdateProfileInput struct {
 	Username    *string         `json:"username" validate:"omitempty,username"`
 	DisplayName *string         `json:"display_name" validate:"omitempty,min=1,max=120"`
 	Bio         *string         `json:"bio" validate:"omitempty,max=500"`
-	AvatarURL   *string         `json:"avatar_url" validate:"omitempty,url,max=2048"`
+	AvatarURL   *string         `json:"avatar_url" validate:"omitempty,max=2048"`
 	ThemeConfig json.RawMessage `json:"theme_config"`
 	IsPublished *bool           `json:"is_published"`
 }
+
+// UsernameAvailability describes whether a profile username can be claimed.
+type UsernameAvailability struct {
+	Username  string `json:"username"`
+	Available bool   `json:"available"`
+	Reason    string `json:"reason,omitempty"`
+}
+
+var usernameRegex = regexp.MustCompile(`^[a-z0-9_-]{3,32}$`)
 
 // PublicBioLink is the public-facing projection of an active bio link.
 type PublicBioLink struct {
@@ -39,6 +49,7 @@ type PublicBioLink struct {
 	Title          string          `json:"title"`
 	URL            string          `json:"url"`
 	Position       int             `json:"position"`
+	IsPinned       bool            `json:"is_pinned"`
 	ShortCode      string          `json:"short_code,omitempty"`
 	DeepLinkConfig json.RawMessage `json:"deep_link_config,omitempty"`
 }
@@ -68,6 +79,34 @@ func NewProfileService(profiles profilerepo.Repository, cacheStore *cache.Cache)
 		profiles: profiles,
 		cache:    cacheStore,
 	}
+}
+
+// CheckUsernameAvailable validates username format and checks availability against the profiles table.
+func (s *ProfileService) CheckUsernameAvailable(ctx context.Context, rawUsername string) (*UsernameAvailability, error) {
+	username := strings.ToLower(strings.TrimSpace(rawUsername))
+	if !usernameRegex.MatchString(username) {
+		return &UsernameAvailability{
+			Username:  username,
+			Available: false,
+			Reason:    "username must be 3-32 lowercase letters, numbers, _ or -",
+		}, nil
+	}
+
+	exists, err := s.profiles.ExistsByUsername(ctx, username)
+	if err != nil {
+		return nil, err
+	}
+	if exists {
+		return &UsernameAvailability{
+			Username:  username,
+			Available: false,
+			Reason:    "username is already taken",
+		}, nil
+	}
+	return &UsernameAvailability{
+		Username:  username,
+		Available: true,
+	}, nil
 }
 
 // GetMyProfile returns the authenticated user's profile.
@@ -103,6 +142,12 @@ func (s *ProfileService) UpdateMyProfile(ctx context.Context, userID uuid.UUID, 
 
 	if errs := utils.ValidateStruct(&in); errs != nil {
 		return nil, fmt.Errorf("%w: %v", shared.ErrInvalidInput, errs)
+	}
+
+	if in.AvatarURL != nil && *in.AvatarURL != "" {
+		if err := shared.ValidateTargetURL(*in.AvatarURL); err != nil {
+			return nil, fmt.Errorf("%w: avatar_url must be a valid http or https URL", shared.ErrInvalidInput)
+		}
 	}
 
 	if len(in.ThemeConfig) > 0 && !json.Valid(in.ThemeConfig) {
@@ -232,6 +277,7 @@ func toPublicProfile(p *models.Profile) PublicProfile {
 			Title:          l.Title,
 			URL:            l.URL,
 			Position:       l.Position,
+			IsPinned:       l.IsPinned,
 			DeepLinkConfig: l.DeepLinkConfig,
 		}
 		if l.ShortLink != nil && l.ShortLink.IsActive {

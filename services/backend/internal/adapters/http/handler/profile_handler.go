@@ -63,6 +63,16 @@ func (h *ProfileHandler) UpdateMe(c *fiber.Ctx) error {
 	return utils.OK(c, profile)
 }
 
+// CheckUsername checks whether a profile username is valid and available in the DB.
+func (h *ProfileHandler) CheckUsername(c *fiber.Ctx) error {
+	username := c.Query("username")
+	avail, err := h.profiles.CheckUsernameAvailable(c.UserContext(), username)
+	if err != nil {
+		return mapProfileError(c, err)
+	}
+	return utils.OK(c, avail)
+}
+
 // GetPublic returns a published creator bio page by username.
 func (h *ProfileHandler) GetPublic(c *fiber.Ctx) error {
 	username := c.Params("username")

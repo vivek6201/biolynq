@@ -19,6 +19,7 @@ type BioLink struct {
 	URL            string          `gorm:"type:text;not null"`
 	Position       int             `gorm:"not null;default:0;index"`
 	IsActive       bool            `gorm:"not null;default:true;index"`
+	IsPinned       bool            `gorm:"not null;default:false;index"`
 	DeepLinkConfig json.RawMessage `gorm:"type:jsonb;not null;default:'{}'"`
 	ClickCount     int64           `gorm:"not null;default:0"`
 	CreatedAt      time.Time       `gorm:"type:timestamptz;not null"`
