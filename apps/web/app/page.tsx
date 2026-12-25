@@ -12,16 +12,17 @@ import {
 } from "lucide-react"
 
 import { BrandLogo } from "@/components/brand-logo"
-import { ClaimHandleBar } from "@/components/landing/claim-handle-bar"
-import { ThemeShowcase } from "@/components/landing/theme-showcase"
+import { ClaimHandleBar } from "@/features/landing/components/claim-handle-bar"
+import { LandingNavActions } from "@/features/landing/components/landing-nav-actions"
+import { ThemeShowcase } from "@/features/landing/components/theme-showcase"
 import { AuraBackground, SpotlightCard } from "@/components/motion/primitives"
 import { ThemeToggle } from "@/components/theme-toggle"
 
 const FEATURES = [
   {
     icon: Palette,
-    title: "6 Editorial Themes",
-    desc: "Switch between Midnight Glass, Sunset Glow, Alabaster Minimal, Emerald Mist, Cyber Neon, and Paper Ink with real-time preview.",
+    title: "10 Designer Themes",
+    desc: "Switch between Midnight Glass, Peach Aura, Lavender Bento, Editorial Noir, Matcha Studio, Sunset Glow, and more with live preview.",
     span: "lg:col-span-2",
   },
   {
@@ -94,18 +95,7 @@ export default function LandingPage() {
           </div>
           <div className="flex items-center gap-2 sm:gap-3">
             <ThemeToggle />
-            <Link
-              href="/login"
-              className="rounded-full px-4 py-2 text-sm font-medium text-foreground/80 transition hover:bg-accent hover:text-foreground"
-            >
-              Log in
-            </Link>
-            <Link
-              href="/register"
-              className="inline-flex items-center gap-1.5 rounded-full bg-foreground px-4 py-2 text-sm font-medium text-background shadow-sm transition hover:opacity-90"
-            >
-              Sign up free
-            </Link>
+            <LandingNavActions />
           </div>
         </div>
       </header>
@@ -122,7 +112,7 @@ export default function LandingPage() {
 
               <h1 className="text-4xl font-semibold tracking-tight text-foreground sm:text-6xl sm:leading-[1.06]">
                 Everything you share,{" "}
-                <span className="bg-gradient-to-r from-indigo-500 via-violet-500 to-fuchsia-500 bg-clip-text text-transparent">
+                <span className="bg-linear-to-r from-indigo-500 via-violet-500 to-fuchsia-500 bg-clip-text text-transparent">
                   beautifully linked.
                 </span>
               </h1>
@@ -235,7 +225,7 @@ export default function LandingPage() {
 
         {/* Bottom CTA */}
         <section className="mx-auto max-w-6xl px-4 pb-24 sm:px-6">
-          <div className="relative overflow-hidden rounded-[2rem] border border-indigo-500/20 bg-gradient-to-br from-indigo-600 via-violet-600 to-fuchsia-600 px-6 py-16 text-center text-white shadow-2xl shadow-indigo-500/20 sm:px-12">
+          <div className="relative overflow-hidden rounded-4xl border border-indigo-500/20 bg-linear-to-br from-indigo-600 via-violet-600 to-fuchsia-600 px-6 py-16 text-center text-white shadow-2xl shadow-indigo-500/20 sm:px-12">
             <h2 className="mx-auto max-w-2xl text-3xl font-semibold tracking-tight sm:text-4xl">
               Make your link in bio unforgettable.
             </h2>

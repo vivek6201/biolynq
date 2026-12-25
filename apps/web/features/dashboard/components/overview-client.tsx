@@ -11,8 +11,8 @@ import {
   Users,
 } from "lucide-react"
 
-import { ClickTrendChart } from "@/components/dashboard/click-trend-chart"
-import { KpiCard } from "@/components/dashboard/kpi-card"
+import { ClickTrendChart } from "@/features/analytics/components/click-trend-chart"
+import { KpiCard } from "@/features/dashboard/components/kpi-card"
 import { BlurFade, SpotlightCard } from "@/components/motion/primitives"
 import { Badge } from "@/components/ui/primitives"
 import { useBioLinks, useOwnerAnalytics } from "@/hooks/use-biolynq-data"
@@ -46,7 +46,7 @@ export function OverviewClient() {
         <BlurFade delay={0.08}>
           <KpiCard
             label="Active Bio Links"
-            value={links.filter((l) => l.IsActive).length}
+            value={links.filter((l) => l.is_active).length}
             icon={Link2}
             loading={isLoading}
             accentClass="text-emerald-500"
@@ -146,12 +146,12 @@ export function OverviewClient() {
                 <div className="space-y-2">
                   {links.slice(0, 3).map((l) => (
                     <div
-                      key={l.ID}
+                      key={l.id}
                       className="flex items-center justify-between text-xs"
                     >
-                      <span className="truncate font-medium">{l.Title}</span>
-                      <Badge variant={l.IsActive ? "success" : "muted"}>
-                        {l.ClickCount} clicks
+                      <span className="truncate font-medium">{l.title}</span>
+                      <Badge variant={l.is_active ? "success" : "muted"}>
+                        {l.click_count} clicks
                       </Badge>
                     </div>
                   ))}

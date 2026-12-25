@@ -24,27 +24,27 @@ export function ShortLinkRow({
       <div className="min-w-0">
         <div className="flex flex-wrap items-center gap-2">
           <span className="font-mono text-sm font-semibold text-indigo-600 dark:text-indigo-400">
-            /s/{link.Code}
+            /s/{link.code}
           </span>
-          {link.IsCustomAlias ? <Badge variant="default">Custom</Badge> : null}
-          <Badge variant="muted">{link.ClickCount} clicks</Badge>
+          {link.is_custom_alias ? <Badge variant="default">Custom</Badge> : null}
+          <Badge variant="muted">{link.click_count} clicks</Badge>
         </div>
         <p className="mt-0.5 truncate text-xs text-muted-foreground">
-          {link.TargetURL}
+          {link.target_url}
         </p>
       </div>
 
       <div className="flex items-center gap-2">
         <button
           type="button"
-          onClick={() => void copy(buildPublicShortUrl(link.Code))}
+          onClick={() => void copy(buildPublicShortUrl(link.code))}
           title="Copy short URL"
           className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-border/70 text-muted-foreground transition hover:bg-accent hover:text-foreground"
         >
           <Copy className="h-3.5 w-3.5" />
         </button>
         <a
-          href={`/s/${encodeURIComponent(link.Code)}`}
+          href={`/s/${encodeURIComponent(link.code)}`}
           target="_blank"
           rel="noopener noreferrer"
           title="Open short link"
@@ -53,13 +53,13 @@ export function ShortLinkRow({
           <ExternalLink className="h-3.5 w-3.5" />
         </a>
         <Switch
-          checked={link.IsActive}
+          checked={link.is_active}
           onCheckedChange={() => onToggleActive(link)}
-          label={`Toggle ${link.Code}`}
+          label={`Toggle ${link.code}`}
         />
         <button
           type="button"
-          onClick={() => onDelete(link.ID)}
+          onClick={() => onDelete(link.id)}
           title="Delete short link"
           className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-border/70 text-muted-foreground transition hover:border-destructive/40 hover:bg-destructive/10 hover:text-destructive"
         >

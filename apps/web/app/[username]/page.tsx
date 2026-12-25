@@ -2,7 +2,7 @@ import type { Metadata } from "next"
 import { notFound } from "next/navigation"
 import { ApiError } from "@workspace/api-client"
 
-import { BioPageView } from "@/components/bio/bio-page-view"
+import { BioPageView } from "@/features/bio/components/bio-page-view"
 import { createServerApi } from "@/lib/api"
 
 export const dynamic = "force-dynamic"

@@ -2,13 +2,17 @@
 
 import * as React from "react"
 import { zodResolver } from "@hookform/resolvers/zod"
-import { ApiError } from "@workspace/api-client"
+import {
+  ApiError,
+  profileSchema,
+  type ProfileFormValues,
+} from "@workspace/api-client"
 import { Loader2, Save } from "lucide-react"
-import { useForm } from "react-hook-form"
+import { useForm, useWatch } from "react-hook-form"
 import { toast } from "sonner"
 
-import { BioPageView } from "@/components/bio/bio-page-view"
-import { ThemePicker } from "@/components/dashboard/theme-picker"
+import { BioPageView } from "@/features/bio/components/bio-page-view"
+import { ThemePicker } from "@/features/profile/components/theme-picker"
 import { BlurFade, SpotlightCard } from "@/components/motion/primitives"
 import { AvailabilityStatus } from "@/components/shared/availability-status"
 import {
@@ -23,9 +27,8 @@ import { Input, Skeleton, Switch, Textarea } from "@/components/ui/primitives"
 import { useUsernameAvailability } from "@/hooks/use-availability"
 import { useBioLinks, useMyProfile } from "@/hooks/use-biolynq-data"
 import { api } from "@/lib/api"
-import { resolveBioTheme } from "@/lib/bio-themes"
-import { profileSchema, type ProfileFormValues } from "@/lib/schemas"
-import { useAuthStore } from "@/stores/auth-store"
+import { resolveBioTheme } from "@/features/bio/themes"
+import { useAuthStore } from "@/features/auth/store/auth-store"
 
 export function ProfileEditor() {
   const { data: profile, isLoading, mutate } = useMyProfile()
@@ -47,19 +50,19 @@ export function ProfileEditor() {
   React.useEffect(() => {
     if (!profile) return
     form.reset({
-      display_name: profile.DisplayName,
-      username: profile.Username,
-      bio: profile.Bio,
-      avatar_url: profile.AvatarURL,
-      is_published: profile.IsPublished,
-      preset: resolveBioTheme(profile.ThemeConfig).id,
+      display_name: profile.display_name,
+      username: profile.username,
+      bio: profile.bio,
+      avatar_url: profile.avatar_url,
+      is_published: profile.is_published,
+      preset: resolveBioTheme(profile.theme_config).id,
     })
   }, [profile, form])
 
-  const values = form.watch()
+  const values = useWatch({ control: form.control })
   const usernameCheck = useUsernameAvailability(
-    values.username,
-    profile?.Username,
+    values.username ?? "",
+    profile?.username,
   )
 
   async function onSubmit(data: ProfileFormValues) {
@@ -76,7 +79,7 @@ export function ProfileEditor() {
         bio: data.bio,
         avatar_url: data.avatar_url,
         is_published: data.is_published,
-        theme_config: { ...(profile?.ThemeConfig ?? {}), preset: data.preset },
+        theme_config: { ...(profile?.theme_config ?? {}), preset: data.preset },
       })
       await mutate(updated, { revalidate: false })
       await hydrateAuth()
@@ -91,8 +94,8 @@ export function ProfileEditor() {
   if (isLoading) {
     return (
       <div className="grid gap-6 lg:grid-cols-12">
-        <Skeleton className="h-[520px] lg:col-span-7" />
-        <Skeleton className="h-[560px] lg:col-span-5" />
+        <Skeleton className="h-130 lg:col-span-7" />
+        <Skeleton className="h-140 lg:col-span-5" />
       </div>
     )
   }
@@ -160,7 +163,7 @@ export function ProfileEditor() {
                         />
                       </FormControl>
                       {!usernameCheck.isUnchanged &&
-                      values.username.length >= 3 ? (
+                      (values.username ?? "").length >= 3 ? (
                         <AvailabilityStatus
                           checking={usernameCheck.checking}
                           available={usernameCheck.available}
@@ -181,7 +184,7 @@ export function ProfileEditor() {
                     <div className="flex items-center justify-between">
                       <FormLabel>Bio</FormLabel>
                       <span className="text-[11px] text-muted-foreground">
-                        {values.bio.length}/500
+                        {(values.bio ?? "").length}/500
                       </span>
                     </div>
                     <FormControl>
@@ -243,7 +246,7 @@ export function ProfileEditor() {
             <button
               type="submit"
               disabled={form.formState.isSubmitting}
-              className="inline-flex h-10 items-center gap-2 rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 px-6 text-sm font-medium text-white shadow-md shadow-indigo-500/20 transition hover:opacity-95 disabled:opacity-60"
+              className="inline-flex h-10 items-center gap-2 rounded-xl bg-linear-to-r from-indigo-600 to-violet-600 px-6 text-sm font-medium text-white shadow-md shadow-indigo-500/20 transition hover:opacity-95 disabled:opacity-60"
             >
               {form.formState.isSubmitting ? (
                 <Loader2 className="h-4 w-4 animate-spin" />
@@ -262,20 +265,20 @@ export function ProfileEditor() {
         </p>
         <BioPageView
           username={values.username || "username"}
-          displayName={values.display_name}
-          bio={values.bio}
+          displayName={values.display_name ?? ""}
+          bio={values.bio ?? ""}
           avatarUrl={values.avatar_url || undefined}
-          themePreset={values.preset}
+          themePreset={values.preset ?? "midnight"}
           compact
           interactive={false}
           links={links
-            .filter((l) => l.IsActive)
+            .filter((l) => l.is_active)
             .map((l) => ({
-              id: l.ID,
-              title: l.Title,
-              url: l.URL,
-              is_pinned: l.IsPinned,
-              short_code: l.ShortLink?.IsActive ? l.ShortLink.Code : undefined,
+              id: l.id,
+              title: l.title,
+              url: l.url,
+              is_pinned: l.is_pinned,
+              short_code: l.short_link?.is_active ? l.short_link.code : undefined,
             }))}
         />
       </BlurFade>

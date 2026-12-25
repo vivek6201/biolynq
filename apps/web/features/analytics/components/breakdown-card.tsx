@@ -34,7 +34,7 @@ export function BreakdownCard({
                   initial={{ width: 0 }}
                   animate={{ width: `${(item.count / max) * 100}%` }}
                   transition={{ duration: 0.45, ease: "easeOut" }}
-                  className="h-full rounded-full bg-gradient-to-r from-indigo-500 to-violet-500"
+                  className="h-full rounded-full bg-linear-to-r from-indigo-500 to-violet-500"
                 />
               </div>
             </div>

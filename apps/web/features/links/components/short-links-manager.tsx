@@ -1,12 +1,16 @@
 "use client"
 
 import { zodResolver } from "@hookform/resolvers/zod"
-import { ApiError } from "@workspace/api-client"
+import {
+  ApiError,
+  createShortLinkSchema,
+  type CreateShortLinkFormValues,
+} from "@workspace/api-client"
 import { Loader2, Plus, Scissors } from "lucide-react"
-import { useForm } from "react-hook-form"
+import { useForm, useWatch } from "react-hook-form"
 import { toast } from "sonner"
 
-import { ShortLinkRow } from "@/components/dashboard/short-link-row"
+import { ShortLinkRow } from "@/features/links/components/short-link-row"
 import { BlurFade, SpotlightCard } from "@/components/motion/primitives"
 import { AvailabilityStatus } from "@/components/shared/availability-status"
 import {
@@ -19,11 +23,7 @@ import {
 } from "@/components/ui/form"
 import { EmptyState, Input, Skeleton } from "@/components/ui/primitives"
 import { useAliasAvailability } from "@/hooks/use-availability"
-import { useShortLinkActions } from "@/hooks/use-link-actions"
-import {
-  createShortLinkSchema,
-  type CreateShortLinkFormValues,
-} from "@/lib/schemas"
+import { useShortLinkActions } from "@/features/links/hooks/use-link-actions"
 
 export function ShortLinksManager() {
   const { links, isLoading, createShortLink, toggleActive, removeShortLink } =
@@ -34,7 +34,7 @@ export function ShortLinksManager() {
     defaultValues: { target_url: "", alias: "" },
   })
 
-  const alias = form.watch("alias")
+  const alias = useWatch({ control: form.control, name: "alias" })
   const aliasCheck = useAliasAvailability(alias, alias.trim().length > 0)
 
   async function onSubmit(values: CreateShortLinkFormValues) {
@@ -111,7 +111,7 @@ export function ShortLinksManager() {
                 <button
                   type="submit"
                   disabled={form.formState.isSubmitting}
-                  className="inline-flex h-10 w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 px-4 text-sm font-medium text-white shadow-sm transition hover:opacity-95 disabled:opacity-60"
+                  className="inline-flex h-10 w-full items-center justify-center gap-2 rounded-xl bg-linear-to-r from-indigo-600 to-violet-600 px-4 text-sm font-medium text-white shadow-sm transition hover:opacity-95 disabled:opacity-60"
                 >
                   {form.formState.isSubmitting ? (
                     <Loader2 className="h-4 w-4 animate-spin" />
@@ -141,7 +141,7 @@ export function ShortLinksManager() {
         ) : (
           links.map((sl) => (
             <ShortLinkRow
-              key={sl.ID}
+              key={sl.id}
               link={sl}
               onToggleActive={toggleActive}
               onDelete={removeShortLink}

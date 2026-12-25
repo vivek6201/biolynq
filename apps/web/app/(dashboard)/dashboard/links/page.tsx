@@ -1,4 +1,4 @@
-import { LinksManager } from "@/components/dashboard/links-manager"
+import { LinksManager } from "@/features/links/components/links-manager"
 
 export default function BioLinksPage() {
   return (

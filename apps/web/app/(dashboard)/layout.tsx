@@ -1,9 +1,17 @@
-import { DashboardShell } from "@/components/dashboard/dashboard-shell"
+import { redirect } from "next/navigation"
 
-export default function DashboardLayout({
+import { getServerSession } from "@/features/auth/lib/session"
+import { DashboardShell } from "@/features/dashboard/components/dashboard-shell"
+
+export default async function DashboardLayout({
   children,
 }: {
   children: React.ReactNode
 }) {
-  return <DashboardShell>{children}</DashboardShell>
+  const user = await getServerSession()
+  if (!user) {
+    redirect("/login")
+  }
+
+  return <DashboardShell initialUser={user}>{children}</DashboardShell>
 }

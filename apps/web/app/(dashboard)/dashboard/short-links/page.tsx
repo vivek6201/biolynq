@@ -1,4 +1,4 @@
-import { ShortLinksManager } from "@/components/dashboard/short-links-manager"
+import { ShortLinksManager } from "@/features/links/components/short-links-manager"
 
 export default function ShortLinksPage() {
   return (

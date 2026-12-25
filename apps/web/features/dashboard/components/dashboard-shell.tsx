@@ -1,13 +1,14 @@
 "use client"
 
+import * as React from "react"
 import Link from "next/link"
 import { usePathname, useRouter } from "next/navigation"
+import type { UserPrincipal } from "@workspace/api-client"
 import {
   BarChart3,
   ExternalLink,
   LayoutDashboard,
   Link2,
-  Loader2,
   LogOut,
   Palette,
   Scissors,
@@ -17,7 +18,7 @@ import { toast } from "sonner"
 
 import { BrandLogo } from "@/components/brand-logo"
 import { ThemeToggle } from "@/components/theme-toggle"
-import { useRequireAuth } from "@/hooks/use-require-auth"
+import { useAuthStore } from "@/features/auth/store/auth-store"
 import { cn } from "@workspace/ui/lib/utils"
 
 const NAV_ITEMS = [
@@ -28,27 +29,36 @@ const NAV_ITEMS = [
   { href: "/dashboard/analytics", label: "Analytics", icon: BarChart3 },
 ]
 
-export function DashboardShell({ children }: { children: React.ReactNode }) {
+export function DashboardShell({
+  initialUser,
+  children,
+}: {
+  initialUser: UserPrincipal
+  children: React.ReactNode
+}) {
   const pathname = usePathname()
   const router = useRouter()
-  const { user, isReady, logout } = useRequireAuth()
+  const storeUser = useAuthStore((s) => s.user)
+  const setUser = useAuthStore((s) => s.setUser)
+  const logout = useAuthStore((s) => s.logout)
+
+  // Seed Zustand immediately with the server-verified user so child components
+  // can read auth state with zero extra client round-trip or loading flash.
+  React.useEffect(() => {
+    setUser(initialUser)
+  }, [initialUser, setUser])
+
+  const user = storeUser ?? initialUser
 
   async function handleLogout() {
     try {
       await logout()
       toast.success("Signed out")
       router.replace("/login")
+      router.refresh()
     } catch {
       toast.error("Failed to sign out")
     }
-  }
-
-  if (!isReady || !user) {
-    return (
-      <div className="flex min-h-screen items-center justify-center bg-background">
-        <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
-      </div>
-    )
   }
 
   return (

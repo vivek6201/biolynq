@@ -1,13 +1,17 @@
 "use client"
 
 import { zodResolver } from "@hookform/resolvers/zod"
-import { ApiError } from "@workspace/api-client"
+import {
+  ApiError,
+  createBioLinkSchema,
+  type CreateBioLinkFormValues,
+} from "@workspace/api-client"
 import { Link2, Loader2, Pin, Plus, Scissors } from "lucide-react"
 import { AnimatePresence, motion } from "motion/react"
-import { useForm } from "react-hook-form"
+import { useForm, useWatch } from "react-hook-form"
 import { toast } from "sonner"
 
-import { BioLinkRow } from "@/components/dashboard/bio-link-row"
+import { BioLinkRow } from "@/features/links/components/bio-link-row"
 import { BlurFade, SpotlightCard } from "@/components/motion/primitives"
 import { AvailabilityStatus } from "@/components/shared/availability-status"
 import {
@@ -25,11 +29,7 @@ import {
   Switch,
 } from "@/components/ui/primitives"
 import { useAliasAvailability } from "@/hooks/use-availability"
-import { useBioLinkActions } from "@/hooks/use-link-actions"
-import {
-  createBioLinkSchema,
-  type CreateBioLinkFormValues,
-} from "@/lib/schemas"
+import { useBioLinkActions } from "@/features/links/hooks/use-link-actions"
 
 export function LinksManager() {
   const {
@@ -53,8 +53,8 @@ export function LinksManager() {
     },
   })
 
-  const shorten = form.watch("shorten")
-  const alias = form.watch("alias")
+  const shorten = useWatch({ control: form.control, name: "shorten" })
+  const alias = useWatch({ control: form.control, name: "alias" })
   const aliasCheck = useAliasAvailability(alias, shorten)
 
   async function onSubmit(values: CreateBioLinkFormValues) {
@@ -207,7 +207,7 @@ export function LinksManager() {
               <button
                 type="submit"
                 disabled={form.formState.isSubmitting}
-                className="inline-flex h-10 items-center gap-2 rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 px-5 text-sm font-medium text-white shadow-sm transition hover:opacity-95 disabled:opacity-60"
+                className="inline-flex h-10 items-center gap-2 rounded-xl bg-linear-to-r from-indigo-600 to-violet-600 px-5 text-sm font-medium text-white shadow-sm transition hover:opacity-95 disabled:opacity-60"
               >
                 {form.formState.isSubmitting ? (
                   <Loader2 className="h-4 w-4 animate-spin" />
@@ -237,7 +237,7 @@ export function LinksManager() {
           <AnimatePresence>
             {links.map((link, idx) => (
               <BioLinkRow
-                key={link.ID}
+                key={link.id}
                 link={link}
                 index={idx}
                 total={links.length}

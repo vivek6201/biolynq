@@ -35,9 +35,9 @@ export function BioLinkRow({
   onDelete: (id: string) => void
 }) {
   const { copy } = useCopyToClipboard()
-  const trackedHref = link.ShortLink?.Code
-    ? `/s/${encodeURIComponent(link.ShortLink.Code)}`
-    : `/l/${encodeURIComponent(link.ID)}`
+  const trackedHref = link.short_link?.code
+    ? `/s/${encodeURIComponent(link.short_link.code)}`
+    : `/l/${encodeURIComponent(link.id)}`
 
   return (
     <motion.div
@@ -71,20 +71,20 @@ export function BioLinkRow({
 
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
-              <p className="truncate text-sm font-semibold">{link.Title}</p>
-              {link.IsPinned ? (
+              <p className="truncate text-sm font-semibold">{link.title}</p>
+              {link.is_pinned ? (
                 <Badge variant="default">
                   <Pin className="h-2.5 w-2.5" />
                   Pinned
                 </Badge>
               ) : null}
-              {link.ShortLink?.Code ? (
-                <Badge>/s/{link.ShortLink.Code}</Badge>
+              {link.short_link?.code ? (
+                <Badge>/s/{link.short_link.code}</Badge>
               ) : null}
-              <Badge variant="muted">{link.ClickCount} clicks</Badge>
+              <Badge variant="muted">{link.click_count} clicks</Badge>
             </div>
             <p className="mt-0.5 truncate text-xs text-muted-foreground">
-              {link.URL}
+              {link.url}
             </p>
           </div>
         </div>
@@ -93,10 +93,10 @@ export function BioLinkRow({
           <button
             type="button"
             onClick={() => onTogglePin(link)}
-            title={link.IsPinned ? "Unpin link" : "Pin below username"}
+            title={link.is_pinned ? "Unpin link" : "Pin below username"}
             className={cn(
               "inline-flex h-8 w-8 items-center justify-center rounded-lg border transition",
-              link.IsPinned
+              link.is_pinned
                 ? "border-indigo-500/50 bg-indigo-500/10 text-indigo-600 dark:text-indigo-300"
                 : "border-border/70 text-muted-foreground hover:bg-accent hover:text-foreground",
             )}
@@ -107,9 +107,9 @@ export function BioLinkRow({
             type="button"
             onClick={() =>
               void copy(
-                link.ShortLink?.Code
-                  ? buildPublicShortUrl(link.ShortLink.Code)
-                  : link.URL,
+                link.short_link?.code
+                  ? buildPublicShortUrl(link.short_link.code)
+                  : link.url,
               )
             }
             title="Copy link"
@@ -127,13 +127,13 @@ export function BioLinkRow({
             <ExternalLink className="h-3.5 w-3.5" />
           </a>
           <Switch
-            checked={link.IsActive}
+            checked={link.is_active}
             onCheckedChange={() => onToggleActive(link)}
-            label={`Toggle ${link.Title}`}
+            label={`Toggle ${link.title}`}
           />
           <button
             type="button"
-            onClick={() => onDelete(link.ID)}
+            onClick={() => onDelete(link.id)}
             title="Delete link"
             className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-border/70 text-muted-foreground transition hover:border-destructive/40 hover:bg-destructive/10 hover:text-destructive"
           >

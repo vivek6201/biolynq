@@ -2,10 +2,11 @@
 
 import * as React from "react"
 import { motion } from "motion/react"
-import { ExternalLink, Pin, TrendingUp } from "lucide-react"
+import { ArrowUpRight, Pin, TrendingUp } from "lucide-react"
 
+import { BioDecorations } from "@/features/bio/components/bio-decorations"
 import { AuraBackground } from "@/components/motion/primitives"
-import { BIO_THEME_LIST, type BioThemeId } from "@/lib/bio-themes"
+import { BIO_THEME_LIST, type BioThemeId } from "@/features/bio/themes"
 import { cn } from "@workspace/ui/lib/utils"
 
 const DEMO_PINNED = [
@@ -24,7 +25,7 @@ export function ThemeShowcase() {
   const theme = BIO_THEME_LIST.find((t) => t.id === themeId) ?? BIO_THEME_LIST[0]!
 
   return (
-    <div className="relative mx-auto w-full max-w-[360px]">
+    <div className="relative mx-auto w-full max-w-90">
       {/* Floating analytics pill */}
       <motion.div
         initial={{ opacity: 0, x: -16 }}
@@ -59,17 +60,31 @@ export function ThemeShowcase() {
           blobAClass={theme.auroraA}
           blobBClass={theme.auroraB}
         />
+        <BioDecorations theme={theme} compact />
 
         <div className="relative z-10 flex flex-col items-center text-center">
           <div className="mb-4 h-1.5 w-16 rounded-full bg-current opacity-15" />
 
-          <div
-            className={cn(
-              "flex h-16 w-16 items-center justify-center rounded-full bg-gradient-to-br from-indigo-500 via-violet-500 to-fuchsia-500 text-lg font-bold text-white",
-              theme.avatarRingClass,
-            )}
-          >
-            ML
+          <div className="relative">
+            {theme.avatarHaloClass ? (
+              <motion.div
+                aria-hidden
+                animate={{ rotate: 360 }}
+                transition={{ duration: 10, repeat: Infinity, ease: "linear" }}
+                className={cn(
+                  "absolute -inset-1 rounded-full bg-linear-to-tr opacity-75 blur-[3px]",
+                  theme.avatarHaloClass,
+                )}
+              />
+            ) : null}
+            <div
+              className={cn(
+                "relative flex h-16 w-16 items-center justify-center rounded-full bg-linear-to-br from-indigo-500 via-violet-500 to-fuchsia-500 text-lg font-bold text-white",
+                theme.avatarRingClass,
+              )}
+            >
+              ML
+            </div>
           </div>
           <h3 className={cn("mt-3.5 text-lg", theme.titleClass)}>Maya Lin</h3>
           <p className={cn("text-xs", theme.subtitleClass)}>@mayalin</p>
@@ -98,18 +113,32 @@ export function ThemeShowcase() {
           <div className="mt-5 w-full space-y-2.5">
             {DEMO_LINKS.map((item, i) => (
               <motion.div
-                key={item.title}
+                key={`${themeId}-${item.title}`}
                 initial={{ opacity: 0, y: 10 }}
                 animate={{ opacity: 1, y: 0 }}
-                transition={{ delay: 0.08 * i }}
+                transition={{
+                  type: "spring",
+                  stiffness: 300,
+                  damping: 22,
+                  delay: 0.06 * i,
+                }}
+                whileHover={{ y: -2, scale: 1.02 }}
                 className={cn(
-                  "flex items-center justify-between rounded-2xl px-4 py-3 text-xs font-medium transition-all",
+                  "group relative flex items-center justify-between overflow-hidden px-4 py-3 text-xs font-medium transition-all",
+                  theme.linkRadiusClass,
                   theme.linkClass,
                   theme.linkHoverClass,
                 )}
               >
-                <span className="truncate">{item.title}</span>
-                <span className="flex shrink-0 items-center gap-1.5">
+                <span
+                  aria-hidden
+                  className={cn(
+                    "pointer-events-none absolute inset-0 -translate-x-full bg-linear-to-r from-transparent to-transparent transition-transform duration-700 ease-out group-hover:translate-x-full",
+                    theme.shimmerClass,
+                  )}
+                />
+                <span className="relative z-10 truncate">{item.title}</span>
+                <span className="relative z-10 flex shrink-0 items-center gap-1.5">
                   <span
                     className={cn(
                       "rounded-full px-2 py-0.5 font-mono text-[10px]",
@@ -118,7 +147,7 @@ export function ThemeShowcase() {
                   >
                     {item.badge}
                   </span>
-                  <ExternalLink className="h-3 w-3 opacity-60" />
+                  <ArrowUpRight className="h-3.5 w-3.5 opacity-65 transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5" />
                 </span>
               </motion.div>
             ))}

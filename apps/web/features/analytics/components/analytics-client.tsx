@@ -3,9 +3,9 @@
 import * as React from "react"
 import { Bot, MousePointerClick, Users } from "lucide-react"
 
-import { BreakdownCard } from "@/components/dashboard/breakdown-card"
-import { ClickTrendChart } from "@/components/dashboard/click-trend-chart"
-import { KpiCard } from "@/components/dashboard/kpi-card"
+import { BreakdownCard } from "@/features/analytics/components/breakdown-card"
+import { ClickTrendChart } from "@/features/analytics/components/click-trend-chart"
+import { KpiCard } from "@/features/dashboard/components/kpi-card"
 import { SpotlightCard } from "@/components/motion/primitives"
 import { Skeleton, Switch } from "@/components/ui/primitives"
 import { useOwnerAnalytics } from "@/hooks/use-biolynq-data"

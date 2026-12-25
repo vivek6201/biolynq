@@ -1,4 +1,4 @@
-import { ProfileEditor } from "@/components/dashboard/profile-editor"
+import { ProfileEditor } from "@/features/profile/components/profile-editor"
 
 export default function ProfileAppearancePage() {
   return (

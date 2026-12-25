@@ -1,6 +1,6 @@
 import Link from "next/link"
 import { Link2, Palette } from "lucide-react"
-import { OverviewClient } from "@/components/dashboard/overview-client"
+import { OverviewClient } from "@/features/dashboard/components/overview-client"
 
 export default function DashboardOverviewPage() {
   return (
@@ -24,7 +24,7 @@ export default function DashboardOverviewPage() {
           </Link>
           <Link
             href="/dashboard/links"
-            className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 px-3.5 text-xs font-medium text-white shadow-sm transition hover:opacity-95"
+            className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-linear-to-r from-indigo-600 to-violet-600 px-3.5 text-xs font-medium text-white shadow-sm transition hover:opacity-95"
           >
             <Link2 className="h-3.5 w-3.5" />
             Manage links

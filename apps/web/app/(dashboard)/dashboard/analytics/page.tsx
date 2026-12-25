@@ -1,4 +1,4 @@
-import { AnalyticsClient } from "@/components/dashboard/analytics-client"
+import { AnalyticsClient } from "@/features/analytics/components/analytics-client"
 
 export default function AnalyticsPage() {
   return (

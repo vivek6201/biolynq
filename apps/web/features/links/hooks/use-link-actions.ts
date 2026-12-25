@@ -17,11 +17,11 @@ export function useBioLinkActions() {
 
   async function toggleActive(link: BioLink) {
     try {
-      const updated = await api.links.update(link.ID, {
-        is_active: !link.IsActive,
+      const updated = await api.links.update(link.id, {
+        is_active: !link.is_active,
       })
       await mutate(
-        links.map((l) => (l.ID === link.ID ? updated : l)),
+        links.map((l) => (l.id === link.id ? updated : l)),
         { revalidate: false },
       )
     } catch (err) {
@@ -31,15 +31,15 @@ export function useBioLinkActions() {
 
   async function togglePinned(link: BioLink) {
     try {
-      const updated = await api.links.update(link.ID, {
-        is_pinned: !link.IsPinned,
+      const updated = await api.links.update(link.id, {
+        is_pinned: !link.is_pinned,
       })
       const next = links
-        .map((l) => (l.ID === link.ID ? updated : l))
-        .sort((a, b) => Number(b.IsPinned) - Number(a.IsPinned))
+        .map((l) => (l.id === link.id ? updated : l))
+        .sort((a, b) => Number(b.is_pinned) - Number(a.is_pinned))
       await mutate(next, { revalidate: false })
       toast.success(
-        updated.IsPinned
+        updated.is_pinned
           ? "Pinned below username on your bio page"
           : "Unpinned",
       )
@@ -52,7 +52,7 @@ export function useBioLinkActions() {
     try {
       await api.links.remove(id)
       await mutate(
-        links.filter((l) => l.ID !== id),
+        links.filter((l) => l.id !== id),
         { revalidate: false },
       )
       toast.success("Link removed")
@@ -70,7 +70,7 @@ export function useBioLinkActions() {
     next.splice(target, 0, moved)
     await mutate(next, { revalidate: false })
     try {
-      await api.links.reorder({ link_ids: next.map((l) => l.ID) })
+      await api.links.reorder({ link_ids: next.map((l) => l.id) })
     } catch (err) {
       toast.error(err instanceof ApiError ? err.message : "Reorder failed")
       await mutate()
@@ -96,17 +96,17 @@ export function useShortLinkActions() {
   ) {
     const created = await api.shortener.create(input)
     await mutate([created, ...links], { revalidate: false })
-    toast.success(`Short link /s/${created.Code} created!`)
+    toast.success(`Short link /s/${created.code} created!`)
     return created
   }
 
   async function toggleActive(sl: ShortLink) {
     try {
-      const updated = await api.shortener.update(sl.ID, {
-        is_active: !sl.IsActive,
+      const updated = await api.shortener.update(sl.id, {
+        is_active: !sl.is_active,
       })
       await mutate(
-        links.map((x) => (x.ID === sl.ID ? updated : x)),
+        links.map((x) => (x.id === sl.id ? updated : x)),
         { revalidate: false },
       )
     } catch (err) {
@@ -118,7 +118,7 @@ export function useShortLinkActions() {
     try {
       await api.shortener.remove(id)
       await mutate(
-        links.filter((x) => x.ID !== id),
+        links.filter((x) => x.id !== id),
         { revalidate: false },
       )
       toast.success("Short link deleted")

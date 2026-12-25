@@ -1,0 +1,351 @@
+"use client"
+
+import * as React from "react"
+import { motion } from "motion/react"
+import { ArrowUpRight, Check, Pin, Share2, Sparkles } from "lucide-react"
+
+import { BioBackdrop } from "@/features/bio/components/bio-backdrop"
+import { BioDecorations } from "@/features/bio/components/bio-decorations"
+import { resolveBioTheme } from "@/features/bio/themes"
+import { cn } from "@workspace/ui/lib/utils"
+
+export interface PreviewLinkItem {
+  id: string
+  title: string
+  url: string
+  is_pinned?: boolean
+  short_code?: string
+}
+
+export function BioPageView({
+  username,
+  displayName,
+  bio,
+  avatarUrl,
+  themePreset,
+  links,
+  compact = false,
+  interactive = true,
+}: {
+  username: string
+  displayName: string
+  bio: string
+  avatarUrl?: string
+  themePreset: string
+  links: PreviewLinkItem[]
+  compact?: boolean
+  interactive?: boolean
+}) {
+  const theme = resolveBioTheme({ preset: themePreset })
+  const [copied, setCopied] = React.useState(false)
+
+  const initials = (displayName || username || "BL")
+    .split(" ")
+    .map((s) => s[0])
+    .join("")
+    .slice(0, 2)
+    .toUpperCase()
+
+  const pinnedLinks = links.filter((l) => l.is_pinned)
+  const regularLinks = links.filter((l) => !l.is_pinned)
+  const hrefFor = (link: PreviewLinkItem) =>
+    link.short_code
+      ? `/s/${encodeURIComponent(link.short_code)}`
+      : `/l/${encodeURIComponent(link.id)}`
+
+  async function handleShare() {
+    if (!interactive || typeof window === "undefined") return
+    const url = window.location.href
+    try {
+      if (navigator.share) {
+        await navigator.share({ title: displayName || `@${username}`, url })
+        return
+      }
+    } catch {
+      // Fall back to clipboard copy
+    }
+    try {
+      await navigator.clipboard.writeText(url)
+      setCopied(true)
+      setTimeout(() => setCopied(false), 1800)
+    } catch {
+      // Ignore clipboard errors in restricted browsers
+    }
+  }
+
+  return (
+    <div
+      className={cn(
+        "relative flex flex-col overflow-hidden transition-all duration-500",
+        theme.pageClass,
+        compact
+          ? "min-h-140 rounded-[2.25rem] border-[6px] border-zinc-900/90 p-5 shadow-2xl dark:border-zinc-800"
+          : "min-h-screen px-4 py-14 sm:px-6 sm:py-20",
+      )}
+    >
+      <BioBackdrop theme={theme} />
+      <BioDecorations theme={theme} compact={compact} />
+
+      {/* Top Share Pill (public page only) */}
+      {!compact && interactive ? (
+        <motion.button
+          type="button"
+          onClick={handleShare}
+          initial={{ opacity: 0, y: -8 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.4, delay: 0.1 }}
+          whileHover={{ scale: 1.05 }}
+          whileTap={{ scale: 0.94 }}
+          aria-label="Share profile"
+          className={cn(
+            "absolute right-4 top-4 z-20 inline-flex items-center gap-1.5 rounded-full px-3.5 py-2 text-xs font-medium transition sm:right-6 sm:top-6",
+            theme.footerPillClass,
+            theme.footerClass,
+          )}
+        >
+          {copied ? (
+            <>
+              <Check className="h-3.5 w-3.5" />
+              <span>Copied</span>
+            </>
+          ) : (
+            <>
+              <Share2 className="h-3.5 w-3.5" />
+              <span>Share</span>
+            </>
+          )}
+        </motion.button>
+      ) : null}
+
+      <div
+        className={cn(
+          "relative z-10 mx-auto flex w-full flex-1 flex-col items-center text-center",
+          compact ? "max-w-xs pt-4" : "max-w-lg",
+        )}
+      >
+        {/* Avatar with optional animated gradient halo */}
+        <motion.div
+          initial={interactive ? { opacity: 0, scale: 0.8 } : false}
+          animate={{ opacity: 1, scale: 1 }}
+          transition={{ type: "spring", stiffness: 260, damping: 20 }}
+          className="relative"
+        >
+          {theme.avatarHaloClass ? (
+            <motion.div
+              aria-hidden
+              animate={{ rotate: 360 }}
+              transition={{ duration: 10, repeat: Infinity, ease: "linear" }}
+              className={cn(
+                "absolute -inset-1 rounded-full bg-linear-to-tr opacity-75 blur-[3px]",
+                theme.avatarHaloClass,
+              )}
+            />
+          ) : null}
+
+          {avatarUrl ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img
+              src={avatarUrl}
+              alt={displayName || username}
+              className={cn(
+                "relative rounded-full object-cover",
+                compact ? "h-16 w-16" : "h-24 w-24",
+                theme.avatarRingClass,
+              )}
+            />
+          ) : (
+            <div
+              className={cn(
+                "relative flex items-center justify-center rounded-full bg-linear-to-br from-indigo-500 via-violet-500 to-fuchsia-500 font-bold text-white",
+                compact ? "h-16 w-16 text-lg" : "h-24 w-24 text-2xl",
+                theme.avatarRingClass,
+              )}
+            >
+              {initials}
+            </div>
+          )}
+        </motion.div>
+
+        {/* Name & Handle */}
+        <motion.h1
+          initial={interactive ? { opacity: 0, y: 10 } : false}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.4, delay: 0.08 }}
+          className={cn(
+            "mt-4",
+            compact ? "text-lg" : "text-2xl sm:text-3xl",
+            theme.titleClass,
+          )}
+        >
+          {displayName || username}
+        </motion.h1>
+        <motion.p
+          initial={interactive ? { opacity: 0, y: 8 } : false}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.35, delay: 0.14 }}
+          className={cn("mt-0.5 text-xs sm:text-sm", theme.subtitleClass)}
+        >
+          @{username}
+        </motion.p>
+
+        {/* Pinned Link Badges below @username */}
+        {pinnedLinks.length > 0 ? (
+          <motion.div
+            initial={interactive ? { opacity: 0, y: 8 } : false}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.35, delay: 0.2 }}
+            className="mt-3.5 flex flex-wrap items-center justify-center gap-1.5"
+          >
+            {pinnedLinks.map((link, idx) => {
+              const badgeClasses = cn(
+                "inline-flex items-center gap-1 rounded-full px-3 py-1 text-[11px] font-medium backdrop-blur-md transition duration-200 hover:-translate-y-0.5 hover:scale-[1.04]",
+                theme.badgeClass,
+              )
+              return interactive ? (
+                <motion.a
+                  key={`pin-${link.id}`}
+                  href={hrefFor(link)}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  initial={{ opacity: 0, scale: 0.88 }}
+                  animate={{ opacity: 1, scale: 1 }}
+                  transition={{
+                    type: "spring",
+                    stiffness: 320,
+                    damping: 22,
+                    delay: 0.2 + idx * 0.05,
+                  }}
+                  whileTap={{ scale: 0.94 }}
+                  className={badgeClasses}
+                >
+                  <Pin className="h-3 w-3" />
+                  <span className="max-w-35 truncate">{link.title}</span>
+                </motion.a>
+              ) : (
+                <span key={`pin-${link.id}`} className={badgeClasses}>
+                  <Pin className="h-3 w-3" />
+                  <span className="max-w-30 truncate">{link.title}</span>
+                </span>
+              )
+            })}
+          </motion.div>
+        ) : null}
+
+        {bio ? (
+          <motion.p
+            initial={interactive ? { opacity: 0, y: 8 } : false}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.4, delay: 0.22 }}
+            className={cn(
+              "mt-3.5 max-w-md leading-relaxed",
+              compact ? "text-xs" : "text-sm sm:text-[15px]",
+              theme.bioClass,
+            )}
+          >
+            {bio}
+          </motion.p>
+        ) : null}
+
+        {/* Link Stack with staggered spring entrance & shimmer sweep */}
+        <div className={cn("w-full space-y-3", compact ? "mt-6" : "mt-9")}>
+          {regularLinks.length === 0 ? (
+            pinnedLinks.length === 0 ? (
+              <div
+                className={cn(
+                  "rounded-2xl border border-dashed px-4 py-6 text-xs opacity-70",
+                  theme.cardClass,
+                )}
+              >
+                No links published yet.
+              </div>
+            ) : null
+          ) : (
+            regularLinks.map((link, idx) => {
+              const content = (
+                <>
+                  {/* Hover shimmer light sweep */}
+                  <span
+                    aria-hidden
+                    className={cn(
+                      "pointer-events-none absolute inset-0 -translate-x-full bg-linear-to-r from-transparent to-transparent transition-transform duration-700 ease-out group-hover:translate-x-full",
+                      theme.shimmerClass,
+                    )}
+                  />
+                  <span className="relative z-10 truncate">{link.title}</span>
+                  <span className="relative z-10 flex shrink-0 items-center gap-2">
+                    {link.short_code ? (
+                      <span
+                        className={cn(
+                          "rounded-full px-2 py-0.5 font-mono text-[10px]",
+                          theme.badgeClass,
+                        )}
+                      >
+                        /{link.short_code}
+                      </span>
+                    ) : null}
+                    <ArrowUpRight className="h-4 w-4 opacity-65 transition-transform duration-200 group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:opacity-100" />
+                  </span>
+                </>
+              )
+
+              const classes = cn(
+                "group relative flex w-full items-center justify-between gap-3 overflow-hidden font-medium transition-all duration-250",
+                theme.linkRadiusClass,
+                compact
+                  ? "px-4 py-3 text-xs"
+                  : "px-5 py-4 text-sm sm:text-[15px]",
+                theme.linkClass,
+                theme.linkHoverClass,
+              )
+
+              return interactive ? (
+                <motion.a
+                  key={link.id}
+                  href={hrefFor(link)}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  initial={{ opacity: 0, y: 18, scale: 0.97 }}
+                  animate={{ opacity: 1, y: 0, scale: 1 }}
+                  transition={{
+                    type: "spring",
+                    stiffness: 280,
+                    damping: 22,
+                    delay: Math.min(0.24 + idx * 0.06, 0.72),
+                  }}
+                  whileHover={{ y: -2, scale: 1.015 }}
+                  whileTap={{ scale: 0.98 }}
+                  className={classes}
+                >
+                  {content}
+                </motion.a>
+              ) : (
+                <div key={link.id} className={classes}>
+                  {content}
+                </div>
+              )
+            })
+          )}
+        </div>
+
+        {/* Floating footer pill */}
+        <motion.div
+          initial={interactive ? { opacity: 0 } : false}
+          animate={{ opacity: 1 }}
+          transition={{ duration: 0.5, delay: 0.45 }}
+          className="mt-auto pt-12"
+        >
+          <span
+            className={cn(
+              "inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-[11px] font-medium tracking-wide",
+              theme.footerPillClass,
+              theme.footerClass,
+            )}
+          >
+            <Sparkles className="h-3 w-3 opacity-80" />
+            <span>Powered by BioLynq</span>
+          </span>
+        </motion.div>
+      </div>
+    </div>
+  )
+}
