@@ -45,5 +45,19 @@ export function createAuthModule(http: HttpClient) {
       http.post<ChangePasswordResponse>("/v1/auth/change-password", input, {
         signal,
       }),
+
+    verifyEmail: (code: string, signal?: AbortSignal) =>
+      http.post<{ verified: boolean }>(
+        "/v1/auth/verify-email",
+        { code },
+        { signal },
+      ),
+
+    resendVerification: (signal?: AbortSignal) =>
+      http.post<{ sent: boolean }>(
+        "/v1/auth/resend-verification",
+        undefined,
+        { signal },
+      ),
   };
 }

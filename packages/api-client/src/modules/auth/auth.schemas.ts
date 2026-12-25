@@ -36,3 +36,11 @@ export const changePasswordSchema = z
     message: "Passwords do not match",
   });
 export type ChangePasswordFormValues = z.infer<typeof changePasswordSchema>;
+
+export const verifyEmailSchema = z.object({
+  code: z
+    .string()
+    .trim()
+    .regex(/^\d{6}$/, "Enter the 6-digit verification code"),
+});
+export type VerifyEmailFormValues = z.infer<typeof verifyEmailSchema>;

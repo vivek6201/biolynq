@@ -5,6 +5,7 @@ export interface AuthUserSummary {
   email: string;
   status: UserStatus;
   username: string;
+  email_verified: boolean;
 }
 
 export interface AuthSessionResponse {
@@ -17,6 +18,7 @@ export interface UserPrincipal {
   session_id: string;
   email: string;
   username: string;
+  email_verified: boolean;
   expires_at: string;
 }
 
