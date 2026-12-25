@@ -12,3 +12,10 @@ export const createShortLinkSchema = z.object({
     ),
 });
 export type CreateShortLinkFormValues = z.infer<typeof createShortLinkSchema>;
+
+export const updateShortLinkSchema = z.object({
+  target_url: safeHttpUrl,
+  is_active: z.boolean(),
+  expires_at: z.string(),
+});
+export type UpdateShortLinkFormValues = z.infer<typeof updateShortLinkSchema>;
