@@ -18,33 +18,33 @@ const (
 // User represents a creator/end-user account.
 // Public bio entities (links, forms, themes) attach to User.Profile.
 type User struct {
-	ID              uuid.UUID      `gorm:"type:uuid;default:gen_random_uuid();primaryKey"`
-	Email           string         `gorm:"type:varchar(255);uniqueIndex;not null"`
+	ID              uuid.UUID      `gorm:"type:uuid;default:gen_random_uuid();primaryKey" json:"id"`
+	Email           string         `gorm:"type:varchar(255);uniqueIndex;not null" json:"email"`
 	PasswordHash    string         `gorm:"type:text;not null" json:"-"`
-	Status          UserStatus     `gorm:"type:varchar(20);not null;default:'active';index"`
-	EmailVerifiedAt *time.Time     `gorm:"type:timestamptz"`
-	Profile         *Profile       `gorm:"foreignKey:UserID;constraint:OnDelete:CASCADE"`
-	Sessions        []Session      `gorm:"foreignKey:UserID;constraint:OnDelete:CASCADE"`
-	ShortLinks      []ShortLink    `gorm:"foreignKey:UserID;constraint:OnDelete:CASCADE"`
-	CreatedAt       time.Time      `gorm:"type:timestamptz;not null"`
-	UpdatedAt       time.Time      `gorm:"type:timestamptz;not null"`
+	Status          UserStatus     `gorm:"type:varchar(20);not null;default:'active';index" json:"status"`
+	EmailVerifiedAt *time.Time     `gorm:"type:timestamptz" json:"email_verified_at"`
+	Profile         *Profile       `gorm:"foreignKey:UserID;constraint:OnDelete:CASCADE" json:"profile,omitempty"`
+	Sessions        []Session      `gorm:"foreignKey:UserID;constraint:OnDelete:CASCADE" json:"sessions,omitempty"`
+	ShortLinks      []ShortLink    `gorm:"foreignKey:UserID;constraint:OnDelete:CASCADE" json:"short_links,omitempty"`
+	CreatedAt       time.Time      `gorm:"type:timestamptz;not null" json:"created_at"`
+	UpdatedAt       time.Time      `gorm:"type:timestamptz;not null" json:"updated_at"`
 	DeletedAt       gorm.DeletedAt `gorm:"index" json:"-"`
 }
 
 // Session represents a persistent user login session (mirrored in Redis for hot-path auth).
 // TokenHash stores the SHA-256 hex digest of the raw opaque session token, never the raw token.
 type Session struct {
-	ID         uuid.UUID  `gorm:"type:uuid;default:gen_random_uuid();primaryKey"`
-	UserID     uuid.UUID  `gorm:"type:uuid;index;not null"`
+	ID         uuid.UUID  `gorm:"type:uuid;default:gen_random_uuid();primaryKey" json:"id"`
+	UserID     uuid.UUID  `gorm:"type:uuid;index;not null" json:"user_id"`
 	TokenHash  string     `gorm:"type:varchar(64);uniqueIndex;not null" json:"-"`
-	DeviceID   string     `gorm:"type:varchar(64);index;not null;default:''"`
-	DeviceName string     `gorm:"type:varchar(120);not null;default:''"`
-	IPAddress  string     `gorm:"type:varchar(45);not null;default:''"`
-	UserAgent  string     `gorm:"type:text;not null;default:''"`
-	LastLogin  time.Time  `gorm:"type:timestamptz;not null"`
-	LastSeenAt time.Time  `gorm:"type:timestamptz;not null"`
-	ExpiresAt  time.Time  `gorm:"type:timestamptz;index;not null"`
-	RevokedAt  *time.Time `gorm:"type:timestamptz"`
-	CreatedAt  time.Time  `gorm:"type:timestamptz;not null"`
-	UpdatedAt  time.Time  `gorm:"type:timestamptz;not null"`
+	DeviceID   string     `gorm:"type:varchar(64);index;not null;default:''" json:"device_id"`
+	DeviceName string     `gorm:"type:varchar(120);not null;default:''" json:"device_name"`
+	IPAddress  string     `gorm:"type:varchar(45);not null;default:''" json:"ip_address"`
+	UserAgent  string     `gorm:"type:text;not null;default:''" json:"user_agent"`
+	LastLogin  time.Time  `gorm:"type:timestamptz;not null" json:"last_login"`
+	LastSeenAt time.Time  `gorm:"type:timestamptz;not null" json:"last_seen_at"`
+	ExpiresAt  time.Time  `gorm:"type:timestamptz;index;not null" json:"expires_at"`
+	RevokedAt  *time.Time `gorm:"type:timestamptz" json:"revoked_at"`
+	CreatedAt  time.Time  `gorm:"type:timestamptz;not null" json:"created_at"`
+	UpdatedAt  time.Time  `gorm:"type:timestamptz;not null" json:"updated_at"`
 }

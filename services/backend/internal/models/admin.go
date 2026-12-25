@@ -25,34 +25,34 @@ const (
 
 // Admin represents an isolated internal operator account for apps/admin.
 type Admin struct {
-	ID           uuid.UUID      `gorm:"type:uuid;default:gen_random_uuid();primaryKey"`
-	Email        string         `gorm:"type:varchar(255);uniqueIndex;not null"`
-	Name         string         `gorm:"type:varchar(120);not null"`
+	ID           uuid.UUID      `gorm:"type:uuid;default:gen_random_uuid();primaryKey" json:"id"`
+	Email        string         `gorm:"type:varchar(255);uniqueIndex;not null" json:"email"`
+	Name         string         `gorm:"type:varchar(120);not null" json:"name"`
 	PasswordHash string         `gorm:"type:text;not null" json:"-"`
-	Role         AdminRole      `gorm:"type:varchar(20);not null;default:'admin';index"`
-	Status       AdminStatus    `gorm:"type:varchar(20);not null;default:'active';index"`
-	LastLoginAt  *time.Time     `gorm:"type:timestamptz"`
-	Sessions     []AdminSession `gorm:"foreignKey:AdminID;constraint:OnDelete:CASCADE"`
-	CreatedAt    time.Time      `gorm:"type:timestamptz;not null"`
-	UpdatedAt    time.Time      `gorm:"type:timestamptz;not null"`
+	Role         AdminRole      `gorm:"type:varchar(20);not null;default:'admin';index" json:"role"`
+	Status       AdminStatus    `gorm:"type:varchar(20);not null;default:'active';index" json:"status"`
+	LastLoginAt  *time.Time     `gorm:"type:timestamptz" json:"last_login_at"`
+	Sessions     []AdminSession `gorm:"foreignKey:AdminID;constraint:OnDelete:CASCADE" json:"sessions,omitempty"`
+	CreatedAt    time.Time      `gorm:"type:timestamptz;not null" json:"created_at"`
+	UpdatedAt    time.Time      `gorm:"type:timestamptz;not null" json:"updated_at"`
 	DeletedAt    gorm.DeletedAt `gorm:"index" json:"-"`
 }
 
 // AdminSession represents a persistent login session for an internal administrator.
 // TokenHash stores the SHA-256 hex digest of the raw opaque admin session token.
 type AdminSession struct {
-	ID         uuid.UUID  `gorm:"type:uuid;default:gen_random_uuid();primaryKey"`
-	AdminID    uuid.UUID  `gorm:"type:uuid;index;not null"`
+	ID         uuid.UUID  `gorm:"type:uuid;default:gen_random_uuid();primaryKey" json:"id"`
+	AdminID    uuid.UUID  `gorm:"type:uuid;index;not null" json:"admin_id"`
 	TokenHash  string     `gorm:"type:varchar(64);uniqueIndex;not null" json:"-"`
-	DeviceID   string     `gorm:"type:varchar(64);index;not null;default:''"`
-	DeviceName string     `gorm:"type:varchar(120);not null;default:''"`
-	IPAddress  string     `gorm:"type:varchar(45);not null;default:''"`
-	UserAgent  string     `gorm:"type:text;not null;default:''"`
-	LastLogin  time.Time  `gorm:"type:timestamptz;not null"`
-	LastSeenAt time.Time  `gorm:"type:timestamptz;not null"`
-	ExpiresAt  time.Time  `gorm:"type:timestamptz;index;not null"`
-	Revoked    bool       `gorm:"not null;default:false;index"`
-	RevokedAt  *time.Time `gorm:"type:timestamptz"`
-	CreatedAt  time.Time  `gorm:"type:timestamptz;not null"`
-	UpdatedAt  time.Time  `gorm:"type:timestamptz;not null"`
+	DeviceID   string     `gorm:"type:varchar(64);index;not null;default:''" json:"device_id"`
+	DeviceName string     `gorm:"type:varchar(120);not null;default:''" json:"device_name"`
+	IPAddress  string     `gorm:"type:varchar(45);not null;default:''" json:"ip_address"`
+	UserAgent  string     `gorm:"type:text;not null;default:''" json:"user_agent"`
+	LastLogin  time.Time  `gorm:"type:timestamptz;not null" json:"last_login"`
+	LastSeenAt time.Time  `gorm:"type:timestamptz;not null" json:"last_seen_at"`
+	ExpiresAt  time.Time  `gorm:"type:timestamptz;index;not null" json:"expires_at"`
+	Revoked    bool       `gorm:"not null;default:false;index" json:"revoked"`
+	RevokedAt  *time.Time `gorm:"type:timestamptz" json:"revoked_at"`
+	CreatedAt  time.Time  `gorm:"type:timestamptz;not null" json:"created_at"`
+	UpdatedAt  time.Time  `gorm:"type:timestamptz;not null" json:"updated_at"`
 }
