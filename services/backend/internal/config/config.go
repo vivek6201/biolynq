@@ -17,10 +17,18 @@ type Config struct {
 	DatabaseURL     string
 	RedisURL        string
 	SessionSecret   string
-	DBMaxOpenConns  int
-	DBMaxIdleConns  int
-	DBConnMaxLife   time.Duration
-	DBConnMaxIdle   time.Duration
+	DBMaxOpenConns    int
+	DBMaxIdleConns    int
+	DBConnMaxLife     time.Duration
+	DBConnMaxIdle     time.Duration
+	S3Endpoint        string
+	S3PresignEndpoint string
+	S3Region          string
+	S3Bucket          string
+	S3AccessKeyID     string
+	S3SecretAccessKey string
+	S3PublicBaseURL   string
+	S3UsePathStyle    bool
 }
 
 // Load reads configuration from .env (if present) and environment variables.
@@ -39,8 +47,16 @@ func Load() (*Config, error) {
 		SessionSecret:  os.Getenv("SESSION_SECRET"),
 		DBMaxOpenConns: getEnvInt("DB_MAX_OPEN_CONNS", 25),
 		DBMaxIdleConns: getEnvInt("DB_MAX_IDLE_CONNS", 10),
-		DBConnMaxLife:  getEnvDuration("DB_CONN_MAX_LIFETIME", 30*time.Minute),
-		DBConnMaxIdle:  getEnvDuration("DB_CONN_MAX_IDLE_TIME", 5*time.Minute),
+		DBConnMaxLife:     getEnvDuration("DB_CONN_MAX_LIFETIME", 30*time.Minute),
+		DBConnMaxIdle:     getEnvDuration("DB_CONN_MAX_IDLE_TIME", 5*time.Minute),
+		S3Endpoint:        os.Getenv("S3_ENDPOINT"),
+		S3PresignEndpoint: os.Getenv("S3_PRESIGN_ENDPOINT"),
+		S3Region:          getEnv("S3_REGION", "auto"),
+		S3Bucket:          os.Getenv("S3_BUCKET"),
+		S3AccessKeyID:     os.Getenv("S3_ACCESS_KEY_ID"),
+		S3SecretAccessKey: os.Getenv("S3_SECRET_ACCESS_KEY"),
+		S3PublicBaseURL:   os.Getenv("S3_PUBLIC_BASE_URL"),
+		S3UsePathStyle:    getEnvBool("S3_USE_PATH_STYLE", true),
 	}
 
 	if cfg.DatabaseURL == "" {
@@ -76,6 +92,15 @@ func getEnvDuration(key string, fallback time.Duration) time.Duration {
 	if v := os.Getenv(key); v != "" {
 		if d, err := time.ParseDuration(v); err == nil {
 			return d
+		}
+	}
+	return fallback
+}
+
+func getEnvBool(key string, fallback bool) bool {
+	if v := strings.TrimSpace(os.Getenv(key)); v != "" {
+		if b, err := strconv.ParseBool(v); err == nil {
+			return b
 		}
 	}
 	return fallback

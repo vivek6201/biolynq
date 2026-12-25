@@ -125,7 +125,7 @@ func (r *gormBioLinkRepo) CreateWithShortLink(ctx context.Context, l *models.Bio
 func (r *gormBioLinkRepo) Update(ctx context.Context, l *models.BioLink) error {
 	err := r.db.WithContext(ctx).
 		Model(l).
-		Select("title", "url", "position", "is_active", "is_pinned", "deep_link_config", "short_link_id").
+		Select("title", "url", "thumbnail_url", "position", "is_active", "is_pinned", "deep_link_config", "short_link_id").
 		Updates(l).Error
 	return dberr.MapPGError(err)
 }

@@ -38,3 +38,22 @@ func ValidateTargetURL(raw string) error {
 
 	return nil
 }
+
+// ValidateAssetURL allows URLs hosted under the configured object storage public base URL
+// (e.g., local RustFS in dev or Cloudflare R2 in prod), falling back to ValidateTargetURL otherwise.
+func ValidateAssetURL(raw, publicBaseURL string) error {
+	trimmed := strings.TrimSpace(raw)
+	if trimmed == "" {
+		return nil
+	}
+	base := strings.TrimRight(strings.TrimSpace(publicBaseURL), "/")
+	if base != "" && strings.HasPrefix(trimmed, base+"/") {
+		if parsed, err := url.ParseRequestURI(trimmed); err == nil {
+			scheme := strings.ToLower(parsed.Scheme)
+			if scheme == "http" || scheme == "https" {
+				return nil
+			}
+		}
+	}
+	return ValidateTargetURL(trimmed)
+}

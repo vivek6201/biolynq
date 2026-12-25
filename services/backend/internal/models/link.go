@@ -17,6 +17,7 @@ type BioLink struct {
 	ShortLink      *ShortLink      `gorm:"foreignKey:ShortLinkID;constraint:OnDelete:SET NULL" json:"short_link,omitempty"`
 	Title          string          `gorm:"type:varchar(160);not null" json:"title"`
 	URL            string          `gorm:"type:text;not null" json:"url"`
+	ThumbnailURL   string          `gorm:"type:text;not null;default:''" json:"thumbnail_url"`
 	Position       int             `gorm:"not null;default:0;index" json:"position"`
 	IsActive       bool            `gorm:"not null;default:true;index" json:"is_active"`
 	IsPinned       bool            `gorm:"not null;default:false;index" json:"is_pinned"`

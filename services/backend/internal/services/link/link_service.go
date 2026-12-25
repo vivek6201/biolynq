@@ -23,6 +23,7 @@ import (
 type CreateBioLinkInput struct {
 	Title          string          `json:"title" validate:"required,min=1,max=160"`
 	URL            string          `json:"url" validate:"required,max=2048"`
+	ThumbnailURL   string          `json:"thumbnail_url" validate:"omitempty,max=2048"`
 	Shorten        bool            `json:"shorten"`
 	Alias          string          `json:"alias" validate:"omitempty,min=3,max=32"`
 	IsPinned       bool            `json:"is_pinned"`
@@ -33,6 +34,7 @@ type CreateBioLinkInput struct {
 type UpdateBioLinkInput struct {
 	Title          *string         `json:"title" validate:"omitempty,min=1,max=160"`
 	URL            *string         `json:"url" validate:"omitempty,max=2048"`
+	ThumbnailURL   *string         `json:"thumbnail_url" validate:"omitempty,max=2048"`
 	IsActive       *bool           `json:"is_active"`
 	IsPinned       *bool           `json:"is_pinned"`
 	DeepLinkConfig json.RawMessage `json:"deep_link_config"`
@@ -40,11 +42,18 @@ type UpdateBioLinkInput struct {
 
 // LinkService manages creator bio links and delegates short-link creation to ShortenerService on demand.
 type LinkService struct {
-	bioLinks  linkrepo.BioLinkRepository
-	profiles  profilerepo.Repository
-	shortener *shortener.ShortenerService
-	cache     cache.Store
-	keys      cache.Keys
+	bioLinks        linkrepo.BioLinkRepository
+	profiles        profilerepo.Repository
+	shortener       *shortener.ShortenerService
+	cache           cache.Store
+	keys            cache.Keys
+	publicAssetBase string
+}
+
+// WithPublicAssetBaseURL trusts thumbnail URLs hosted under the configured object storage public base URL.
+func (s *LinkService) WithPublicAssetBaseURL(baseURL string) *LinkService {
+	s.publicAssetBase = strings.TrimRight(strings.TrimSpace(baseURL), "/")
+	return s
 }
 
 // NewLinkService constructs a LinkService.
@@ -79,6 +88,7 @@ func (s *LinkService) ListBioLinks(ctx context.Context, userID uuid.UUID) ([]mod
 func (s *LinkService) CreateBioLink(ctx context.Context, userID uuid.UUID, in CreateBioLinkInput) (*models.BioLink, error) {
 	in.Title = strings.TrimSpace(in.Title)
 	in.URL = strings.TrimSpace(in.URL)
+	in.ThumbnailURL = strings.TrimSpace(in.ThumbnailURL)
 	in.Alias = strings.TrimSpace(in.Alias)
 
 	if errs := utils.ValidateStruct(&in); errs != nil {
@@ -86,6 +96,11 @@ func (s *LinkService) CreateBioLink(ctx context.Context, userID uuid.UUID, in Cr
 	}
 	if err := shared.ValidateTargetURL(in.URL); err != nil {
 		return nil, err
+	}
+	if in.ThumbnailURL != "" {
+		if err := shared.ValidateAssetURL(in.ThumbnailURL, s.publicAssetBase); err != nil {
+			return nil, fmt.Errorf("%w: thumbnail_url must be a valid http or https URL", shared.ErrInvalidInput)
+		}
 	}
 
 	deepLink := in.DeepLinkConfig
@@ -112,6 +127,7 @@ func (s *LinkService) CreateBioLink(ctx context.Context, userID uuid.UUID, in Cr
 		ProfileID:      profile.ID,
 		Title:          in.Title,
 		URL:            in.URL,
+		ThumbnailURL:   in.ThumbnailURL,
 		Position:       int(count),
 		IsActive:       true,
 		IsPinned:       in.IsPinned,
@@ -181,6 +197,15 @@ func (s *LinkService) UpdateBioLink(ctx context.Context, userID, linkID uuid.UUI
 			return nil, err
 		}
 		link.URL = u
+	}
+	if in.ThumbnailURL != nil {
+		t := strings.TrimSpace(*in.ThumbnailURL)
+		if t != "" {
+			if err := shared.ValidateAssetURL(t, s.publicAssetBase); err != nil {
+				return nil, fmt.Errorf("%w: thumbnail_url must be a valid http or https URL", shared.ErrInvalidInput)
+			}
+		}
+		link.ThumbnailURL = t
 	}
 	if in.IsActive != nil {
 		link.IsActive = *in.IsActive

@@ -11,6 +11,7 @@ import (
 	"github.com/vivek6201/biolynq/internal/adapters/cache"
 	"github.com/vivek6201/biolynq/internal/adapters/http/handler"
 	"github.com/vivek6201/biolynq/internal/adapters/http/router"
+	"github.com/vivek6201/biolynq/internal/adapters/storage"
 	"github.com/vivek6201/biolynq/internal/adapters/stream"
 	"github.com/vivek6201/biolynq/internal/config"
 	"github.com/vivek6201/biolynq/internal/db"
@@ -78,11 +79,34 @@ func main() {
 	clickPub := stream.NewTelemetryPublisher(streamAdapter)
 	authSvc := authsvc.NewAuthService(userRepo, sessionRepo, profileRepo, cacheStore)
 	adminAuthSvc := authsvc.NewAdminAuthService(adminRepo, adminSessionRepo, cacheStore)
-	profileSvc := profilesvc.NewProfileService(profileRepo, cacheStore)
+	profileSvc := profilesvc.NewProfileService(profileRepo, cacheStore).WithPublicAssetBaseURL(cfg.S3PublicBaseURL)
 	shortenerSvc := shortenersvc.NewShortenerService(shortLinkRepo, cacheStore)
-	linkSvc := linksvc.NewLinkService(bioLinkRepo, profileRepo, shortenerSvc, cacheStore)
+	linkSvc := linksvc.NewLinkService(bioLinkRepo, profileRepo, shortenerSvc, cacheStore).WithPublicAssetBaseURL(cfg.S3PublicBaseURL)
 	redirectSvc := redirectsvc.NewRedirectService(shortLinkRepo, bioLinkRepo, cacheStore, clickPub)
 	analyticsSvc := analyticssvc.NewAnalyticsService(analyticsRepo, profileRepo, bioLinkRepo, shortLinkRepo, cacheStore)
+
+	// Object Storage (MinIO in dev, Cloudflare R2 / AWS S3 in prod)
+	var uploadHandler *handler.UploadHandler
+	if cfg.S3Endpoint != "" && cfg.S3Bucket != "" && cfg.S3AccessKeyID != "" && cfg.S3SecretAccessKey != "" {
+		objectStore, err := storage.NewS3Store(storage.S3Config{
+			Endpoint:        cfg.S3Endpoint,
+			PresignEndpoint: cfg.S3PresignEndpoint,
+			Region:          cfg.S3Region,
+			Bucket:          cfg.S3Bucket,
+			AccessKeyID:     cfg.S3AccessKeyID,
+			SecretAccessKey: cfg.S3SecretAccessKey,
+			PublicBaseURL:   cfg.S3PublicBaseURL,
+			UsePathStyle:    cfg.S3UsePathStyle,
+		})
+		if err != nil {
+			slog.Error("failed to initialize object storage", "error", err)
+			os.Exit(1)
+		}
+		uploadHandler = handler.NewUploadHandler(objectStore)
+		slog.Info("object storage enabled", "bucket", cfg.S3Bucket, "endpoint", cfg.S3Endpoint)
+	} else {
+		slog.Warn("object storage env vars not set; /v1/uploads/presign disabled")
+	}
 
 	// HTTP Adapter
 	app := router.New(router.Dependencies{
@@ -93,6 +117,7 @@ func main() {
 		Link:          handler.NewLinkHandler(linkSvc, shortenerSvc),
 		Redirect:      handler.NewRedirectHandler(redirectSvc),
 		Analytics:     handler.NewAnalyticsHandler(analyticsSvc),
+		Upload:        uploadHandler,
 		AuthService:   authSvc,
 		AdminService:  adminAuthSvc,
 		CacheClient:   cacheClient,

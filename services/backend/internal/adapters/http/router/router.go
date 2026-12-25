@@ -24,6 +24,7 @@ type Dependencies struct {
 	Link          *handler.LinkHandler
 	Redirect      *handler.RedirectHandler
 	Analytics     *handler.AnalyticsHandler
+	Upload        *handler.UploadHandler
 	AuthService   *authsvc.AuthService
 	AdminService  *authsvc.AdminAuthService
 	CacheClient   *cache.Client
@@ -90,6 +91,7 @@ func New(deps Dependencies) *fiber.App {
 	RegisterProfileRoutes(v1, deps.Profile, deps.AuthService)
 	RegisterLinkRoutes(v1, deps.Link, deps.AuthService)
 	RegisterAnalyticsRoutes(v1, deps.Analytics, deps.AuthService, deps.AdminService)
+	RegisterUploadRoutes(v1, deps.Upload, deps.AuthService)
 
 	return app
 }
