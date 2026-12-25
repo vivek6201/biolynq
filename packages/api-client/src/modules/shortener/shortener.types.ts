@@ -1,18 +1,18 @@
 import type { JsonObject } from "../../core/types";
 
-/** Short link model (matches GORM model JSON shape). */
+/** Short link model. */
 export interface ShortLink {
-  ID: string;
-  UserID: string;
-  Code: string;
-  TargetURL: string;
-  IsCustomAlias: boolean;
-  IsActive: boolean;
-  DeepLinkConfig: JsonObject;
-  ExpiresAt: string | null;
-  ClickCount: number;
-  CreatedAt: string;
-  UpdatedAt: string;
+  id: string;
+  user_id: string;
+  code: string;
+  target_url: string;
+  is_custom_alias: boolean;
+  is_active: boolean;
+  deep_link_config: JsonObject;
+  expires_at: string | null;
+  click_count: number;
+  created_at: string;
+  updated_at: string;
 }
 
 export interface CreateShortLinkInput {

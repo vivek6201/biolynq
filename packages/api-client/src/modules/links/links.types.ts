@@ -1,21 +1,21 @@
 import type { JsonObject } from "../../core/types";
 import type { ShortLink } from "../shortener/shortener.types";
 
-/** Bio link model (matches GORM model JSON shape). */
+/** Bio link model. */
 export interface BioLink {
-  ID: string;
-  ProfileID: string;
-  ShortLinkID: string | null;
-  ShortLink?: ShortLink | null;
-  Title: string;
-  URL: string;
-  Position: number;
-  IsActive: boolean;
-  IsPinned: boolean;
-  DeepLinkConfig: JsonObject;
-  ClickCount: number;
-  CreatedAt: string;
-  UpdatedAt: string;
+  id: string;
+  profile_id: string;
+  short_link_id: string | null;
+  short_link?: ShortLink | null;
+  title: string;
+  url: string;
+  position: number;
+  is_active: boolean;
+  is_pinned: boolean;
+  deep_link_config: JsonObject;
+  click_count: number;
+  created_at: string;
+  updated_at: string;
 }
 
 export interface CreateBioLinkInput {

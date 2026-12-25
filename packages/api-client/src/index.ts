@@ -53,9 +53,14 @@ export type BioLynqClient = ReturnType<typeof createBioLynqClient>;
 
 export { ApiError, type BioLynqClientConfig, type RequestOptions };
 export * from "./core/types";
+export * from "./core/validation";
 export * from "./modules/auth/auth.types";
+export * from "./modules/auth/auth.schemas";
 export * from "./modules/admin-auth/admin-auth.types";
 export * from "./modules/profile/profile.types";
+export * from "./modules/profile/profile.schemas";
 export * from "./modules/links/links.types";
+export * from "./modules/links/links.schemas";
 export * from "./modules/shortener/shortener.types";
+export * from "./modules/shortener/shortener.schemas";
 export * from "./modules/analytics/analytics.types";
