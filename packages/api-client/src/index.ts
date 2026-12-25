@@ -10,6 +10,7 @@ import { createAuthModule } from "./modules/auth/auth.api";
 import { createLinksModule } from "./modules/links/links.api";
 import { createProfileModule } from "./modules/profile/profile.api";
 import { createShortenerModule } from "./modules/shortener/shortener.api";
+import { createUploadsModule } from "./modules/uploads/uploads.api";
 
 /**
  * Creates a platform-agnostic, type-safe BioLynq API SDK instance.
@@ -33,6 +34,7 @@ export function createBioLynqClient(config: BioLynqClientConfig) {
     links: createLinksModule(http),
     shortener: createShortenerModule(http),
     analytics: createAnalyticsModule(http),
+    uploads: createUploadsModule(http),
     /** Build a tracked redirect URL for outbound short-link or bio-link clicks. */
     redirectUrl: {
       short: (code: string) =>
@@ -64,3 +66,4 @@ export * from "./modules/links/links.schemas";
 export * from "./modules/shortener/shortener.types";
 export * from "./modules/shortener/shortener.schemas";
 export * from "./modules/analytics/analytics.types";
+export * from "./modules/uploads/uploads.types";

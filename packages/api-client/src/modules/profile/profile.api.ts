@@ -1,6 +1,7 @@
 import type { HttpClient } from "../../core/client";
 import type {
   Profile,
+  PublishedProfileEntry,
   PublicProfile,
   UpdateProfileInput,
   UsernameAvailability,
@@ -8,6 +9,11 @@ import type {
 
 export function createProfileModule(http: HttpClient) {
   return {
+    listPublicSitemap: (signal?: AbortSignal) =>
+      http.get<PublishedProfileEntry[]>("/v1/public/profiles/sitemap", {
+        signal,
+      }),
+
     checkUsername: (username: string, signal?: AbortSignal) =>
       http.get<UsernameAvailability>("/v1/public/profiles/check-username", {
         query: { username },

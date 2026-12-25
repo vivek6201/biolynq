@@ -12,6 +12,10 @@ export const profilePresetValues = [
   "aura",
   "noir",
   "matcha",
+  "onepiece",
+  "doraemon",
+  "demonslayer",
+  "sakura",
 ] as const;
 
 export const profileSchema = z.object({
@@ -36,5 +40,14 @@ export const profileSchema = z.object({
     ),
   is_published: z.boolean(),
   preset: z.enum(profilePresetValues),
+  background_image: z
+    .string()
+    .trim()
+    .max(2048, "URL is too long")
+    .refine(
+      (val) => val === "" || safeHttpUrl.safeParse(val).success,
+      "Background URL must be a valid http or https URL",
+    )
+    .optional(),
 });
 export type ProfileFormValues = z.infer<typeof profileSchema>;

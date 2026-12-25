@@ -9,6 +9,7 @@ export interface BioLink {
   short_link?: ShortLink | null;
   title: string;
   url: string;
+  thumbnail_url: string;
   position: number;
   is_active: boolean;
   is_pinned: boolean;
@@ -21,6 +22,7 @@ export interface BioLink {
 export interface CreateBioLinkInput {
   title: string;
   url: string;
+  thumbnail_url?: string;
   shorten?: boolean;
   alias?: string;
   is_pinned?: boolean;
@@ -30,6 +32,7 @@ export interface CreateBioLinkInput {
 export interface UpdateBioLinkInput {
   title?: string;
   url?: string;
+  thumbnail_url?: string;
   is_active?: boolean;
   is_pinned?: boolean;
   deep_link_config?: JsonObject;

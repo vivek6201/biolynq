@@ -31,10 +31,16 @@ export interface UsernameAvailability {
   reason?: string;
 }
 
+export interface PublishedProfileEntry {
+  username: string;
+  updated_at: string;
+}
+
 export interface PublicBioLink {
   id: string;
   title: string;
   url: string;
+  thumbnail_url?: string;
   position: number;
   is_pinned: boolean;
   short_code?: string;
