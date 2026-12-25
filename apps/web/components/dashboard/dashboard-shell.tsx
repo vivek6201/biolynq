@@ -1,0 +1,180 @@
+"use client"
+
+import Link from "next/link"
+import { usePathname, useRouter } from "next/navigation"
+import {
+  BarChart3,
+  ExternalLink,
+  LayoutDashboard,
+  Link2,
+  Loader2,
+  LogOut,
+  Palette,
+  Scissors,
+} from "lucide-react"
+import { motion } from "motion/react"
+import { toast } from "sonner"
+
+import { BrandLogo } from "@/components/brand-logo"
+import { ThemeToggle } from "@/components/theme-toggle"
+import { useRequireAuth } from "@/hooks/use-require-auth"
+import { cn } from "@workspace/ui/lib/utils"
+
+const NAV_ITEMS = [
+  { href: "/dashboard", label: "Overview", icon: LayoutDashboard },
+  { href: "/dashboard/links", label: "Bio Links", icon: Link2 },
+  { href: "/dashboard/short-links", label: "Short Links", icon: Scissors },
+  { href: "/dashboard/profile", label: "Appearance", icon: Palette },
+  { href: "/dashboard/analytics", label: "Analytics", icon: BarChart3 },
+]
+
+export function DashboardShell({ children }: { children: React.ReactNode }) {
+  const pathname = usePathname()
+  const router = useRouter()
+  const { user, isReady, logout } = useRequireAuth()
+
+  async function handleLogout() {
+    try {
+      await logout()
+      toast.success("Signed out")
+      router.replace("/login")
+    } catch {
+      toast.error("Failed to sign out")
+    }
+  }
+
+  if (!isReady || !user) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-background">
+        <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
+      </div>
+    )
+  }
+
+  return (
+    <div className="flex min-h-screen bg-background">
+      {/* Desktop Sidebar */}
+      <aside className="sticky top-0 hidden h-screen w-64 shrink-0 flex-col border-r border-border/70 bg-card/50 px-4 py-5 backdrop-blur-xl md:flex">
+        <div className="px-2">
+          <BrandLogo href="/dashboard" />
+        </div>
+
+        <nav className="mt-8 flex-1 space-y-1">
+          {NAV_ITEMS.map((item) => {
+            const active =
+              item.href === "/dashboard"
+                ? pathname === "/dashboard"
+                : pathname.startsWith(item.href)
+            return (
+              <Link
+                key={item.href}
+                href={item.href}
+                className={cn(
+                  "relative flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-colors",
+                  active
+                    ? "text-foreground"
+                    : "text-muted-foreground hover:bg-accent/60 hover:text-foreground",
+                )}
+              >
+                {active ? (
+                  <motion.span
+                    layoutId="sidebar-active-pill"
+                    className="absolute inset-0 -z-10 rounded-xl border border-border/70 bg-background shadow-xs"
+                    transition={{ type: "spring", bounce: 0.18, duration: 0.35 }}
+                  />
+                ) : null}
+                <item.icon className="h-4 w-4 shrink-0" />
+                {item.label}
+              </Link>
+            )
+          })}
+        </nav>
+
+        <div className="space-y-3 border-t border-border/70 pt-4">
+          <Link
+            href={`/${user.username}`}
+            target="_blank"
+            className="flex items-center justify-between rounded-xl border border-border/70 bg-background/80 px-3 py-2 text-xs font-medium text-foreground transition hover:bg-accent"
+          >
+            <span className="truncate">/{user.username}</span>
+            <ExternalLink className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+          </Link>
+
+          <div className="flex items-center justify-between gap-2 px-1">
+            <div className="min-w-0">
+              <p className="truncate text-xs font-medium text-foreground">
+                @{user.username}
+              </p>
+              <p className="truncate text-[11px] text-muted-foreground">
+                {user.email}
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={handleLogout}
+              title="Sign out"
+              className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-muted-foreground transition hover:bg-accent hover:text-foreground"
+            >
+              <LogOut className="h-4 w-4" />
+            </button>
+          </div>
+        </div>
+      </aside>
+
+      {/* Main Content */}
+      <div className="flex min-w-0 flex-1 flex-col">
+        <header className="sticky top-0 z-30 flex h-16 items-center justify-between border-b border-border/70 bg-background/75 px-4 backdrop-blur-xl sm:px-8">
+          <div className="flex items-center gap-3">
+            <div className="md:hidden">
+              <BrandLogo href="/dashboard" />
+            </div>
+            <span className="hidden text-xs text-muted-foreground md:inline">
+              Creator Studio
+            </span>
+          </div>
+
+          <div className="flex items-center gap-2">
+            <Link
+              href={`/${user.username}`}
+              target="_blank"
+              className="hidden items-center gap-1.5 rounded-xl border border-border/70 bg-card/80 px-3 py-1.5 text-xs font-medium text-foreground transition hover:bg-accent sm:inline-flex"
+            >
+              View bio
+              <ExternalLink className="h-3 w-3 text-muted-foreground" />
+            </Link>
+            <ThemeToggle />
+          </div>
+        </header>
+
+        {/* Mobile Nav */}
+        <nav className="flex gap-1 overflow-x-auto border-b border-border/70 bg-card/40 px-3 py-2 md:hidden">
+          {NAV_ITEMS.map((item) => {
+            const active =
+              item.href === "/dashboard"
+                ? pathname === "/dashboard"
+                : pathname.startsWith(item.href)
+            return (
+              <Link
+                key={item.href}
+                href={item.href}
+                className={cn(
+                  "flex shrink-0 items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium transition",
+                  active
+                    ? "bg-foreground text-background"
+                    : "text-muted-foreground hover:bg-accent hover:text-foreground",
+                )}
+              >
+                <item.icon className="h-3.5 w-3.5" />
+                {item.label}
+              </Link>
+            )
+          })}
+        </nav>
+
+        <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-8 sm:px-8">
+          {children}
+        </main>
+      </div>
+    </div>
+  )
+}

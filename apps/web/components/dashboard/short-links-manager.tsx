@@ -1,0 +1,154 @@
+"use client"
+
+import { zodResolver } from "@hookform/resolvers/zod"
+import { ApiError } from "@workspace/api-client"
+import { Loader2, Plus, Scissors } from "lucide-react"
+import { useForm } from "react-hook-form"
+import { toast } from "sonner"
+
+import { ShortLinkRow } from "@/components/dashboard/short-link-row"
+import { BlurFade, SpotlightCard } from "@/components/motion/primitives"
+import { AvailabilityStatus } from "@/components/shared/availability-status"
+import {
+  Form,
+  FormControl,
+  FormField,
+  FormItem,
+  FormLabel,
+  FormMessage,
+} from "@/components/ui/form"
+import { EmptyState, Input, Skeleton } from "@/components/ui/primitives"
+import { useAliasAvailability } from "@/hooks/use-availability"
+import { useShortLinkActions } from "@/hooks/use-link-actions"
+import {
+  createShortLinkSchema,
+  type CreateShortLinkFormValues,
+} from "@/lib/schemas"
+
+export function ShortLinksManager() {
+  const { links, isLoading, createShortLink, toggleActive, removeShortLink } =
+    useShortLinkActions()
+
+  const form = useForm<CreateShortLinkFormValues>({
+    resolver: zodResolver(createShortLinkSchema),
+    defaultValues: { target_url: "", alias: "" },
+  })
+
+  const alias = form.watch("alias")
+  const aliasCheck = useAliasAvailability(alias, alias.trim().length > 0)
+
+  async function onSubmit(values: CreateShortLinkFormValues) {
+    if (values.alias && aliasCheck.available === false) {
+      form.setError("alias", {
+        message: aliasCheck.reason ?? "Alias is already taken",
+      })
+      return
+    }
+    try {
+      await createShortLink({
+        target_url: values.target_url,
+        alias: values.alias || undefined,
+      })
+      form.reset()
+    } catch (err) {
+      toast.error(
+        err instanceof ApiError ? err.message : "Could not create short link",
+      )
+    }
+  }
+
+  return (
+    <div className="space-y-8">
+      <BlurFade delay={0.04}>
+        <SpotlightCard className="p-6">
+          <Form {...form}>
+            <form
+              onSubmit={form.handleSubmit(onSubmit)}
+              className="grid items-start gap-4 sm:grid-cols-12"
+            >
+              <FormField
+                control={form.control}
+                name="target_url"
+                render={({ field }) => (
+                  <FormItem className="sm:col-span-6">
+                    <FormLabel>Target URL</FormLabel>
+                    <FormControl>
+                      <Input
+                        type="url"
+                        placeholder="https://example.com/very-long-url"
+                        {...field}
+                      />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+
+              <FormField
+                control={form.control}
+                name="alias"
+                render={({ field }) => (
+                  <FormItem className="sm:col-span-3">
+                    <FormLabel>Custom alias</FormLabel>
+                    <FormControl>
+                      <Input placeholder="promo26" {...field} />
+                    </FormControl>
+                    {alias.trim().length >= 3 ? (
+                      <AvailabilityStatus
+                        checking={aliasCheck.checking}
+                        available={aliasCheck.available}
+                        reason={aliasCheck.reason}
+                        availableLabel="Free"
+                        takenLabel="Taken"
+                      />
+                    ) : null}
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+
+              <div className="pt-5 sm:col-span-3">
+                <button
+                  type="submit"
+                  disabled={form.formState.isSubmitting}
+                  className="inline-flex h-10 w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 px-4 text-sm font-medium text-white shadow-sm transition hover:opacity-95 disabled:opacity-60"
+                >
+                  {form.formState.isSubmitting ? (
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                  ) : (
+                    <Plus className="h-4 w-4" />
+                  )}
+                  Shorten
+                </button>
+              </div>
+            </form>
+          </Form>
+        </SpotlightCard>
+      </BlurFade>
+
+      <div className="space-y-3">
+        {isLoading ? (
+          <>
+            <Skeleton className="h-20 w-full" />
+            <Skeleton className="h-20 w-full" />
+          </>
+        ) : links.length === 0 ? (
+          <EmptyState
+            icon={<Scissors className="h-5 w-5" />}
+            title="No short links yet"
+            description="Paste any URL above to generate a fast tracked short link."
+          />
+        ) : (
+          links.map((sl) => (
+            <ShortLinkRow
+              key={sl.ID}
+              link={sl}
+              onToggleActive={toggleActive}
+              onDelete={removeShortLink}
+            />
+          ))
+        )}
+      </div>
+    </div>
+  )
+}

@@ -1,0 +1,18 @@
+import { ShortLinksManager } from "@/components/dashboard/short-links-manager"
+
+export default function ShortLinksPage() {
+  return (
+    <div className="space-y-8">
+      <div>
+        <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">
+          Short Links
+        </h1>
+        <p className="mt-1 text-sm text-muted-foreground">
+          Create standalone tracked URLs with custom aliases or auto Base62
+          codes.
+        </p>
+      </div>
+      <ShortLinksManager />
+    </div>
+  )
+}

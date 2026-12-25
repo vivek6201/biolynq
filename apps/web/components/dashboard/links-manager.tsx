@@ -1,0 +1,255 @@
+"use client"
+
+import { zodResolver } from "@hookform/resolvers/zod"
+import { ApiError } from "@workspace/api-client"
+import { Link2, Loader2, Pin, Plus, Scissors } from "lucide-react"
+import { AnimatePresence, motion } from "motion/react"
+import { useForm } from "react-hook-form"
+import { toast } from "sonner"
+
+import { BioLinkRow } from "@/components/dashboard/bio-link-row"
+import { BlurFade, SpotlightCard } from "@/components/motion/primitives"
+import { AvailabilityStatus } from "@/components/shared/availability-status"
+import {
+  Form,
+  FormControl,
+  FormField,
+  FormItem,
+  FormLabel,
+  FormMessage,
+} from "@/components/ui/form"
+import {
+  EmptyState,
+  Input,
+  Skeleton,
+  Switch,
+} from "@/components/ui/primitives"
+import { useAliasAvailability } from "@/hooks/use-availability"
+import { useBioLinkActions } from "@/hooks/use-link-actions"
+import {
+  createBioLinkSchema,
+  type CreateBioLinkFormValues,
+} from "@/lib/schemas"
+
+export function LinksManager() {
+  const {
+    links,
+    isLoading,
+    createLink,
+    toggleActive,
+    togglePinned,
+    removeLink,
+    moveLink,
+  } = useBioLinkActions()
+
+  const form = useForm<CreateBioLinkFormValues>({
+    resolver: zodResolver(createBioLinkSchema),
+    defaultValues: {
+      title: "",
+      url: "",
+      shorten: false,
+      alias: "",
+      is_pinned: false,
+    },
+  })
+
+  const shorten = form.watch("shorten")
+  const alias = form.watch("alias")
+  const aliasCheck = useAliasAvailability(alias, shorten)
+
+  async function onSubmit(values: CreateBioLinkFormValues) {
+    if (values.shorten && values.alias && aliasCheck.available === false) {
+      form.setError("alias", {
+        message: aliasCheck.reason ?? "Alias is already taken",
+      })
+      return
+    }
+    try {
+      await createLink({
+        title: values.title,
+        url: values.url,
+        shorten: values.shorten,
+        alias: values.shorten && values.alias ? values.alias : undefined,
+        is_pinned: values.is_pinned,
+      })
+      form.reset()
+    } catch (err) {
+      toast.error(err instanceof ApiError ? err.message : "Could not add link")
+    }
+  }
+
+  return (
+    <div className="space-y-8">
+      <BlurFade delay={0.04}>
+        <SpotlightCard className="p-6">
+          <Form {...form}>
+            <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
+              <div className="grid gap-4 sm:grid-cols-2">
+                <FormField
+                  control={form.control}
+                  name="title"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Title</FormLabel>
+                      <FormControl>
+                        <Input placeholder="My Portfolio" {...field} />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+                <FormField
+                  control={form.control}
+                  name="url"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Destination URL</FormLabel>
+                      <FormControl>
+                        <Input
+                          type="url"
+                          placeholder="https://example.com"
+                          {...field}
+                        />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+              </div>
+
+              <div className="grid gap-3 sm:grid-cols-2">
+                <FormField
+                  control={form.control}
+                  name="shorten"
+                  render={({ field }) => (
+                    <div className="flex items-center justify-between gap-4 rounded-xl border border-border/70 bg-background/60 px-4 py-3">
+                      <div className="flex items-center gap-2.5">
+                        <Scissors className="h-4 w-4 text-indigo-500" />
+                        <div>
+                          <p className="text-xs font-medium">
+                            Convert to Short Link
+                          </p>
+                          <p className="text-[11px] text-muted-foreground">
+                            Clean /s/ alias attached automatically
+                          </p>
+                        </div>
+                      </div>
+                      <Switch
+                        checked={field.value}
+                        onCheckedChange={field.onChange}
+                        label="Convert to short link"
+                      />
+                    </div>
+                  )}
+                />
+
+                <FormField
+                  control={form.control}
+                  name="is_pinned"
+                  render={({ field }) => (
+                    <div className="flex items-center justify-between gap-4 rounded-xl border border-border/70 bg-background/60 px-4 py-3">
+                      <div className="flex items-center gap-2.5">
+                        <Pin className="h-4 w-4 text-violet-500" />
+                        <div>
+                          <p className="text-xs font-medium">Pin as badge</p>
+                          <p className="text-[11px] text-muted-foreground">
+                            Shows right below your @username
+                          </p>
+                        </div>
+                      </div>
+                      <Switch
+                        checked={field.value}
+                        onCheckedChange={field.onChange}
+                        label="Pin link"
+                      />
+                    </div>
+                  )}
+                />
+              </div>
+
+              <AnimatePresence>
+                {shorten ? (
+                  <motion.div
+                    initial={{ opacity: 0, height: 0 }}
+                    animate={{ opacity: 1, height: "auto" }}
+                    exit={{ opacity: 0, height: 0 }}
+                    className="overflow-hidden"
+                  >
+                    <FormField
+                      control={form.control}
+                      name="alias"
+                      render={({ field }) => (
+                        <FormItem>
+                          <div className="flex items-center justify-between">
+                            <FormLabel>Custom alias (optional)</FormLabel>
+                            <span className="text-[11px] text-muted-foreground">
+                              Leave blank for auto Base62 code
+                            </span>
+                          </div>
+                          <FormControl>
+                            <Input placeholder="launch26" {...field} />
+                          </FormControl>
+                          {alias.trim().length >= 3 ? (
+                            <AvailabilityStatus
+                              checking={aliasCheck.checking}
+                              available={aliasCheck.available}
+                              reason={aliasCheck.reason}
+                            />
+                          ) : null}
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+                  </motion.div>
+                ) : null}
+              </AnimatePresence>
+
+              <button
+                type="submit"
+                disabled={form.formState.isSubmitting}
+                className="inline-flex h-10 items-center gap-2 rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 px-5 text-sm font-medium text-white shadow-sm transition hover:opacity-95 disabled:opacity-60"
+              >
+                {form.formState.isSubmitting ? (
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                ) : (
+                  <Plus className="h-4 w-4" />
+                )}
+                Add bio link
+              </button>
+            </form>
+          </Form>
+        </SpotlightCard>
+      </BlurFade>
+
+      <div className="space-y-3">
+        {isLoading ? (
+          <>
+            <Skeleton className="h-20 w-full" />
+            <Skeleton className="h-20 w-full" />
+          </>
+        ) : links.length === 0 ? (
+          <EmptyState
+            icon={<Link2 className="h-5 w-5" />}
+            title="No bio links yet"
+            description="Create your first link above and it will appear on your public page immediately."
+          />
+        ) : (
+          <AnimatePresence>
+            {links.map((link, idx) => (
+              <BioLinkRow
+                key={link.ID}
+                link={link}
+                index={idx}
+                total={links.length}
+                onMove={moveLink}
+                onTogglePin={togglePinned}
+                onToggleActive={toggleActive}
+                onDelete={removeLink}
+              />
+            ))}
+          </AnimatePresence>
+        )}
+      </div>
+    </div>
+  )
+}
