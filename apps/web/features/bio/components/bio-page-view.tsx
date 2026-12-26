@@ -3,11 +3,12 @@
 import * as React from "react"
 import dynamic from "next/dynamic"
 import { motion } from "motion/react"
-import { ArrowUpRight, Pin, Share2 } from "lucide-react"
+import { ArrowUpRight, Share2 } from "lucide-react"
 
 import { BioBackdrop } from "@/features/bio/components/bio-backdrop"
 import { BioDecorations } from "@/features/bio/components/bio-decorations"
 import { BioJoinFooter } from "@/features/bio/components/bio-join-footer"
+import { LinkIcon } from "@/features/bio/components/link-icon"
 import { resolveBioTheme } from "@/features/bio/themes"
 import { cn } from "@workspace/ui/lib/utils"
 
@@ -215,12 +216,12 @@ export function BioPageView({
                   whileTap={{ scale: 0.94 }}
                   className={badgeClasses}
                 >
-                  <Pin className="h-3 w-3" />
+                  <LinkIcon url={link.url} thumbnailUrl={link.thumbnail_url} />
                   <span className="max-w-35 truncate">{link.title}</span>
                 </motion.a>
               ) : (
                 <span key={`pin-${link.id}`} className={badgeClasses}>
-                  <Pin className="h-3 w-3" />
+                  <LinkIcon url={link.url} thumbnailUrl={link.thumbnail_url} />
                   <span className="max-w-30 truncate">{link.title}</span>
                 </span>
               )

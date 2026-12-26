@@ -2,7 +2,7 @@
 
 import * as React from "react"
 import { motion } from "motion/react"
-import { ArrowUpRight, ChevronLeft, ChevronRight, Pin } from "lucide-react"
+import { ArrowUpRight, ChevronLeft, ChevronRight, Globe } from "lucide-react"
 
 import { BioDecorations } from "@/features/bio/components/bio-decorations"
 import { BIO_THEME_LIST } from "@/features/bio/themes"
@@ -154,7 +154,7 @@ export function ThemeCarousel() {
                     theme.badgeClass
                   )}
                 >
-                  <Pin className="h-2.5 w-2.5" />
+                  <Globe className="h-2.5 w-2.5" />
                   Featured
                 </span>
 

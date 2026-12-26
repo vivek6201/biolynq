@@ -1,6 +1,7 @@
 "use client"
 
 import * as React from "react"
+import dynamic from "next/dynamic"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { zodResolver } from "@hookform/resolvers/zod"
@@ -9,7 +10,13 @@ import {
   loginSchema,
   type LoginFormValues,
 } from "@workspace/api-client"
-import { ArrowRight, Loader2 } from "lucide-react"
+import {
+  Tabs,
+  TabsContent,
+  TabsList,
+  TabsTrigger,
+} from "@workspace/ui/components/tabs"
+import { ArrowRight, KeyRound, Loader2, Mail } from "lucide-react"
 import { motion } from "motion/react"
 import { useForm } from "react-hook-form"
 import { toast } from "sonner"
@@ -23,9 +30,19 @@ import {
   FormMessage,
 } from "@/components/ui/form"
 import { PasswordInput } from "@/components/ui/password-input"
-import { Input } from "@/components/ui/primitives"
+import { Input, Skeleton } from "@/components/ui/primitives"
 import { useAuthStore } from "@/features/auth/store/auth-store"
 import { api } from "@/lib/api"
+
+const EmailOtpForm = dynamic(
+  () =>
+    import("@/features/auth/components/email-otp-form").then(
+      (m) => m.EmailOtpForm,
+    ),
+  {
+    loading: () => <Skeleton className="h-44 w-full rounded-2xl" />,
+  },
+)
 
 export function LoginForm() {
   const router = useRouter()
@@ -68,75 +85,94 @@ export function LoginForm() {
         </p>
       </div>
 
-      <Form {...form}>
-        <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-5">
-          <FormField
-            control={form.control}
-            name="email"
-            render={({ field }) => (
-              <FormItem>
-                <FormLabel>Email</FormLabel>
-                <FormControl>
-                  <Input
-                    type="email"
-                    autoComplete="email"
-                    placeholder="you@domain.com"
-                    className="h-11 rounded-xl"
-                    {...field}
-                  />
-                </FormControl>
-                <FormMessage />
-              </FormItem>
-            )}
-          />
+      <Tabs defaultValue="password" className="space-y-5">
+        <TabsList className="grid w-full grid-cols-2">
+          <TabsTrigger value="password">
+            <KeyRound />
+            <span>Password</span>
+          </TabsTrigger>
+          <TabsTrigger value="otp">
+            <Mail />
+            <span>Email code</span>
+          </TabsTrigger>
+        </TabsList>
 
-          <FormField
-            control={form.control}
-            name="password"
-            render={({ field }) => (
-              <FormItem>
-                <FormLabel>Password</FormLabel>
-                <FormControl>
-                  <PasswordInput
-                    autoComplete="current-password"
-                    placeholder="••••••••"
-                    className="h-11 rounded-xl"
-                    {...field}
-                  />
-                </FormControl>
-                <FormMessage />
-              </FormItem>
-            )}
-          />
+        <TabsContent value="password">
+          <Form {...form}>
+            <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-5">
+              <FormField
+                control={form.control}
+                name="email"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Email</FormLabel>
+                    <FormControl>
+                      <Input
+                        type="email"
+                        autoComplete="email"
+                        placeholder="you@domain.com"
+                        className="h-11 rounded-xl"
+                        {...field}
+                      />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
 
-          {serverError ? (
-            <motion.div
-              initial={{ opacity: 0, y: -4 }}
-              animate={{ opacity: 1, y: 0 }}
-              className="rounded-xl border border-destructive/25 bg-destructive/10 px-3.5 py-2.5 text-xs text-destructive"
-            >
-              {serverError}
-            </motion.div>
-          ) : null}
+              <FormField
+                control={form.control}
+                name="password"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Password</FormLabel>
+                    <FormControl>
+                      <PasswordInput
+                        autoComplete="current-password"
+                        placeholder="••••••••"
+                        className="h-11 rounded-xl"
+                        {...field}
+                      />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
 
-          <motion.button
-            type="submit"
-            whileHover={{ scale: 1.01 }}
-            whileTap={{ scale: 0.985 }}
-            disabled={form.formState.isSubmitting}
-            className="group inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-zinc-950 text-sm font-medium text-white shadow-md transition hover:bg-zinc-800 disabled:opacity-60 dark:bg-white dark:text-zinc-950 dark:hover:bg-zinc-200"
-          >
-            {form.formState.isSubmitting ? (
-              <Loader2 className="h-4 w-4 animate-spin" />
-            ) : (
-              <>
-                <span>Sign in</span>
-                <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" />
-              </>
-            )}
-          </motion.button>
-        </form>
-      </Form>
+              {serverError ? (
+                <motion.div
+                  initial={{ opacity: 0, y: -4 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  className="rounded-xl border border-destructive/25 bg-destructive/10 px-3.5 py-2.5 text-xs text-destructive"
+                >
+                  {serverError}
+                </motion.div>
+              ) : null}
+
+              <motion.button
+                type="submit"
+                whileHover={{ scale: 1.01 }}
+                whileTap={{ scale: 0.985 }}
+                disabled={form.formState.isSubmitting}
+                className="group inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-zinc-950 text-sm font-medium text-white shadow-md transition hover:bg-zinc-800 disabled:opacity-60 dark:bg-white dark:text-zinc-950 dark:hover:bg-zinc-200"
+              >
+                {form.formState.isSubmitting ? (
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                ) : (
+                  <>
+                    <span>Sign in</span>
+                    <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" />
+                  </>
+                )}
+              </motion.button>
+            </form>
+          </Form>
+        </TabsContent>
+
+        <TabsContent value="otp">
+          <EmailOtpForm />
+        </TabsContent>
+      </Tabs>
 
       <p className="mt-7 text-center text-xs text-muted-foreground">
         Don&apos;t have an account?{" "}
