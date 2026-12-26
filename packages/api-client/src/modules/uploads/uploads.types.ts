@@ -1,6 +1,10 @@
 export type UploadPurpose = "avatar" | "thumbnail" | "background";
 
-export type AllowedImageMime = "image/jpeg" | "image/png" | "image/webp";
+export type AllowedImageMime =
+  | "image/jpeg"
+  | "image/png"
+  | "image/webp"
+  | "image/gif";
 
 export interface PresignUploadInput {
   content_type: AllowedImageMime;

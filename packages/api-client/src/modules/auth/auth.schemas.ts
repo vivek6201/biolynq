@@ -57,3 +57,27 @@ export const verifyOtpSchema = z.object({
     .regex(/^\d{6}$/, "Enter the 6-digit sign-in code"),
 })
 export type VerifyOtpFormValues = z.infer<typeof verifyOtpSchema>
+
+export const forgotPasswordSchema = z.object({
+  email: z.string().trim().email("Enter a valid email address").max(255),
+})
+export type ForgotPasswordFormValues = z.infer<typeof forgotPasswordSchema>
+
+export const resetPasswordSchema = z
+  .object({
+    email: z.string().trim().email("Enter a valid email address").max(255),
+    code: z
+      .string()
+      .trim()
+      .regex(/^\d{6}$/, "Enter the 6-digit reset code"),
+    new_password: z
+      .string()
+      .min(8, "Password must be at least 8 characters")
+      .max(128, "Max 128 characters"),
+    confirm_password: z.string().min(1, "Please confirm your new password"),
+  })
+  .refine((data) => data.new_password === data.confirm_password, {
+    path: ["confirm_password"],
+    message: "Passwords do not match",
+  })
+export type ResetPasswordFormValues = z.infer<typeof resetPasswordSchema>

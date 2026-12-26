@@ -73,5 +73,20 @@ export function createAuthModule(http: HttpClient) {
         { email, code },
         { signal },
       ),
+
+    forgotPassword: (email: string, signal?: AbortSignal) =>
+      http.post<{ sent: boolean }>(
+        "/v1/auth/forgot-password",
+        { email },
+        { signal },
+      ),
+
+    resetPassword: (
+      input: { email: string; code: string; new_password: string },
+      signal?: AbortSignal,
+    ) =>
+      http.post<{ reset: boolean }>("/v1/auth/reset-password", input, {
+        signal,
+      }),
   };
 }
