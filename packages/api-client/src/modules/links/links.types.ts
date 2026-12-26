@@ -33,6 +33,8 @@ export interface UpdateBioLinkInput {
   title?: string;
   url?: string;
   thumbnail_url?: string;
+  shorten?: boolean;
+  alias?: string;
   is_active?: boolean;
   is_pinned?: boolean;
   deep_link_config?: JsonObject;

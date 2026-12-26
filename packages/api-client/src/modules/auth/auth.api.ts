@@ -59,5 +59,19 @@ export function createAuthModule(http: HttpClient) {
         undefined,
         { signal },
       ),
+
+    requestOtp: (email: string, signal?: AbortSignal) =>
+      http.post<{ sent: boolean }>(
+        "/v1/auth/otp/request",
+        { email },
+        { signal },
+      ),
+
+    verifyOtp: (email: string, code: string, signal?: AbortSignal) =>
+      http.post<AuthSessionResponse>(
+        "/v1/auth/otp/verify",
+        { email, code },
+        { signal },
+      ),
   };
 }
