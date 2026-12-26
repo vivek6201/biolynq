@@ -35,6 +35,8 @@ type UpdateBioLinkInput struct {
 	Title          *string         `json:"title" validate:"omitempty,min=1,max=160"`
 	URL            *string         `json:"url" validate:"omitempty,max=2048"`
 	ThumbnailURL   *string         `json:"thumbnail_url" validate:"omitempty,max=2048"`
+	Shorten        *bool           `json:"shorten"`
+	Alias          *string         `json:"alias" validate:"omitempty,min=3,max=32"`
 	IsActive       *bool           `json:"is_active"`
 	IsPinned       *bool           `json:"is_pinned"`
 	DeepLinkConfig json.RawMessage `json:"deep_link_config"`
@@ -218,6 +220,26 @@ func (s *LinkService) UpdateBioLink(ctx context.Context, userID, linkID uuid.UUI
 			return nil, fmt.Errorf("%w: deep_link_config must be valid JSON", shared.ErrInvalidInput)
 		}
 		link.DeepLinkConfig = in.DeepLinkConfig
+	}
+
+	if in.Shorten != nil && *in.Shorten && link.ShortLinkID == nil {
+		if s.shortener == nil {
+			return nil, errors.New("shortener service unavailable")
+		}
+		alias := ""
+		if in.Alias != nil {
+			alias = strings.TrimSpace(*in.Alias)
+		}
+		sl, err := s.shortener.CreateShortLink(ctx, userID, shortener.CreateShortLinkInput{
+			TargetURL:      link.URL,
+			Alias:          alias,
+			DeepLinkConfig: link.DeepLinkConfig,
+		})
+		if err != nil {
+			return nil, err
+		}
+		link.ShortLinkID = &sl.ID
+		link.ShortLink = sl
 	}
 
 	if err := s.bioLinks.Update(ctx, link); err != nil {

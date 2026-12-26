@@ -196,6 +196,65 @@ func (h *AuthHandler) VerifyEmail(c *fiber.Ctx) error {
 	return utils.OK(c, fiber.Map{"verified": true})
 }
 
+type requestOTPRequest struct {
+	Email string `json:"email" validate:"required,email,max=255"`
+}
+
+type verifyOTPRequest struct {
+	Email string `json:"email" validate:"required,email,max=255"`
+	Code  string `json:"code" validate:"required,len=6,numeric"`
+}
+
+// RequestOTP sends a 6-digit passwordless login code to the given email address.
+func (h *AuthHandler) RequestOTP(c *fiber.Ctx) error {
+	req, ok := utils.ParseAndValidate[requestOTPRequest](c)
+	if !ok {
+		return nil
+	}
+	if err := h.users.RequestEmailOTP(c.UserContext(), req.Email); err != nil {
+		if errors.Is(err, shared.ErrInvalidInput) {
+			return utils.FailMessage(c, fiber.StatusBadRequest, "INVALID_INPUT", err.Error())
+		}
+		return utils.FailMessage(c, fiber.StatusInternalServerError, "OTP_REQUEST_FAILED", "failed to send login code")
+	}
+	return utils.OK(c, fiber.Map{"sent": true})
+}
+
+// VerifyOTP verifies a 6-digit login code, creates the user if new, and issues a session cookie.
+func (h *AuthHandler) VerifyOTP(c *fiber.Ctx) error {
+	req, ok := utils.ParseAndValidate[verifyOTPRequest](c)
+	if !ok {
+		return nil
+	}
+	res, err := h.users.VerifyEmailOTP(c.UserContext(), req.Email, req.Code, ClientMeta(c))
+	if err != nil {
+		switch {
+		case errors.Is(err, shared.ErrInvalidInput):
+			return utils.FailMessage(c, fiber.StatusBadRequest, "INVALID_CODE", err.Error())
+		case errors.Is(err, shared.ErrAccountSuspended):
+			return MapAuthError(c, err)
+		default:
+			return utils.FailMessage(c, fiber.StatusInternalServerError, "OTP_VERIFY_FAILED", "failed to verify login code")
+		}
+	}
+
+	username := ""
+	if res.User.Profile != nil {
+		username = res.User.Profile.Username
+	}
+	SetSessionCookie(c, middleware.UserSessionCookie, res.RawToken, res.ExpiresAt)
+	return utils.OK(c, fiber.Map{
+		"user": fiber.Map{
+			"id":             res.User.ID,
+			"email":          res.User.Email,
+			"status":         res.User.Status,
+			"username":       username,
+			"email_verified": res.User.EmailVerifiedAt != nil,
+		},
+		"expires_at": res.ExpiresAt,
+	})
+}
+
 // ResendVerification sends a fresh 6-digit email verification code to the authenticated user.
 func (h *AuthHandler) ResendVerification(c *fiber.Ctx) error {
 	principal, ok := middleware.UserFromCtx(c)
