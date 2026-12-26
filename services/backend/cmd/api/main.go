@@ -158,6 +158,7 @@ func main() {
 		AdminService:  adminAuthSvc,
 		CacheClient:   cacheClient,
 		Cache:         cacheStore,
+		AllowOrigins:  cfg.AllowOrigins,
 		SessionSecret: cfg.SessionSecret,
 	})
 

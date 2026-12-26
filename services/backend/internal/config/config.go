@@ -17,6 +17,7 @@ type Config struct {
 	DatabaseURL     string
 	RedisURL        string
 	SessionSecret   string
+	AllowOrigins    string
 	DBMaxOpenConns    int
 	DBMaxIdleConns    int
 	DBConnMaxLife     time.Duration
@@ -52,6 +53,7 @@ func Load() (*Config, error) {
 		DatabaseURL:    os.Getenv("DATABASE_URL"),
 		RedisURL:       getEnv("REDIS_URL", "redis://localhost:6379/0"),
 		SessionSecret:  os.Getenv("SESSION_SECRET"),
+		AllowOrigins:   getEnv("ALLOW_ORIGINS", "http://localhost:3000,http://localhost:3001"),
 		DBMaxOpenConns: getEnvInt("DB_MAX_OPEN_CONNS", 25),
 		DBMaxIdleConns: getEnvInt("DB_MAX_IDLE_CONNS", 10),
 		DBConnMaxLife:     getEnvDuration("DB_CONN_MAX_LIFETIME", 30*time.Minute),
