@@ -12,6 +12,9 @@ export default async function AdminDashboardLayout({
   if (!admin) {
     redirect("/login")
   }
+  if (admin.must_change_password) {
+    redirect("/change-password")
+  }
 
   return <AdminShell admin={admin}>{children}</AdminShell>
 }

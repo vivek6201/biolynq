@@ -13,17 +13,18 @@ import {
 } from "@workspace/ui/components/card"
 import { Input } from "@workspace/ui/components/input"
 import { Label } from "@workspace/ui/components/label"
-import { ArrowRight, Eye, EyeOff, Loader2 } from "lucide-react"
+import { ArrowRight, Loader2 } from "lucide-react"
 import { toast } from "sonner"
 
 import { BrandLogo } from "@/components/brand-logo"
+import { FormError } from "@/components/form-error"
+import { PasswordInput } from "@/components/password-input"
 import { api } from "@/lib/api"
 
 export function AdminLoginForm() {
   const router = useRouter()
   const [email, setEmail] = React.useState("")
   const [password, setPassword] = React.useState("")
-  const [showPassword, setShowPassword] = React.useState(false)
   const [submitting, setSubmitting] = React.useState(false)
   const [error, setError] = React.useState<string | null>(null)
 
@@ -32,7 +33,13 @@ export function AdminLoginForm() {
     setError(null)
     setSubmitting(true)
     try {
-      await api.adminAuth.login({ email: email.trim(), password })
+      const res = await api.adminAuth.login({ email: email.trim(), password })
+      if (res.admin.must_change_password) {
+        toast.info("Please update your temporary password to continue")
+        router.replace("/change-password")
+        router.refresh()
+        return
+      }
       toast.success("Signed in to BioLynq Admin")
       router.replace("/")
       router.refresh()
@@ -82,37 +89,17 @@ export function AdminLoginForm() {
             <Label htmlFor="admin-password" className="text-xs">
               Password
             </Label>
-            <div className="relative">
-              <Input
-                id="admin-password"
-                type={showPassword ? "text" : "password"}
-                required
-                autoComplete="current-password"
-                placeholder="••••••••"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                className="pr-10"
-              />
-              <button
-                type="button"
-                onClick={() => setShowPassword((prev) => !prev)}
-                aria-label={showPassword ? "Hide password" : "Show password"}
-                className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground transition hover:text-foreground"
-              >
-                {showPassword ? (
-                  <EyeOff className="h-4 w-4" />
-                ) : (
-                  <Eye className="h-4 w-4" />
-                )}
-              </button>
-            </div>
+            <PasswordInput
+              id="admin-password"
+              required
+              autoComplete="current-password"
+              placeholder="••••••••"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+            />
           </div>
 
-          {error ? (
-            <div className="rounded-xl border border-destructive/25 bg-destructive/10 px-3.5 py-2.5 text-xs text-destructive">
-              {error}
-            </div>
-          ) : null}
+          <FormError message={error} />
 
           <Button
             type="submit"
