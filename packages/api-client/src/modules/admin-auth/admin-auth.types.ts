@@ -1,10 +1,11 @@
-export type AdminRole = "admin" | "super_admin";
+export type AdminRole = "viewer" | "moderator" | "admin" | "super_admin";
 
 export interface AdminSummary {
   id: string;
   email: string;
   name: string;
   role: AdminRole;
+  must_change_password?: boolean;
 }
 
 export interface AdminSessionResponse {
@@ -18,5 +19,6 @@ export interface AdminPrincipal {
   email: string;
   name: string;
   role: AdminRole;
+  must_change_password?: boolean;
   expires_at: string;
 }

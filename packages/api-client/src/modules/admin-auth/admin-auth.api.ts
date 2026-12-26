@@ -16,5 +16,15 @@ export function createAdminAuthModule(http: HttpClient) {
 
     me: (signal?: AbortSignal) =>
       http.get<AdminPrincipal>("/v1/admin/auth/me", { signal }),
+
+    changePassword: (
+      input: { current_password: string; new_password: string },
+      signal?: AbortSignal,
+    ) =>
+      http.post<{ updated: boolean }>(
+        "/v1/admin/auth/change-password",
+        input,
+        { signal },
+      ),
   };
 }
