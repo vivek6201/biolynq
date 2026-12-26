@@ -31,6 +31,7 @@ import {
 } from "@/components/ui/form"
 import { PasswordInput } from "@/components/ui/password-input"
 import { Input, Skeleton } from "@/components/ui/primitives"
+import { SocialAuthButtons } from "@/features/auth/components/social-auth-buttons"
 import { useAuthStore } from "@/features/auth/store/auth-store"
 import { api } from "@/lib/api"
 
@@ -125,7 +126,15 @@ export function LoginForm() {
                 name="password"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel>Password</FormLabel>
+                    <div className="flex items-center justify-between">
+                      <FormLabel>Password</FormLabel>
+                      <Link
+                        href="/forgot-password"
+                        className="text-[11px] font-medium text-muted-foreground transition hover:text-foreground"
+                      >
+                        Forgot password?
+                      </Link>
+                    </div>
                     <FormControl>
                       <PasswordInput
                         autoComplete="current-password"
@@ -173,6 +182,8 @@ export function LoginForm() {
           <EmailOtpForm />
         </TabsContent>
       </Tabs>
+
+      <SocialAuthButtons className="mt-5" />
 
       <p className="mt-7 text-center text-xs text-muted-foreground">
         Don&apos;t have an account?{" "}

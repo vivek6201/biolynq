@@ -26,6 +26,7 @@ import {
 } from "@/components/ui/form"
 import { PasswordInput } from "@/components/ui/password-input"
 import { Input } from "@/components/ui/primitives"
+import { SocialAuthButtons } from "@/features/auth/components/social-auth-buttons"
 import { useAuthStore } from "@/features/auth/store/auth-store"
 import { useUsernameAvailability } from "@/hooks/use-availability"
 import { api } from "@/lib/api"
@@ -228,6 +229,8 @@ export function RegisterForm() {
           </motion.button>
         </form>
       </Form>
+
+      <SocialAuthButtons className="mt-5" />
 
       <p className="mt-7 text-center text-xs text-muted-foreground">
         Already have an account?{" "}
