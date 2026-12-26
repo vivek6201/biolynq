@@ -3,6 +3,7 @@
 import * as React from "react"
 import dynamic from "next/dynamic"
 import { zodResolver } from "@hookform/resolvers/zod"
+import { ConfirmDialog } from "@workspace/ui/components/confirm-dialog"
 import {
   ApiError,
   createShortLinkSchema,
@@ -48,6 +49,10 @@ export function ShortLinksManager() {
   } = useShortLinkActions()
   const { data: bioLinks = [] } = useBioLinks()
   const [editingLink, setEditingLink] = React.useState<ShortLink | null>(null)
+  const [pendingDeleteId, setPendingDeleteId] = React.useState<string | null>(
+    null,
+  )
+  const [deleting, setDeleting] = React.useState(false)
 
   const form = useForm<CreateShortLinkFormValues>({
     resolver: zodResolver(createShortLinkSchema),
@@ -168,7 +173,7 @@ export function ShortLinksManager() {
                 linkedBioLink={linkedBio}
                 onEdit={setEditingLink}
                 onToggleActive={toggleActive}
-                onDelete={removeShortLink}
+                onDelete={setPendingDeleteId}
               />
             )
           })
@@ -182,6 +187,28 @@ export function ShortLinksManager() {
           onSave={updateShortLink}
         />
       ) : null}
+
+      <ConfirmDialog
+        open={Boolean(pendingDeleteId)}
+        onOpenChange={(open) => {
+          if (!open) setPendingDeleteId(null)
+        }}
+        title="Delete short link?"
+        description="This short link will stop redirecting immediately."
+        confirmLabel="Delete short link"
+        variant="destructive"
+        loading={deleting}
+        onConfirm={async () => {
+          if (!pendingDeleteId) return
+          setDeleting(true)
+          try {
+            await removeShortLink(pendingDeleteId)
+          } finally {
+            setDeleting(false)
+            setPendingDeleteId(null)
+          }
+        }}
+      />
     </div>
   )
 }

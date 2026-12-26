@@ -11,6 +11,7 @@ import {
 } from "@workspace/api-client"
 import { Link2, Loader2, Pin, Plus, Scissors } from "lucide-react"
 import { AnimatePresence, motion } from "motion/react"
+import { ConfirmDialog } from "@workspace/ui/components/confirm-dialog"
 import { useForm, useWatch } from "react-hook-form"
 import { toast } from "sonner"
 
@@ -55,6 +56,10 @@ export function LinksManager() {
     moveLink,
   } = useBioLinkActions()
   const [editingLink, setEditingLink] = React.useState<BioLink | null>(null)
+  const [pendingDeleteId, setPendingDeleteId] = React.useState<string | null>(
+    null,
+  )
+  const [deleting, setDeleting] = React.useState(false)
 
   const form = useForm<CreateBioLinkFormValues>({
     resolver: zodResolver(createBioLinkSchema),
@@ -277,7 +282,7 @@ export function LinksManager() {
                 onEdit={setEditingLink}
                 onTogglePin={togglePinned}
                 onToggleActive={toggleActive}
-                onDelete={removeLink}
+                onDelete={setPendingDeleteId}
               />
             ))}
           </AnimatePresence>
@@ -291,6 +296,28 @@ export function LinksManager() {
           onSave={updateLink}
         />
       ) : null}
+
+      <ConfirmDialog
+        open={Boolean(pendingDeleteId)}
+        onOpenChange={(open) => {
+          if (!open) setPendingDeleteId(null)
+        }}
+        title="Delete bio link?"
+        description="This link will be removed from your public BioLynq page."
+        confirmLabel="Delete link"
+        variant="destructive"
+        loading={deleting}
+        onConfirm={async () => {
+          if (!pendingDeleteId) return
+          setDeleting(true)
+          try {
+            await removeLink(pendingDeleteId)
+          } finally {
+            setDeleting(false)
+            setPendingDeleteId(null)
+          }
+        }}
+      />
     </div>
   )
 }

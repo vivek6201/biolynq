@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation"
 import useSWR from "swr"
 import { ApiError, type UserSession } from "@workspace/api-client"
 import { Button } from "@workspace/ui/components/button"
+import { ConfirmDialog } from "@workspace/ui/components/confirm-dialog"
 import {
   Card,
   CardContent,
@@ -73,6 +74,10 @@ export function SessionsCard() {
   })
   const [revokingId, setRevokingId] = React.useState<string | null>(null)
   const [loggingOutAll, setLoggingOutAll] = React.useState(false)
+  const [pendingRevoke, setPendingRevoke] = React.useState<UserSession | null>(
+    null,
+  )
+  const [logoutAllOpen, setLogoutAllOpen] = React.useState(false)
 
   async function handleRevoke(session: UserSession) {
     setRevokingId(session.id)
@@ -88,6 +93,7 @@ export function SessionsCard() {
         sessions.filter((s) => s.id !== session.id),
         { revalidate: false },
       )
+      setPendingRevoke(null)
       toast.success("Session revoked")
     } catch (err) {
       toast.error(
@@ -112,6 +118,7 @@ export function SessionsCard() {
       )
     } finally {
       setLoggingOutAll(false)
+      setLogoutAllOpen(false)
     }
   }
 
@@ -130,7 +137,7 @@ export function SessionsCard() {
           type="button"
           variant="destructive"
           disabled={loggingOutAll || sessions.length === 0}
-          onClick={handleLogoutAll}
+          onClick={() => setLogoutAllOpen(true)}
           className="h-9 rounded-xl px-3.5 text-xs"
         >
           {loggingOutAll ? (
@@ -186,7 +193,7 @@ export function SessionsCard() {
                   variant="outline"
                   size="sm"
                   disabled={revokingId === session.id}
-                  onClick={() => void handleRevoke(session)}
+                  onClick={() => setPendingRevoke(session)}
                   className="h-8 rounded-lg px-3 text-xs text-muted-foreground hover:border-destructive/40 hover:bg-destructive/10 hover:text-destructive"
                 >
                   {revokingId === session.id ? (
@@ -201,6 +208,38 @@ export function SessionsCard() {
           })
         )}
       </CardContent>
+
+      <ConfirmDialog
+        open={Boolean(pendingRevoke)}
+        onOpenChange={(open) => {
+          if (!open) setPendingRevoke(null)
+        }}
+        title={
+          pendingRevoke?.is_current ? "Sign out of this device?" : "Revoke device session?"
+        }
+        description={
+          pendingRevoke
+            ? `This will immediately sign out ${pendingRevoke.device_name || describeUserAgent(pendingRevoke.user_agent).label}.`
+            : ""
+        }
+        confirmLabel={pendingRevoke?.is_current ? "Sign out" : "Revoke session"}
+        variant="destructive"
+        loading={pendingRevoke ? revokingId === pendingRevoke.id : false}
+        onConfirm={() => {
+          if (pendingRevoke) return handleRevoke(pendingRevoke)
+        }}
+      />
+
+      <ConfirmDialog
+        open={logoutAllOpen}
+        onOpenChange={setLogoutAllOpen}
+        title="Sign out of all devices?"
+        description="Every active session (including this device) will be revoked immediately."
+        confirmLabel="Sign out everywhere"
+        variant="destructive"
+        loading={loggingOutAll}
+        onConfirm={handleLogoutAll}
+      />
     </Card>
   )
 }

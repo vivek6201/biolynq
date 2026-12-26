@@ -4,6 +4,7 @@ import * as React from "react"
 import Link from "next/link"
 import { usePathname, useRouter } from "next/navigation"
 import type { UserPrincipal } from "@workspace/api-client"
+import { ConfirmDialog } from "@workspace/ui/components/confirm-dialog"
 import {
   BarChart3,
   ExternalLink,
@@ -44,6 +45,8 @@ export function DashboardShell({
   const storeUser = useAuthStore((s) => s.user)
   const setUser = useAuthStore((s) => s.setUser)
   const logout = useAuthStore((s) => s.logout)
+  const [logoutOpen, setLogoutOpen] = React.useState(false)
+  const [signingOut, setSigningOut] = React.useState(false)
 
   // Seed Zustand immediately with the server-verified user so child components
   // can read auth state with zero extra client round-trip or loading flash.
@@ -54,6 +57,7 @@ export function DashboardShell({
   const user = storeUser ?? initialUser
 
   async function handleLogout() {
+    setSigningOut(true)
     try {
       await logout()
       toast.success("Signed out")
@@ -61,6 +65,9 @@ export function DashboardShell({
       router.refresh()
     } catch {
       toast.error("Failed to sign out")
+    } finally {
+      setSigningOut(false)
+      setLogoutOpen(false)
     }
   }
 
@@ -124,9 +131,9 @@ export function DashboardShell({
             </div>
             <button
               type="button"
-              onClick={handleLogout}
+              onClick={() => setLogoutOpen(true)}
               title="Sign out"
-              className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-muted-foreground transition hover:bg-accent hover:text-foreground"
+              className="inline-flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-lg text-muted-foreground transition hover:bg-accent hover:text-foreground"
             >
               <LogOut className="h-4 w-4" />
             </button>
@@ -205,6 +212,17 @@ export function DashboardShell({
           {children}
         </main>
       </div>
+
+      <ConfirmDialog
+        open={logoutOpen}
+        onOpenChange={setLogoutOpen}
+        title="Sign out of BioLynq?"
+        description="You'll need to sign in again to manage your bio page and links."
+        confirmLabel="Sign out"
+        variant="destructive"
+        loading={signingOut}
+        onConfirm={handleLogout}
+      />
     </div>
   )
 }
