@@ -63,3 +63,13 @@ func (s *AsyncSender) SendPasswordChanged(ctx context.Context, to, displayName, 
 		SettingsURL: settingsURL,
 	})
 }
+
+func (s *AsyncSender) SendPasswordReset(ctx context.Context, to, resetURL, code string, ttlMinutes int) error {
+	return s.publisher.PublishEmailJob(ctx, stream.EmailJob{
+		Kind:       "reset_password",
+		To:         to,
+		ResetURL:   resetURL,
+		Code:       code,
+		TTLMinutes: ttlMinutes,
+	})
+}

@@ -255,6 +255,46 @@ func (h *AuthHandler) VerifyOTP(c *fiber.Ctx) error {
 	})
 }
 
+type forgotPasswordRequest struct {
+	Email string `json:"email" validate:"required,email,max=255"`
+}
+
+type resetPasswordRequest struct {
+	Email       string `json:"email" validate:"required,email,max=255"`
+	Code        string `json:"code" validate:"required,len=6,numeric"`
+	NewPassword string `json:"new_password" validate:"required,min=8,max=128"`
+}
+
+// ForgotPassword dispatches a 6-digit password reset code & link if the account exists.
+func (h *AuthHandler) ForgotPassword(c *fiber.Ctx) error {
+	req, ok := utils.ParseAndValidate[forgotPasswordRequest](c)
+	if !ok {
+		return nil
+	}
+	if err := h.users.RequestPasswordReset(c.UserContext(), req.Email); err != nil {
+		if errors.Is(err, shared.ErrInvalidInput) {
+			return utils.FailMessage(c, fiber.StatusBadRequest, "INVALID_INPUT", err.Error())
+		}
+		return utils.FailMessage(c, fiber.StatusInternalServerError, "RESET_REQUEST_FAILED", "failed to request password reset")
+	}
+	return utils.OK(c, fiber.Map{"sent": true})
+}
+
+// ResetPassword verifies the reset code, updates the password, and revokes all active sessions.
+func (h *AuthHandler) ResetPassword(c *fiber.Ctx) error {
+	req, ok := utils.ParseAndValidate[resetPasswordRequest](c)
+	if !ok {
+		return nil
+	}
+	if err := h.users.ResetPassword(c.UserContext(), req.Email, req.Code, req.NewPassword); err != nil {
+		if errors.Is(err, shared.ErrInvalidInput) {
+			return utils.FailMessage(c, fiber.StatusBadRequest, "INVALID_RESET", err.Error())
+		}
+		return utils.FailMessage(c, fiber.StatusInternalServerError, "RESET_FAILED", "failed to reset password")
+	}
+	return utils.OK(c, fiber.Map{"reset": true})
+}
+
 // ResendVerification sends a fresh 6-digit email verification code to the authenticated user.
 func (h *AuthHandler) ResendVerification(c *fiber.Ctx) error {
 	principal, ok := middleware.UserFromCtx(c)

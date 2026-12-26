@@ -12,6 +12,7 @@ import (
 	"github.com/vivek6201/biolynq/internal/adapters/email"
 	"github.com/vivek6201/biolynq/internal/adapters/http/handler"
 	"github.com/vivek6201/biolynq/internal/adapters/http/router"
+	"github.com/vivek6201/biolynq/internal/adapters/oauth"
 	"github.com/vivek6201/biolynq/internal/adapters/storage"
 	"github.com/vivek6201/biolynq/internal/adapters/stream"
 	"github.com/vivek6201/biolynq/internal/config"
@@ -68,6 +69,7 @@ func main() {
 	// Repositories
 	userRepo := authrepo.NewUserRepository(gdb)
 	sessionRepo := authrepo.NewSessionRepository(gdb)
+	oauthAccountRepo := authrepo.NewOAuthAccountRepository(gdb)
 	profileRepo := profilerepo.NewRepository(gdb)
 	bioLinkRepo := linkrepo.NewBioLinkRepository(gdb)
 	shortLinkRepo := linkrepo.NewShortLinkRepository(gdb)
@@ -78,7 +80,8 @@ func main() {
 	// Services
 	streamAdapter := stream.NewRedisStream(cacheClient.Raw)
 	clickPub := stream.NewTelemetryPublisher(streamAdapter)
-	authSvc := authsvc.NewAuthService(userRepo, sessionRepo, profileRepo, cacheStore)
+	authSvc := authsvc.NewAuthService(userRepo, sessionRepo, profileRepo, cacheStore).
+		WithOAuthAccounts(oauthAccountRepo)
 	adminAuthSvc := authsvc.NewAdminAuthService(adminRepo, adminSessionRepo, cacheStore)
 	profileSvc := profilesvc.NewProfileService(profileRepo, cacheStore).WithPublicAssetBaseURL(cfg.S3PublicBaseURL)
 	shortenerSvc := shortenersvc.NewShortenerService(shortLinkRepo, cacheStore)
@@ -115,10 +118,29 @@ func main() {
 		slog.Warn("object storage env vars not set; /v1/uploads/presign disabled")
 	}
 
+	// OAuth providers (swappable registry: Google now, GitHub easily added later)
+	oauthRegistry := oauth.NewRegistry()
+	if cfg.GoogleClientID != "" && cfg.GoogleClientSecret != "" {
+		redirectBase := cfg.OAuthRedirectBaseURL
+		if redirectBase == "" {
+			redirectBase = "http://localhost:" + cfg.Port
+		}
+		oauthRegistry.Register(oauth.NewGoogleProvider(oauth.GoogleConfig{
+			ClientID:     cfg.GoogleClientID,
+			ClientSecret: cfg.GoogleClientSecret,
+			RedirectURL:  redirectBase + "/v1/auth/oauth/google/callback",
+		}))
+		slog.Info("google oauth enabled", "redirect_url", redirectBase+"/v1/auth/oauth/google/callback")
+	} else {
+		slog.Warn("GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET not set; Google OAuth disabled")
+	}
+	oauthHandler := handler.NewOAuthHandler(oauthRegistry, authSvc, cfg.AppURL)
+
 	// HTTP Adapter
 	app := router.New(router.Dependencies{
 		Health:        handler.NewHealthHandler(gdb, cacheClient),
 		Auth:          handler.NewAuthHandler(authSvc),
+		OAuth:         oauthHandler,
 		AdminAuth:     handler.NewAdminAuthHandler(adminAuthSvc),
 		Profile:       handler.NewProfileHandler(profileSvc).WithTracker(redirectSvc),
 		Link:          handler.NewLinkHandler(linkSvc, shortenerSvc),

@@ -19,6 +19,7 @@ import (
 type Dependencies struct {
 	Health        *handler.HealthHandler
 	Auth          *handler.AuthHandler
+	OAuth         *handler.OAuthHandler
 	AdminAuth     *handler.AdminAuthHandler
 	Profile       *handler.ProfileHandler
 	Link          *handler.LinkHandler
@@ -87,6 +88,11 @@ func New(deps Dependencies) *fiber.App {
 
 	v1 := app.Group("/v1")
 	RegisterAuthRoutes(v1, deps.Auth, deps.AuthService, authLimiter)
+	if deps.OAuth != nil {
+		oauthGroup := v1.Group("/auth/oauth")
+		oauthGroup.Get("/:provider", authLimiter, deps.OAuth.Begin)
+		oauthGroup.Get("/:provider/callback", authLimiter, deps.OAuth.Callback)
+	}
 	RegisterAdminRoutes(v1, deps.AdminAuth, deps.AdminService, authLimiter)
 	RegisterProfileRoutes(v1, deps.Profile, deps.AuthService)
 	RegisterLinkRoutes(v1, deps.Link, deps.AuthService)

@@ -1,4 +1,4 @@
-h1:NtVJ2iBFyeaIxPze7gFZ2pmCmEyUrOrcWMY/9t2MtaI=
+h1:RZ2yQGygbB75AVazw+TuK5h3yCwH/U6DaxPIFXD5IjA=
 20261223071549_init.sql h1:YtO5VS1lTXl5+IOu9R6TsBNzNlnqm8ZFjBMouflk2y8=
 20261223081906_add_links_and_analytics.sql h1:mkY2UTqDr1SotFMNe2OqzUJ5DBFHTYCzxuKRZbQwhYc=
 20261223082225_link_biolink_to_shortlink.sql h1:qU/turJGziN46x3uYlf93AJqdE8keE2MjX9qdGXVdaY=
@@ -8,3 +8,4 @@ h1:NtVJ2iBFyeaIxPze7gFZ2pmCmEyUrOrcWMY/9t2MtaI=
 20261224040638_enrich_analytics_and_soft_deletes.sql h1:gKFp7YBfUoMWgYY7unxXDvbUL66455kKQnPJ4bRkrF8=
 20261225040824_add_bio_link_is_pinned.sql h1:Ko4K6MdCJdoxt6Tda0IWPTVcZp8Z39HStIfN5KT/9b8=
 20261225082531_add_bio_link_thumbnail_url.sql h1:XMogeHTr+waRD+rHb6DoYGZx7VmyrXxSyXjJoYlw5Gg=
+20261226064144_add_oauth_accounts.sql h1:ZZbOFPVm7zvvD7itEp7Nw+CoqDA2RKbjDoo0pViUCZ4=

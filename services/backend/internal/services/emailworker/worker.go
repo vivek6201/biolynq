@@ -128,6 +128,8 @@ func (w *EmailWorker) dispatch(ctx context.Context, job stream.EmailJob) error {
 		return w.sender.SendWelcome(ctx, job.To, job.DisplayName, job.DashboardURL)
 	case "password_changed":
 		return w.sender.SendPasswordChanged(ctx, job.To, job.DisplayName, job.SettingsURL)
+	case "reset_password":
+		return w.sender.SendPasswordReset(ctx, job.To, job.ResetURL, job.Code, job.TTLMinutes)
 	case "raw":
 		return w.sender.Send(ctx, email.Message{
 			To:      job.To,

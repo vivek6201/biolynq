@@ -48,3 +48,14 @@ type Session struct {
 	CreatedAt  time.Time  `gorm:"type:timestamptz;not null" json:"created_at"`
 	UpdatedAt  time.Time  `gorm:"type:timestamptz;not null" json:"updated_at"`
 }
+
+// OAuthAccount links an external OAuth identity (e.g. Google, GitHub) to a BioLynq User.
+type OAuthAccount struct {
+	ID             uuid.UUID `gorm:"type:uuid;default:gen_random_uuid();primaryKey" json:"id"`
+	UserID         uuid.UUID `gorm:"type:uuid;index;not null" json:"user_id"`
+	Provider       string    `gorm:"type:varchar(32);not null;uniqueIndex:idx_oauth_provider_uid,priority:1" json:"provider"`
+	ProviderUserID string    `gorm:"type:varchar(191);not null;uniqueIndex:idx_oauth_provider_uid,priority:2" json:"provider_user_id"`
+	Email          string    `gorm:"type:varchar(255);not null;default:''" json:"email"`
+	CreatedAt      time.Time `gorm:"type:timestamptz;not null" json:"created_at"`
+	UpdatedAt      time.Time `gorm:"type:timestamptz;not null" json:"updated_at"`
+}

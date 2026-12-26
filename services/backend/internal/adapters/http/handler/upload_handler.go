@@ -19,12 +19,13 @@ var allowedImageExt = map[string]string{
 	"image/jpeg": "jpg",
 	"image/png":  "png",
 	"image/webp": "webp",
+	"image/gif":  "gif",
 }
 
 var purposeMaxBytes = map[string]int64{
-	"avatar":     2 * 1024 * 1024, // 2 MB
-	"thumbnail":  2 * 1024 * 1024, // 2 MB
-	"background": 5 * 1024 * 1024, // 5 MB
+	"avatar":     2 * 1024 * 1024,  // 2 MB
+	"thumbnail":  2 * 1024 * 1024,  // 2 MB
+	"background": 10 * 1024 * 1024, // 10 MB (supports animated GIFs)
 }
 
 // UploadHandler issues short-lived presigned PUT URLs for direct browser-to-S3/R2 uploads.

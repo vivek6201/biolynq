@@ -24,6 +24,8 @@ func RegisterAuthRoutes(
 	auth.Post("/login", authLimiter, h.Login)
 	auth.Post("/otp/request", authLimiter, h.RequestOTP)
 	auth.Post("/otp/verify", authLimiter, h.VerifyOTP)
+	auth.Post("/forgot-password", authLimiter, h.ForgotPassword)
+	auth.Post("/reset-password", authLimiter, h.ResetPassword)
 	auth.Post("/logout", h.Logout)
 	auth.Post("/logout-all", middleware.RequireUser(authSvc), h.LogoutAll)
 	auth.Get("/me", middleware.RequireUser(authSvc), h.Me)

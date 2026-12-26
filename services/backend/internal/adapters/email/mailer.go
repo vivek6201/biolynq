@@ -19,6 +19,7 @@ type Sender interface {
 	SendEmailVerification(ctx context.Context, to, verifyURL, code string, ttlMinutes int) error
 	SendWelcome(ctx context.Context, to, displayName, dashboardURL string) error
 	SendPasswordChanged(ctx context.Context, to, displayName, settingsURL string) error
+	SendPasswordReset(ctx context.Context, to, resetURL, code string, ttlMinutes int) error
 }
 
 // Mailer implements Sender on top of any swappable Provider using embedded HTML templates.
@@ -29,7 +30,7 @@ type Mailer struct {
 
 // NewMailer parses all embedded email templates and wraps a Provider.
 func NewMailer(provider Provider) *Mailer {
-	names := []string{"otp", "verify_email", "welcome", "password_changed"}
+	names := []string{"otp", "verify_email", "welcome", "password_changed", "reset_password"}
 	tmpls := make(map[string]*template.Template, len(names))
 	for _, name := range names {
 		t := template.Must(
@@ -165,6 +166,36 @@ func (m *Mailer) SendPasswordChanged(ctx context.Context, to, displayName, setti
 	text := fmt.Sprintf(
 		"Your BioLynq password was changed and all other active device sessions were signed out.\n\nIf you didn't make this change, review your security settings: %s",
 		settingsURL,
+	)
+	return m.provider.Send(ctx, Message{
+		To:      to,
+		Subject: subject,
+		HTML:    body,
+		Text:    text,
+	})
+}
+
+func (m *Mailer) SendPasswordReset(ctx context.Context, to, resetURL, code string, ttlMinutes int) error {
+	subject := "Reset your BioLynq password"
+	body, err := m.render("reset_password", struct {
+		Subject    string
+		Code       string
+		ResetURL   string
+		TTLMinutes int
+	}{
+		Subject:    subject,
+		Code:       code,
+		ResetURL:   resetURL,
+		TTLMinutes: ttlMinutes,
+	})
+	if err != nil {
+		return err
+	}
+	text := fmt.Sprintf(
+		"Reset your BioLynq password using this code: %s\nOr open: %s\n\nThis link and code expire in %d minutes.",
+		code,
+		resetURL,
+		ttlMinutes,
 	)
 	return m.provider.Send(ctx, Message{
 		To:      to,
