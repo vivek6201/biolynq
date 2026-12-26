@@ -22,11 +22,7 @@ import {
   Copy,
   Download,
   Link2,
-  Mail,
-  MessageCircle,
-  MessageSquare,
   QrCode,
-  Send,
   Share2,
 } from "lucide-react"
 
@@ -39,6 +35,22 @@ interface SharePlatform {
   colorClass: string
   buildUrl: (url: string, text: string) => string
   icon: React.ReactNode
+}
+
+function WhatsAppLogo({ className }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" fill="currentColor" className={className}>
+      <path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51a13.3 13.3 0 0 0-.57-.01c-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 0 1-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 0 1-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 0 1 2.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0 0 12.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 0 0 5.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 0 0-3.48-8.413Z" />
+    </svg>
+  )
+}
+
+function TelegramLogo({ className }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" fill="currentColor" className={className}>
+      <path d="M11.944 0A12 12 0 0 0 0 12a12 12 0 0 0 12 12 12 12 0 0 0 12-12A12 12 0 0 0 12 0a12 12 0 0 0-.056 0zm4.962 7.224c.1-.002.321.023.465.14a.506.506 0 0 1 .171.325c.016.093.036.306.02.472-.18 1.898-.962 6.502-1.36 8.627-.168.9-.499 1.201-.82 1.23-.696.065-1.225-.46-1.9-.902-1.056-.693-1.653-1.124-2.678-1.8-1.185-.78-.417-1.21.258-1.91.177-.184 3.247-2.977 3.307-3.23.007-.032.014-.15-.056-.212s-.174-.041-.249-.024c-.106.024-1.793 1.14-5.061 3.345-.48.33-.913.49-1.302.48-.428-.008-1.252-.241-1.865-.44-.752-.245-1.349-.374-1.297-.789.027-.216.325-.437.893-.663 3.498-1.524 5.83-2.529 6.998-3.014 3.332-1.386 4.025-1.627 4.476-1.635z" />
+    </svg>
+  )
 }
 
 function XLogo({ className }: { className?: string }) {
@@ -81,43 +93,72 @@ function ThreadsLogo({ className }: { className?: string }) {
   )
 }
 
+function GmailLogo({ className }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" className={className}>
+      <path
+        fill="#4285F4"
+        d="M22.5 6.9v11.1c0 .9-.7 1.6-1.6 1.6H18V10.5l-6 4.5-6-4.5v9.1H3.1c-.9 0-1.6-.7-1.6-1.6V6.9c0-1.4 1.5-2.2 2.6-1.4L12 11.4l7.9-5.9c1.1-.8 2.6 0 2.6 1.4z"
+      />
+      <path fill="#34A853" d="M18 10.5v9.1h2.9c.9 0 1.6-.7 1.6-1.6V7.5L18 10.5z" />
+      <path fill="#EA4335" d="M6 10.5 1.5 7.5V18c0 .9.7 1.6 1.6 1.6H6v-9.1z" />
+      <path
+        fill="#FBBC04"
+        d="M22.5 6.9c0-1.4-1.5-2.2-2.6-1.4L18 6.9v3.6l4.5-3.4V6.9z"
+      />
+      <path
+        fill="#C5221F"
+        d="M1.5 6.9v.2L6 10.5V6.9L4.1 5.5C3 4.7 1.5 5.5 1.5 6.9z"
+      />
+    </svg>
+  )
+}
+
+function MessagesLogo({ className }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" fill="currentColor" className={className}>
+      <path d="M12 2C6.48 2 2 5.91 2 10.75c0 2.58 1.29 4.9 3.35 6.51L4.5 22l4.75-2.37c.88.18 1.8.27 2.75.27 5.52 0 10-3.91 10-8.75S17.52 2 12 2zm-4 9.75a1.25 1.25 0 1 1 0-2.5 1.25 1.25 0 0 1 0 2.5zm4 0a1.25 1.25 0 1 1 0-2.5 1.25 1.25 0 0 1 0 2.5zm4 0a1.25 1.25 0 1 1 0-2.5 1.25 1.25 0 0 1 0 2.5z" />
+    </svg>
+  )
+}
+
 const SHARE_PLATFORMS: SharePlatform[] = [
   {
     id: "whatsapp",
     name: "WhatsApp",
-    colorClass: "bg-[#25D366]/15 text-[#15803d] dark:text-[#4ade80] border-[#25D366]/25",
+    colorClass: "bg-[#25D366] text-white border-transparent shadow-sm",
     buildUrl: (url, text) =>
       `https://wa.me/?text=${encodeURIComponent(`${text} ${url}`)}`,
-    icon: <MessageCircle className="h-5 w-5" />,
+    icon: <WhatsAppLogo className="h-5 w-5" />,
   },
   {
     id: "x",
     name: "X",
-    colorClass: "bg-zinc-900/10 text-zinc-900 dark:bg-white/10 dark:text-white border-zinc-900/15 dark:border-white/15",
+    colorClass: "bg-zinc-950 text-white dark:bg-white dark:text-zinc-950 border-transparent shadow-sm",
     buildUrl: (url, text) =>
       `https://twitter.com/intent/tweet?text=${encodeURIComponent(text)}&url=${encodeURIComponent(url)}`,
-    icon: <XLogo className="h-4 w-4" />,
+    icon: <XLogo className="h-4.5 w-4.5" />,
   },
   {
     id: "linkedin",
     name: "LinkedIn",
-    colorClass: "bg-[#0A66C2]/15 text-[#0A66C2] dark:text-[#60a5fa] border-[#0A66C2]/25",
+    colorClass: "bg-[#0A66C2] text-white border-transparent shadow-sm",
     buildUrl: (url) =>
       `https://www.linkedin.com/sharing/share-offsite/?url=${encodeURIComponent(url)}`,
-    icon: <LinkedInLogo className="h-4 w-4" />,
+    icon: <LinkedInLogo className="h-4.5 w-4.5" />,
   },
   {
     id: "telegram",
     name: "Telegram",
-    colorClass: "bg-[#26A5E4]/15 text-[#0284c7] dark:text-[#38bdf8] border-[#26A5E4]/25",
+    colorClass: "bg-[#26A5E4] text-white border-transparent shadow-sm",
     buildUrl: (url, text) =>
       `https://t.me/share/url?url=${encodeURIComponent(url)}&text=${encodeURIComponent(text)}`,
-    icon: <Send className="h-4 w-4" />,
+    icon: <TelegramLogo className="h-5 w-5" />,
   },
   {
     id: "facebook",
     name: "Facebook",
-    colorClass: "bg-[#1877F2]/15 text-[#1877F2] dark:text-[#60a5fa] border-[#1877F2]/25",
+    colorClass: "bg-[#1877F2] text-white border-transparent shadow-sm",
     buildUrl: (url) =>
       `https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(url)}`,
     icon: <FacebookLogo className="h-5 w-5" />,
@@ -125,15 +166,15 @@ const SHARE_PLATFORMS: SharePlatform[] = [
   {
     id: "threads",
     name: "Threads",
-    colorClass: "bg-zinc-900/10 text-zinc-900 dark:bg-white/10 dark:text-white border-zinc-900/15 dark:border-white/15",
+    colorClass: "bg-zinc-950 text-white dark:bg-white dark:text-zinc-950 border-transparent shadow-sm",
     buildUrl: (url, text) =>
       `https://www.threads.net/intent/post?text=${encodeURIComponent(`${text} ${url}`)}`,
-    icon: <ThreadsLogo className="h-4 w-4" />,
+    icon: <ThreadsLogo className="h-4.5 w-4.5" />,
   },
   {
     id: "reddit",
     name: "Reddit",
-    colorClass: "bg-[#FF4500]/15 text-[#ea580c] dark:text-[#fb923c] border-[#FF4500]/25",
+    colorClass: "bg-[#FF4500] text-white border-transparent shadow-sm",
     buildUrl: (url, text) =>
       `https://www.reddit.com/submit?url=${encodeURIComponent(url)}&title=${encodeURIComponent(text)}`,
     icon: <RedditLogo className="h-5 w-5" />,
@@ -141,18 +182,18 @@ const SHARE_PLATFORMS: SharePlatform[] = [
   {
     id: "email",
     name: "Email",
-    colorClass: "bg-violet-500/15 text-violet-700 dark:text-violet-300 border-violet-500/25",
+    colorClass: "bg-white border-zinc-200 dark:bg-zinc-900 dark:border-white/15 shadow-sm",
     buildUrl: (url, text) =>
-      `mailto:?subject=${encodeURIComponent(text)}&body=${encodeURIComponent(`Check out this BioLynq page: ${url}`)}`,
-    icon: <Mail className="h-4 w-4" />,
+      `mailto:?subject=${encodeURIComponent(text)}&body=${encodeURIComponent(`Check this out: ${url}`)}`,
+    icon: <GmailLogo className="h-5 w-5" />,
   },
   {
     id: "sms",
-    name: "SMS",
-    colorClass: "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/25",
+    name: "Messages",
+    colorClass: "bg-[#34C759] text-white border-transparent shadow-sm",
     buildUrl: (url, text) =>
       `sms:?&body=${encodeURIComponent(`${text} ${url}`)}`,
-    icon: <MessageSquare className="h-4 w-4" />,
+    icon: <MessagesLogo className="h-5 w-5" />,
   },
 ]
 
@@ -163,6 +204,10 @@ export function ShareProfileModal({
   displayName,
   avatarUrl,
   initials,
+  shareUrlOverride,
+  modalTitle,
+  itemTitle,
+  itemSubtitle,
 }: {
   open: boolean
   onClose: () => void
@@ -170,11 +215,29 @@ export function ShareProfileModal({
   displayName: string
   avatarUrl?: string
   initials: string
+  shareUrlOverride?: string
+  modalTitle?: string
+  itemTitle?: string
+  itemSubtitle?: string
 }) {
-  const { copied, copy } = useCopyToClipboard("Profile link copied!")
-  const [shareUrl, setShareUrl] = React.useState("")
+  const { copied, copy } = useCopyToClipboard("Link copied!")
+  const [pageUrl, setPageUrl] = React.useState("")
+  const [origin, setOrigin] = React.useState("")
   const [canNativeShare, setCanNativeShare] = React.useState(false)
   const qrCanvasRef = React.useRef<HTMLDivElement>(null)
+
+  const effectiveUrl = React.useMemo(() => {
+    if (!shareUrlOverride) return pageUrl
+    if (shareUrlOverride.startsWith("/")) {
+      return origin ? `${origin}${shareUrlOverride}` : shareUrlOverride
+    }
+    return shareUrlOverride
+  }, [shareUrlOverride, pageUrl, origin])
+  const effectiveTitle = itemTitle || displayName || `@${username}`
+  const effectiveSubtitle = itemSubtitle || `@${username}`
+  const shareText = itemTitle
+    ? `Check out "${itemTitle}" by @${username}`
+    : `Check out ${displayName || `@${username}`} on BioLynq`
 
   function handleDownloadQr() {
     const canvas = qrCanvasRef.current?.querySelector("canvas")
@@ -187,21 +250,20 @@ export function ShareProfileModal({
 
   React.useEffect(() => {
     if (!open || typeof window === "undefined") return
-    setShareUrl(window.location.href)
+    setPageUrl(window.location.href)
+    setOrigin(window.location.origin)
     setCanNativeShare(typeof navigator.share === "function")
   }, [open])
 
-  const shareText = `Check out ${displayName || `@${username}`} on BioLynq`
-
   async function handleCopy() {
-    if (!shareUrl) return
-    await copy(shareUrl)
+    if (!effectiveUrl) return
+    await copy(effectiveUrl)
   }
 
   async function handleNativeShare() {
-    if (!shareUrl || !navigator.share) return
+    if (!effectiveUrl || !navigator.share) return
     try {
-      await navigator.share({ title: shareText, url: shareUrl })
+      await navigator.share({ title: shareText, url: effectiveUrl })
     } catch {
       // User dismissed share sheet
     }
@@ -216,29 +278,27 @@ export function ShareProfileModal({
     >
       <DialogContent className="sm:max-w-md">
         <DialogHeader className="pr-8">
-          <DialogTitle>Share BioLynq</DialogTitle>
+          <DialogTitle>{modalTitle || "Share BioLynq"}</DialogTitle>
         </DialogHeader>
 
-        {/* Profile Preview Card */}
+        {/* Preview Card */}
         <div className="flex items-center gap-3.5 rounded-2xl border border-border/80 bg-muted/40 p-3.5">
           {avatarUrl ? (
             // eslint-disable-next-line @next/next/no-img-element
             <img
               src={avatarUrl}
-              alt={displayName || username}
-              className="h-12 w-12 shrink-0 rounded-full object-cover ring-2 ring-background"
+              alt={effectiveTitle}
+              className="h-12 w-12 shrink-0 rounded-2xl object-cover ring-2 ring-background"
             />
           ) : (
-            <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-linear-to-br from-indigo-500 via-violet-500 to-fuchsia-500 text-sm font-bold text-white ring-2 ring-background">
+            <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-linear-to-br from-indigo-500 via-violet-500 to-fuchsia-500 text-sm font-bold text-white ring-2 ring-background">
               {initials}
             </div>
           )}
           <div className="min-w-0">
-            <p className="truncate text-sm font-semibold">
-              {displayName || username}
-            </p>
+            <p className="truncate text-sm font-semibold">{effectiveTitle}</p>
             <p className="truncate text-xs text-muted-foreground">
-              @{username}
+              {effectiveSubtitle}
             </p>
           </div>
         </div>
@@ -262,7 +322,7 @@ export function ShareProfileModal({
               className="rounded-2xl border border-zinc-200 bg-white p-4 shadow-sm"
             >
               <QRCodeCanvas
-                value={shareUrl || `https://biolynq.app/${username}`}
+                value={effectiveUrl || `https://biolynq.in/${username}`}
                 size={188}
                 level="M"
                 fgColor="#09090b"
@@ -271,7 +331,9 @@ export function ShareProfileModal({
             </div>
             <p className="mt-3 text-xs text-muted-foreground">
               Scan to open{" "}
-              <span className="font-medium text-foreground">@{username}</span>
+              <span className="font-medium text-foreground">
+                {effectiveTitle}
+              </span>
             </p>
             <Button
               type="button"
@@ -287,12 +349,12 @@ export function ShareProfileModal({
             {/* Copy Link Bar */}
             <div>
               <Label className="mb-1.5 block text-xs text-muted-foreground">
-                Copy profile link
+                Copy link
               </Label>
               <div className="flex items-center gap-2 rounded-2xl border border-border bg-muted/40 p-1.5 pl-3">
                 <Link2 className="h-4 w-4 shrink-0 text-muted-foreground" />
                 <span className="min-w-0 flex-1 truncate font-mono text-xs text-foreground/80">
-                  {shareUrl || `/${username}`}
+                  {effectiveUrl || `/${username}`}
                 </span>
                 <Button
                   type="button"
@@ -318,7 +380,7 @@ export function ShareProfileModal({
               </div>
             </div>
 
-            {/* Social Handles Grid */}
+            {/* Real Brand Logo Grid */}
             <div>
               <p className="mb-2.5 text-xs font-medium text-muted-foreground">
                 Share on social
@@ -328,7 +390,7 @@ export function ShareProfileModal({
                   <motion.a
                     key={platform.id}
                     href={platform.buildUrl(
-                      shareUrl || `/${username}`,
+                      effectiveUrl || `/${username}`,
                       shareText,
                     )}
                     target="_blank"
@@ -339,13 +401,13 @@ export function ShareProfileModal({
                   >
                     <span
                       className={cn(
-                        "flex h-9 w-9 items-center justify-center rounded-xl border",
+                        "flex h-10 w-10 items-center justify-center rounded-xl border",
                         platform.colorClass,
                       )}
                     >
                       {platform.icon}
                     </span>
-                    <span className="text-[11px] font-medium text-foreground/80">
+                    <span className="text-[11px] font-medium text-foreground/85">
                       {platform.name}
                     </span>
                   </motion.a>

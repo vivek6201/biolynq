@@ -79,7 +79,7 @@ export default async function PublicBioPage({
 
   let profile
   try {
-    profile = await createServerApi().profile.getPublic(username)
+    profile = await getCachedPublicProfile(username)
   } catch (err) {
     if (err instanceof ApiError && err.status === 404) notFound()
     throw err

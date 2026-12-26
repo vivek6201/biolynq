@@ -16,13 +16,20 @@ export const ALLOWED_IMAGE_TYPES: AllowedImageMime[] = [
   "image/webp",
 ]
 
+export const ALLOWED_BG_IMAGE_TYPES: AllowedImageMime[] = [
+  ...ALLOWED_IMAGE_TYPES,
+  "image/gif",
+]
+
 export const ALLOWED_IMAGE_ACCEPT = ALLOWED_IMAGE_TYPES.join(",")
+export const ALLOWED_BG_IMAGE_ACCEPT = ALLOWED_BG_IMAGE_TYPES.join(",")
 
 interface UseImageUploadOptions {
   purpose: UploadPurpose
   maxBytes: number
   label: string
   successMessage: string
+  allowedTypes?: AllowedImageMime[]
   onUploaded: (publicUrl: string) => void
 }
 
@@ -36,6 +43,7 @@ export function useImageUpload({
   maxBytes,
   label,
   successMessage,
+  allowedTypes = ALLOWED_IMAGE_TYPES,
   onUploaded,
 }: UseImageUploadOptions) {
   const inputRef = React.useRef<HTMLInputElement>(null)
@@ -43,8 +51,13 @@ export function useImageUpload({
 
   const handleFile = React.useCallback(
     async (file: File) => {
-      if (!ALLOWED_IMAGE_TYPES.includes(file.type as AllowedImageMime)) {
-        toast.error("Please choose a JPEG, PNG, or WebP image.")
+      if (!allowedTypes.includes(file.type as AllowedImageMime)) {
+        const supportsGif = allowedTypes.includes("image/gif")
+        toast.error(
+          supportsGif
+            ? "Please choose a JPEG, PNG, WebP, or GIF image."
+            : "Please choose a JPEG, PNG, or WebP image.",
+        )
         return
       }
       if (file.size > maxBytes) {
@@ -84,7 +97,7 @@ export function useImageUpload({
         if (inputRef.current) inputRef.current.value = ""
       }
     },
-    [purpose, maxBytes, label, successMessage, onUploaded],
+    [purpose, maxBytes, label, successMessage, allowedTypes, onUploaded],
   )
 
   const openPicker = React.useCallback(() => {

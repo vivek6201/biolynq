@@ -3,11 +3,12 @@
 import { ImagePlus, Loader2, Trash2 } from "lucide-react"
 
 import {
-  ALLOWED_IMAGE_ACCEPT,
+  ALLOWED_BG_IMAGE_ACCEPT,
+  ALLOWED_BG_IMAGE_TYPES,
   useImageUpload,
 } from "@/hooks/use-image-upload"
 
-const MAX_BG_BYTES = 5 * 1024 * 1024 // 5 MB
+const MAX_BG_BYTES = 10 * 1024 * 1024 // 10 MB (allows animated GIFs)
 
 export function BackgroundUploader({
   value,
@@ -21,6 +22,7 @@ export function BackgroundUploader({
     maxBytes: MAX_BG_BYTES,
     label: "Background image",
     successMessage: "Background uploaded! Click Save changes to apply.",
+    allowedTypes: ALLOWED_BG_IMAGE_TYPES,
     onUploaded: onChange,
   })
 
@@ -44,14 +46,14 @@ export function BackgroundUploader({
           Custom background image (optional)
         </p>
         <p className="text-[11px] text-muted-foreground">
-          Overrides the theme backdrop · JPEG, PNG, or WebP · Max 5 MB
+          Supports live animated GIFs · JPEG, PNG, WebP, or GIF · Max 10 MB
         </p>
       </div>
 
       <input
         ref={inputRef}
         type="file"
-        accept={ALLOWED_IMAGE_ACCEPT}
+        accept={ALLOWED_BG_IMAGE_ACCEPT}
         className="hidden"
         onChange={(e) => {
           const file = e.target.files?.[0]

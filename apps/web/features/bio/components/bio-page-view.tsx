@@ -3,12 +3,16 @@
 import * as React from "react"
 import dynamic from "next/dynamic"
 import { motion } from "motion/react"
-import { ArrowUpRight, Share2 } from "lucide-react"
+import { ArrowUpRight, MoreVertical, Share2 } from "lucide-react"
 
 import { BioBackdrop } from "@/features/bio/components/bio-backdrop"
 import { BioDecorations } from "@/features/bio/components/bio-decorations"
 import { BioJoinFooter } from "@/features/bio/components/bio-join-footer"
 import { LinkIcon } from "@/features/bio/components/link-icon"
+import {
+  YouTubeEmbedCard,
+  extractYouTubeVideoId,
+} from "@/features/bio/components/youtube-embed"
 import { resolveBioTheme } from "@/features/bio/themes"
 import { cn } from "@workspace/ui/lib/utils"
 
@@ -61,6 +65,14 @@ export function BioPageView({
       }
     : baseTheme
   const [shareOpen, setShareOpen] = React.useState(false)
+  const [shareLink, setShareLink] = React.useState<PreviewLinkItem | null>(null)
+  const shareYtId = shareLink ? extractYouTubeVideoId(shareLink.url) : null
+  const sharePreviewImage =
+    shareLink?.thumbnail_url ||
+    (shareYtId
+      ? `https://i.ytimg.com/vi/${shareYtId}/hqdefault.jpg`
+      : undefined) ||
+    avatarUrl
 
   const initials = (displayName || username || "BL")
     .split(" ")
@@ -185,19 +197,20 @@ export function BioPageView({
           @{username}
         </motion.p>
 
-        {/* Pinned Link Badges below @username */}
+        {/* Pinned Social Logo Row below @username */}
         {pinnedLinks.length > 0 ? (
           <motion.div
             initial={interactive ? { opacity: 0, y: 8 } : false}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.35, delay: 0.2 }}
-            className="mt-3.5 flex flex-wrap items-center justify-center gap-1.5"
+            className="mt-4 flex flex-wrap items-center justify-center gap-2.5"
           >
             {pinnedLinks.map((link, idx) => {
-              const badgeClasses = cn(
-                "inline-flex items-center gap-1 px-3 py-1 text-[11px] font-medium transition duration-200 hover:-translate-y-0.5 hover:scale-[1.04]",
-                theme.badgeShapeClass,
-                theme.badgeClass
+              const iconClasses = cn(
+                "inline-flex h-10 w-10 items-center justify-center rounded-full transition-all duration-200 hover:-translate-y-0.5 hover:scale-110",
+                theme.isDark
+                  ? "text-white/90 hover:bg-white/12 hover:text-white"
+                  : "text-zinc-900/90 hover:bg-black/8 hover:text-zinc-950"
               )
               return interactive ? (
                 <motion.a
@@ -205,7 +218,9 @@ export function BioPageView({
                   href={hrefFor(link)}
                   target="_blank"
                   rel="noopener noreferrer"
-                  initial={{ opacity: 0, scale: 0.88 }}
+                  title={link.title}
+                  aria-label={link.title}
+                  initial={{ opacity: 0, scale: 0.85 }}
                   animate={{ opacity: 1, scale: 1 }}
                   transition={{
                     type: "spring",
@@ -213,16 +228,22 @@ export function BioPageView({
                     damping: 22,
                     delay: 0.2 + idx * 0.05,
                   }}
-                  whileTap={{ scale: 0.94 }}
-                  className={badgeClasses}
+                  whileTap={{ scale: 0.92 }}
+                  className={iconClasses}
                 >
                   <LinkIcon url={link.url} thumbnailUrl={link.thumbnail_url} />
-                  <span className="max-w-35 truncate">{link.title}</span>
                 </motion.a>
               ) : (
-                <span key={`pin-${link.id}`} className={badgeClasses}>
-                  <LinkIcon url={link.url} thumbnailUrl={link.thumbnail_url} />
-                  <span className="max-w-30 truncate">{link.title}</span>
+                <span
+                  key={`pin-${link.id}`}
+                  title={link.title}
+                  className={cn(iconClasses, "h-8 w-8")}
+                >
+                  <LinkIcon
+                    url={link.url}
+                    thumbnailUrl={link.thumbnail_url}
+                    className="h-4 w-4"
+                  />
                 </span>
               )
             })}
@@ -259,6 +280,36 @@ export function BioPageView({
             ) : null
           ) : (
             regularLinks.map((link, idx) => {
+              const ytVideoId = extractYouTubeVideoId(link.url)
+              if (ytVideoId) {
+                return (
+                  <motion.div
+                    key={link.id}
+                    initial={interactive ? { opacity: 0, y: 18, scale: 0.97 } : false}
+                    animate={{ opacity: 1, y: 0, scale: 1 }}
+                    transition={{
+                      type: "spring",
+                      stiffness: 280,
+                      damping: 22,
+                      delay: Math.min(0.24 + idx * 0.06, 0.72),
+                    }}
+                  >
+                    <YouTubeEmbedCard
+                      videoId={ytVideoId}
+                      title={link.title}
+                      thumbnailUrl={link.thumbnail_url}
+                      isDark={theme.isDark}
+                      compact={compact}
+                      interactive={interactive}
+                      onShare={() => {
+                        setShareLink(link)
+                        setShareOpen(true)
+                      }}
+                    />
+                  </motion.div>
+                )
+              }
+
               const content = (
                 <>
                   {/* Hover shimmer light sweep */}
@@ -278,16 +329,14 @@ export function BioPageView({
                         loading="lazy"
                         decoding="async"
                         className={cn(
-                          "shrink-0 object-cover ring-1 ring-black/10 dark:ring-white/15",
-                          compact
-                            ? "h-7 w-7 rounded-lg"
-                            : "h-9 w-9 rounded-xl",
+                          "shrink-0 rounded-full object-cover ring-1 ring-black/10 dark:ring-white/15",
+                          compact ? "h-7 w-7" : "h-9 w-9",
                         )}
                       />
                     ) : null}
                     <span className="truncate">{link.title}</span>
                   </span>
-                  <span className="relative z-10 flex shrink-0 items-center gap-2">
+                  <span className="relative z-10 flex shrink-0 items-center gap-1.5">
                     {link.short_code ? (
                       <span
                         className={cn(
@@ -298,14 +347,31 @@ export function BioPageView({
                         /{link.short_code}
                       </span>
                     ) : null}
-                    <span
-                      className={cn(
-                        "flex h-7 w-7 items-center justify-center transition-all duration-200",
-                        theme.linkIconClass
-                      )}
-                    >
-                      <ArrowUpRight className="h-3.5 w-3.5 transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
-                    </span>
+                    {interactive ? (
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.preventDefault()
+                          e.stopPropagation()
+                          setShareLink(link)
+                          setShareOpen(true)
+                        }}
+                        aria-label={`Share ${link.title}`}
+                        title="Share link"
+                        className="flex h-7 w-7 items-center justify-center rounded-full opacity-65 transition hover:bg-black/10 hover:opacity-100 dark:hover:bg-white/15"
+                      >
+                        <MoreVertical className="h-3.5 w-3.5" />
+                      </button>
+                    ) : (
+                      <span
+                        className={cn(
+                          "flex h-7 w-7 items-center justify-center transition-all duration-200",
+                          theme.linkIconClass
+                        )}
+                      >
+                        <ArrowUpRight className="h-3.5 w-3.5 transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
+                      </span>
+                    )}
                   </span>
                 </>
               )
@@ -360,11 +426,18 @@ export function BioPageView({
       {!compact && interactive && shareOpen ? (
         <ShareProfileModal
           open={shareOpen}
-          onClose={() => setShareOpen(false)}
+          onClose={() => {
+            setShareOpen(false)
+            setShareLink(null)
+          }}
           username={username}
           displayName={displayName}
-          avatarUrl={avatarUrl}
+          avatarUrl={sharePreviewImage}
           initials={initials}
+          shareUrlOverride={shareLink ? hrefFor(shareLink) : undefined}
+          modalTitle={shareLink ? "Share link" : "Share BioLynq"}
+          itemTitle={shareLink?.title}
+          itemSubtitle={shareLink ? `@${username}` : undefined}
         />
       ) : null}
     </div>
