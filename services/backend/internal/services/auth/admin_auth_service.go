@@ -23,12 +23,19 @@ const (
 
 // AdminPrincipal represents an authenticated internal administrator.
 type AdminPrincipal struct {
-	AdminID   uuid.UUID        `json:"admin_id"`
-	SessionID uuid.UUID        `json:"session_id"`
-	Email     string           `json:"email"`
-	Name      string           `json:"name"`
-	Role      models.AdminRole `json:"role"`
-	ExpiresAt time.Time        `json:"expires_at"`
+	AdminID            uuid.UUID        `json:"admin_id"`
+	SessionID          uuid.UUID        `json:"session_id"`
+	Email              string           `json:"email"`
+	Name               string           `json:"name"`
+	Role               models.AdminRole `json:"role"`
+	MustChangePassword bool             `json:"must_change_password"`
+	ExpiresAt          time.Time        `json:"expires_at"`
+}
+
+// AdminChangePasswordInput holds the payload for changing an admin's password.
+type AdminChangePasswordInput struct {
+	CurrentPassword string `json:"current_password" validate:"required"`
+	NewPassword     string `json:"new_password" validate:"required,min=8,max=128"`
 }
 
 // AdminAuthResult is returned on successful admin login.
@@ -109,12 +116,13 @@ func (s *AdminAuthService) Login(ctx context.Context, in LoginInput, meta Client
 	_ = s.admins.UpdateLastLogin(ctx, admin.ID, now)
 
 	principal := &AdminPrincipal{
-		AdminID:   admin.ID,
-		SessionID: sess.ID,
-		Email:     admin.Email,
-		Name:      admin.Name,
-		Role:      admin.Role,
-		ExpiresAt: expiresAt,
+		AdminID:            admin.ID,
+		SessionID:          sess.ID,
+		Email:              admin.Email,
+		Name:               admin.Name,
+		Role:               admin.Role,
+		MustChangePassword: admin.MustChangePassword,
+		ExpiresAt:          expiresAt,
 	}
 	shared.WriteCachedJSON(ctx, s.cache, s.keys.Build("sess", "admin", tokenHash), principal, adminSessionCacheTTL)
 
@@ -153,12 +161,13 @@ func (s *AdminAuthService) Authenticate(ctx context.Context, rawToken string) (*
 	}
 
 	principal := &AdminPrincipal{
-		AdminID:   admin.ID,
-		SessionID: sess.ID,
-		Email:     admin.Email,
-		Name:      admin.Name,
-		Role:      admin.Role,
-		ExpiresAt: sess.ExpiresAt,
+		AdminID:            admin.ID,
+		SessionID:          sess.ID,
+		Email:              admin.Email,
+		Name:               admin.Name,
+		Role:               admin.Role,
+		MustChangePassword: admin.MustChangePassword,
+		ExpiresAt:          sess.ExpiresAt,
 	}
 	cacheTTL := time.Until(sess.ExpiresAt)
 	if cacheTTL > adminSessionCacheTTL {
@@ -168,6 +177,48 @@ func (s *AdminAuthService) Authenticate(ctx context.Context, rawToken string) (*
 	_ = s.sessions.Touch(ctx, sess.ID, now)
 
 	return principal, nil
+}
+
+// ChangePassword verifies the current password, sets a new one, clears must_change_password,
+// and refreshes the active cached session principal.
+func (s *AdminAuthService) ChangePassword(ctx context.Context, rawToken string, principal *AdminPrincipal, in AdminChangePasswordInput) error {
+	if principal == nil {
+		return shared.ErrUnauthenticated
+	}
+	if in.CurrentPassword == in.NewPassword {
+		return shared.ErrInvalidInput
+	}
+
+	admin, err := s.admins.FindByID(ctx, principal.AdminID)
+	if err != nil {
+		return shared.ErrUnauthenticated
+	}
+
+	ok, err := VerifyPassword(in.CurrentPassword, admin.PasswordHash)
+	if err != nil || !ok {
+		return shared.ErrInvalidCredentials
+	}
+
+	newHash, err := HashPassword(in.NewPassword)
+	if err != nil {
+		return err
+	}
+	if err := s.admins.UpdatePassword(ctx, admin.ID, newHash); err != nil {
+		return err
+	}
+
+	if s.cache != nil && strings.TrimSpace(rawToken) != "" {
+		updated := *principal
+		updated.MustChangePassword = false
+		cacheTTL := time.Until(updated.ExpiresAt)
+		if cacheTTL > adminSessionCacheTTL {
+			cacheTTL = adminSessionCacheTTL
+		}
+		if cacheTTL > 0 {
+			shared.WriteCachedJSON(ctx, s.cache, s.keys.Build("sess", "admin", HashToken(rawToken)), &updated, cacheTTL)
+		}
+	}
+	return nil
 }
 
 // Logout revokes an admin session in Postgres and cache.

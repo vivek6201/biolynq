@@ -68,6 +68,13 @@ func (s *stubHTTPAdminRepo) FindByID(_ context.Context, id uuid.UUID) (*models.A
 func (s *stubHTTPAdminRepo) UpdateLastLogin(_ context.Context, _ uuid.UUID, _ time.Time) error {
 	return nil
 }
+func (s *stubHTTPAdminRepo) UpdatePassword(_ context.Context, _ uuid.UUID, hash string) error {
+	if s.admin != nil {
+		s.admin.PasswordHash = hash
+		s.admin.MustChangePassword = false
+	}
+	return nil
+}
 
 type stubHTTPAdminSessionRepo struct {
 	byHash map[string]*models.AdminSession

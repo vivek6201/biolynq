@@ -29,6 +29,7 @@ import (
 
 const (
 	defaultSessionTTL      = 7 * 24 * time.Hour
+	maxConcurrentSessions  = 5
 	emailVerifyTTL         = 15 * time.Minute
 	emailVerifyCooldown    = 60 * time.Second
 	emailVerifyMaxAttempts = 5
@@ -827,6 +828,26 @@ func (s *AuthService) evictSessions(ctx context.Context, hashes []string) {
 	}
 }
 
+func (s *AuthService) enforceSessionLimit(ctx context.Context, userID uuid.UUID, now time.Time) {
+	if s.sessions == nil || maxConcurrentSessions <= 0 {
+		return
+	}
+	active, err := s.sessions.ListActiveByUser(ctx, userID, now)
+	if err != nil || len(active) < maxConcurrentSessions {
+		return
+	}
+	// ListActiveByUser is ordered by last_seen_at DESC; revoke oldest overflow entries.
+	var evicted []string
+	for _, old := range active[maxConcurrentSessions-1:] {
+		if hash, err := s.sessions.RevokeByIDAndUser(ctx, old.ID, userID, now); err == nil && hash != "" {
+			evicted = append(evicted, hash)
+		} else if err != nil {
+			slog.Warn("failed to revoke overflow session", "user_id", userID, "session_id", old.ID, "error", err)
+		}
+	}
+	s.evictSessions(ctx, evicted)
+}
+
 func (s *AuthService) issueSession(ctx context.Context, user *models.User, meta ClientMeta) (string, time.Time, error) {
 	rawToken, tokenHash, err := GenerateSessionToken()
 	if err != nil {
@@ -834,6 +855,7 @@ func (s *AuthService) issueSession(ctx context.Context, user *models.User, meta 
 	}
 
 	now := time.Now().UTC()
+	s.enforceSessionLimit(ctx, user.ID, now)
 	expiresAt := now.Add(s.sessionTTL)
 
 	sess := &models.Session{

@@ -15,6 +15,7 @@ const (
 	defaultMaxLen     = 100000
 	ClickStreamName   = "clicks"
 	EmailStreamName   = "emails"
+	AuditStreamName   = "audit_logs"
 	WebhookStreamName = "webhooks"
 )
 

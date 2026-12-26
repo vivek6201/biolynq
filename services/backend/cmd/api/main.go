@@ -17,10 +17,12 @@ import (
 	"github.com/vivek6201/biolynq/internal/adapters/stream"
 	"github.com/vivek6201/biolynq/internal/config"
 	"github.com/vivek6201/biolynq/internal/db"
+	adminrepo "github.com/vivek6201/biolynq/internal/repository/admin"
 	analyticsrepo "github.com/vivek6201/biolynq/internal/repository/analytics"
 	authrepo "github.com/vivek6201/biolynq/internal/repository/auth"
 	linkrepo "github.com/vivek6201/biolynq/internal/repository/link"
 	profilerepo "github.com/vivek6201/biolynq/internal/repository/profile"
+	adminsvc "github.com/vivek6201/biolynq/internal/services/admin"
 	analyticssvc "github.com/vivek6201/biolynq/internal/services/analytics"
 	authsvc "github.com/vivek6201/biolynq/internal/services/auth"
 	linksvc "github.com/vivek6201/biolynq/internal/services/link"
@@ -75,6 +77,7 @@ func main() {
 	shortLinkRepo := linkrepo.NewShortLinkRepository(gdb)
 	adminRepo := authrepo.NewAdminRepository(gdb)
 	adminSessionRepo := authrepo.NewAdminSessionRepository(gdb)
+	adminConsoleRepo := adminrepo.NewConsoleRepository(gdb)
 	analyticsRepo := analyticsrepo.NewRepository(gdb)
 
 	// Services
@@ -83,6 +86,9 @@ func main() {
 	authSvc := authsvc.NewAuthService(userRepo, sessionRepo, profileRepo, cacheStore).
 		WithOAuthAccounts(oauthAccountRepo)
 	adminAuthSvc := authsvc.NewAdminAuthService(adminRepo, adminSessionRepo, cacheStore)
+	adminConsoleSvc := adminsvc.NewConsoleService(adminConsoleRepo, sessionRepo, adminSessionRepo, cacheStore).
+		WithAuditPublisher(stream.NewAuditPublisher(streamAdapter))
+	slog.Info("async audit log publisher enabled", "stream", stream.StreamKey(stream.AuditStreamName))
 	profileSvc := profilesvc.NewProfileService(profileRepo, cacheStore).WithPublicAssetBaseURL(cfg.S3PublicBaseURL)
 	shortenerSvc := shortenersvc.NewShortenerService(shortLinkRepo, cacheStore)
 	linkSvc := linksvc.NewLinkService(bioLinkRepo, profileRepo, shortenerSvc, cacheStore).WithPublicAssetBaseURL(cfg.S3PublicBaseURL)
@@ -142,6 +148,7 @@ func main() {
 		Auth:          handler.NewAuthHandler(authSvc),
 		OAuth:         oauthHandler,
 		AdminAuth:     handler.NewAdminAuthHandler(adminAuthSvc),
+		AdminConsole:  handler.NewAdminConsoleHandler(adminConsoleSvc),
 		Profile:       handler.NewProfileHandler(profileSvc).WithTracker(redirectSvc),
 		Link:          handler.NewLinkHandler(linkSvc, shortenerSvc),
 		Redirect:      handler.NewRedirectHandler(redirectSvc),

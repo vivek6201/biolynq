@@ -21,6 +21,7 @@ type Dependencies struct {
 	Auth          *handler.AuthHandler
 	OAuth         *handler.OAuthHandler
 	AdminAuth     *handler.AdminAuthHandler
+	AdminConsole  *handler.AdminConsoleHandler
 	Profile       *handler.ProfileHandler
 	Link          *handler.LinkHandler
 	Redirect      *handler.RedirectHandler
@@ -93,7 +94,7 @@ func New(deps Dependencies) *fiber.App {
 		oauthGroup.Get("/:provider", authLimiter, deps.OAuth.Begin)
 		oauthGroup.Get("/:provider/callback", authLimiter, deps.OAuth.Callback)
 	}
-	RegisterAdminRoutes(v1, deps.AdminAuth, deps.AdminService, authLimiter)
+	RegisterAdminRoutes(v1, deps.AdminAuth, deps.AdminConsole, deps.AdminService, authLimiter)
 	RegisterProfileRoutes(v1, deps.Profile, deps.AuthService)
 	RegisterLinkRoutes(v1, deps.Link, deps.AuthService)
 	RegisterAnalyticsRoutes(v1, deps.Analytics, deps.AuthService, deps.AdminService)

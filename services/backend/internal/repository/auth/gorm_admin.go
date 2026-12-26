@@ -18,6 +18,7 @@ type AdminRepository interface {
 	FindByEmail(ctx context.Context, email string) (*models.Admin, error)
 	FindByID(ctx context.Context, id uuid.UUID) (*models.Admin, error)
 	UpdateLastLogin(ctx context.Context, id uuid.UUID, at time.Time) error
+	UpdatePassword(ctx context.Context, id uuid.UUID, passwordHash string) error
 }
 
 // AdminSessionRepository defines persistence operations for admin sessions.
@@ -69,6 +70,16 @@ func (r *gormAdminRepo) UpdateLastLogin(ctx context.Context, id uuid.UUID, at ti
 		Model(&models.Admin{}).
 		Where("id = ?", id).
 		Update("last_login_at", at).Error
+}
+
+func (r *gormAdminRepo) UpdatePassword(ctx context.Context, id uuid.UUID, passwordHash string) error {
+	return r.db.WithContext(ctx).
+		Model(&models.Admin{}).
+		Where("id = ?", id).
+		Updates(map[string]any{
+			"password_hash":        passwordHash,
+			"must_change_password": false,
+		}).Error
 }
 
 type gormAdminSessionRepo struct {

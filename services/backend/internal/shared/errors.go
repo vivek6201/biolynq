@@ -5,6 +5,7 @@ import "errors"
 // Common domain/service errors shared across all backend modules.
 var (
 	ErrInvalidInput         = errors.New("invalid input")
+	ErrNotFound             = errors.New("not found")
 	ErrUnauthenticated      = errors.New("unauthenticated")
 	ErrInvalidCredentials   = errors.New("invalid email or password")
 	ErrAccountSuspended     = errors.New("account is suspended")

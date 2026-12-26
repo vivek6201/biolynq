@@ -14,7 +14,9 @@ import (
 	"github.com/vivek6201/biolynq/internal/adapters/stream"
 	"github.com/vivek6201/biolynq/internal/config"
 	"github.com/vivek6201/biolynq/internal/db"
+	adminrepo "github.com/vivek6201/biolynq/internal/repository/admin"
 	telemetryrepo "github.com/vivek6201/biolynq/internal/repository/telemetry"
+	"github.com/vivek6201/biolynq/internal/services/auditworker"
 	"github.com/vivek6201/biolynq/internal/services/emailworker"
 	telemetrysvc "github.com/vivek6201/biolynq/internal/services/telemetry"
 )
@@ -88,10 +90,12 @@ func main() {
 		hashSalt,
 	)
 	emailWorker := emailworker.NewEmailWorker(streamClient, emailMailer, hostname)
+	auditWorker := auditworker.NewAuditWorker(streamClient, adminrepo.NewConsoleRepository(gdb), hostname)
 
 	eg, gCtx := errgroup.WithContext(ctx)
 	eg.Go(func() error { return telemetryWorker.Run(gCtx) })
 	eg.Go(func() error { return emailWorker.Run(gCtx) })
+	eg.Go(func() error { return auditWorker.Run(gCtx) })
 
 	if err := eg.Wait(); err != nil {
 		slog.Error("worker exited with error", "error", err)
