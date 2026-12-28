@@ -1,0 +1,4 @@
+# Replace api.yourdomain.com with your actual API subdomain pointing to the droplet IP.
+api.biolynq.in {
+	reverse_proxy api:8080
+}
