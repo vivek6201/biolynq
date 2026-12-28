@@ -1,3 +1,9 @@
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
 services:
   api:
     image: ${DOCKERHUB_USER}/biolynq-api:${IMAGE_TAG:-latest}
@@ -5,11 +11,13 @@ services:
     restart: unless-stopped
     expose:
       - "8080"
+    logging: *default-logging
 
   worker:
     image: ${DOCKERHUB_USER}/biolynq-worker:${IMAGE_TAG:-latest}
     env_file: .env
     restart: unless-stopped
+    logging: *default-logging
 
   caddy:
     image: caddy:2-alpine
@@ -23,6 +31,7 @@ services:
       - caddy_config:/config
     depends_on:
       - api
+    logging: *default-logging
 
 volumes:
   caddy_data:
