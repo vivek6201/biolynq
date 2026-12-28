@@ -26,8 +26,12 @@ func NewResendProvider(apiKey, from string) *ResendProvider {
 }
 
 func (p *ResendProvider) Send(ctx context.Context, msg Message) error {
+	from := strings.TrimSpace(msg.From)
+	if from == "" {
+		from = p.from
+	}
 	params := &resend.SendEmailRequest{
-		From:    p.from,
+		From:    from,
 		To:      []string{msg.To},
 		Subject: msg.Subject,
 		Html:    msg.HTML,

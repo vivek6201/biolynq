@@ -80,6 +80,7 @@ func (m *Mailer) SendOTP(ctx context.Context, to, code string, ttlMinutes int) e
 		ttlMinutes,
 	)
 	return m.provider.Send(ctx, Message{
+		From:    FromNoReply,
 		To:      to,
 		Subject: subject,
 		HTML:    body,
@@ -110,6 +111,7 @@ func (m *Mailer) SendEmailVerification(ctx context.Context, to, verifyURL, code 
 		ttlMinutes,
 	)
 	return m.provider.Send(ctx, Message{
+		From:    FromNoReply,
 		To:      to,
 		Subject: subject,
 		HTML:    body,
@@ -142,6 +144,7 @@ func (m *Mailer) SendWelcome(ctx context.Context, to, displayName, dashboardURL 
 		dashboardURL,
 	)
 	return m.provider.Send(ctx, Message{
+		From:    FromOnboarding,
 		To:      to,
 		Subject: subject,
 		HTML:    body,
@@ -168,6 +171,7 @@ func (m *Mailer) SendPasswordChanged(ctx context.Context, to, displayName, setti
 		settingsURL,
 	)
 	return m.provider.Send(ctx, Message{
+		From:    FromNoReply,
 		To:      to,
 		Subject: subject,
 		HTML:    body,
@@ -198,6 +202,7 @@ func (m *Mailer) SendPasswordReset(ctx context.Context, to, resetURL, code strin
 		ttlMinutes,
 	)
 	return m.provider.Send(ctx, Message{
+		From:    FromNoReply,
 		To:      to,
 		Subject: subject,
 		HTML:    body,

@@ -6,8 +6,16 @@ import (
 	"strings"
 )
 
+// Default sender addresses for BioLynq emails.
+const (
+	FromOnboarding = "BioLynq <onboarding@biolynq.in>"
+	FromNoReply    = "BioLynq <no-reply@biolynq.in>"
+	FromSupport    = "BioLynq <support@biolynq.in>"
+)
+
 // Message represents a provider-agnostic transactional email payload.
 type Message struct {
+	From    string // Optional per-message override; falls back to provider default.
 	To      string
 	Subject string
 	HTML    string
