@@ -5,7 +5,7 @@ import { createBioLynqClient } from "@workspace/api-client"
  * proxy /v1/*, /s/*, and /l/* to the Go backend with first-party HttpOnly cookies.
  */
 export const api = createBioLynqClient({
-  baseUrl: process.env.NEXT_PUBLIC_API_URL ?? "",
+  baseUrl: "",
   credentials: "include",
 })
 
