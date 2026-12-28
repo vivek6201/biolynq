@@ -68,7 +68,7 @@ func Load() (*Config, error) {
 		S3UsePathStyle:    getEnvBool("S3_USE_PATH_STYLE", true),
 		EmailProvider:        os.Getenv("EMAIL_PROVIDER"),
 		ResendAPIKey:         os.Getenv("RESEND_API_KEY"),
-		EmailFrom:            getEnv("EMAIL_FROM", "BioLynq <onboarding@resend.dev>"),
+		EmailFrom:            getEnv("EMAIL_FROM", "BioLynq <no-reply@biolynq.in>"),
 		AppURL:               getEnv("APP_URL", "http://localhost:3000"),
 		OAuthRedirectBaseURL: getEnv("OAUTH_REDIRECT_BASE_URL", "http://localhost:8080"),
 		GoogleClientID:       os.Getenv("GOOGLE_CLIENT_ID"),

@@ -17,7 +17,7 @@ type ResendProvider struct {
 // NewResendProvider constructs a Resend-backed Provider.
 func NewResendProvider(apiKey, from string) *ResendProvider {
 	if strings.TrimSpace(from) == "" {
-		from = "BioLynq <onboarding@resend.dev>"
+		from = FromNoReply
 	}
 	return &ResendProvider{
 		client: resend.NewClient(apiKey),
@@ -38,7 +38,7 @@ func (p *ResendProvider) Send(ctx context.Context, msg Message) error {
 		Text:    msg.Text,
 	}
 	if _, err := p.client.Emails.SendWithContext(ctx, params); err != nil {
-		return fmt.Errorf("resend send failed: %w", err)
+		return fmt.Errorf("resend send failed (from=%s): %w", from, err)
 	}
 	return nil
 }
