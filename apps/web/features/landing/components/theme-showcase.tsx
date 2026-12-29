@@ -26,15 +26,12 @@ export function ThemeShowcase() {
 
   return (
     <div className="relative mx-auto w-full max-w-90">
-      {/* Floating analytics pill */}
+      {/* Static subtle analytics pill */}
       <motion.div
-        initial={{ opacity: 0, x: -16 }}
-        animate={{ opacity: 1, x: 0, y: [0, -6, 0] }}
-        transition={{
-          opacity: { duration: 0.5 },
-          y: { duration: 6, repeat: Infinity, ease: "easeInOut" },
-        }}
-        className="absolute -left-8 top-14 z-20 hidden rounded-2xl border border-border/80 bg-card/95 px-3.5 py-2.5 shadow-xl backdrop-blur-md sm:block"
+        initial={{ opacity: 0, y: 6 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.4, ease: "easeOut" }}
+        className="absolute -left-8 top-14 z-20 hidden rounded-2xl border border-border/80 bg-card/95 px-3.5 py-2.5 shadow-lg backdrop-blur-md sm:block"
       >
         <div className="flex items-center gap-2">
           <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-emerald-500/15 text-emerald-600 dark:text-emerald-400">
@@ -52,7 +49,7 @@ export function ThemeShowcase() {
       {/* Phone Mockup */}
       <div
         className={cn(
-          "relative overflow-hidden rounded-[2.6rem] border-[7px] border-zinc-900 p-6 shadow-[0_30px_80px_-20px_rgba(79,70,229,0.35)] transition-all duration-500 dark:border-zinc-800",
+          "relative overflow-hidden rounded-[2.2rem] border-[6px] border-zinc-900 p-4 shadow-[0_30px_80px_-20px_rgba(79,70,229,0.35)] transition-all duration-500 sm:rounded-[2.6rem] sm:border-[7px] sm:p-6 dark:border-zinc-800",
           theme.pageClass,
         )}
       >
@@ -67,12 +64,10 @@ export function ThemeShowcase() {
 
           <div className="relative">
             {theme.avatarHaloClass ? (
-              <motion.div
+              <div
                 aria-hidden
-                animate={{ rotate: 360 }}
-                transition={{ duration: 10, repeat: Infinity, ease: "linear" }}
                 className={cn(
-                  "absolute -inset-1 rounded-full bg-linear-to-tr opacity-75 blur-[3px]",
+                  "absolute -inset-1 rounded-full bg-linear-to-tr opacity-65 blur-[3px]",
                   theme.avatarHaloClass,
                 )}
               />
@@ -181,7 +176,7 @@ export function ThemeShowcase() {
             type="button"
             onClick={() => setThemeId(t.id)}
             className={cn(
-              "relative rounded-full px-3 py-1.5 text-[11px] font-medium transition",
+              "relative cursor-pointer rounded-full px-3 py-1.5 text-[11px] font-medium transition",
               themeId === t.id
                 ? "text-foreground"
                 : "text-muted-foreground hover:text-foreground",

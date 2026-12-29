@@ -133,6 +133,7 @@ export function DashboardShell({
               type="button"
               onClick={() => setLogoutOpen(true)}
               title="Sign out"
+              aria-label="Sign out"
               className="inline-flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-lg text-muted-foreground transition hover:bg-accent hover:text-foreground"
             >
               <LogOut className="h-4 w-4" />
@@ -143,7 +144,7 @@ export function DashboardShell({
 
       {/* Main Content */}
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-30 flex h-16 items-center justify-between border-b border-border/70 bg-background/75 px-4 backdrop-blur-xl sm:px-8">
+        <header className="sticky top-0 z-30 flex h-14 items-center justify-between border-b border-border/70 bg-background/75 px-4 backdrop-blur-xl sm:h-16 sm:px-8">
           <div className="flex items-center gap-3">
             <div className="md:hidden">
               <BrandLogo href="/dashboard" />
@@ -157,7 +158,7 @@ export function DashboardShell({
             <Link
               href={`/${user.username}`}
               target="_blank"
-              className="hidden items-center gap-1.5 rounded-xl border border-border/70 bg-card/80 px-3 py-1.5 text-xs font-medium text-foreground transition hover:bg-accent sm:inline-flex"
+              className="hidden shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl border border-border/70 bg-card/80 px-3 py-1.5 text-xs font-medium text-foreground transition hover:bg-accent sm:inline-flex"
             >
               View bio
               <ExternalLink className="h-3 w-3 text-muted-foreground" />
@@ -191,7 +192,7 @@ export function DashboardShell({
           })}
         </nav>
 
-        <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-8 sm:px-8">
+        <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-5 sm:px-8 sm:py-8">
           {!user.email_verified ? (
             <div className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-xs text-amber-900 dark:text-amber-200">
               <div className="flex items-center gap-2.5">

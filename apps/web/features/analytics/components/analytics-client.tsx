@@ -64,17 +64,18 @@ export function AnalyticsClient() {
 
   return (
     <div className="space-y-8">
-      <div className="flex flex-wrap items-center justify-between gap-3">
+      <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
         <Tabs
           value={scope}
           onValueChange={(next) => setScope(next as "overview" | "profile")}
+          className="w-full sm:w-auto"
         >
-          <TabsList>
-            <TabsTrigger value="overview" className="px-4">
+          <TabsList className="w-full sm:w-fit">
+            <TabsTrigger value="overview" className="flex-1 px-4 sm:flex-initial">
               <LayoutDashboard />
               <span>Overview</span>
             </TabsTrigger>
-            <TabsTrigger value="profile" className="px-4">
+            <TabsTrigger value="profile" className="flex-1 px-4 sm:flex-initial">
               <Eye />
               <span>Profile Page</span>
             </TabsTrigger>
@@ -142,7 +143,7 @@ export function AnalyticsClient() {
         />
       </div>
 
-      <SpotlightCard className="p-6">
+      <SpotlightCard className="p-4 sm:p-6">
         <h2 className="text-sm font-semibold">
           {scope === "profile" ? "Profile View Trend" : "Daily Trend"}
         </h2>

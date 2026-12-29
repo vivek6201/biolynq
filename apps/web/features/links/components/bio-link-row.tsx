@@ -51,7 +51,7 @@ export function BioLinkRow({
       animate={{ opacity: 1, y: 0 }}
       exit={{ opacity: 0, scale: 0.98 }}
     >
-      <SpotlightCard className="flex flex-wrap items-center justify-between gap-4 p-4 sm:p-5">
+      <SpotlightCard className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between sm:gap-4 sm:p-5">
         <div className="flex min-w-0 items-center gap-3">
           <div className="flex flex-col gap-0.5">
             <button
@@ -103,7 +103,7 @@ export function BioLinkRow({
           </div>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center justify-end gap-1.5 border-t border-border/50 pt-3 sm:shrink-0 sm:flex-nowrap sm:gap-2 sm:border-0 sm:pt-0">
           <Link
             href={`/dashboard/links/${encodeURIComponent(link.id)}`}
             title="View link analytics"

@@ -11,7 +11,7 @@ const STATS = [
     icon: Zap,
   },
   {
-    value: "10+",
+    value: "14+",
     label: "Designer themes",
     detail: "SVG art & smooth motion presets",
     icon: Palette,
@@ -32,21 +32,21 @@ const STATS = [
 
 export function LandingStats() {
   return (
-    <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+    <div className="grid gap-3 sm:grid-cols-2 sm:gap-4 lg:grid-cols-4">
       {STATS.map((stat, idx) => {
         const Icon = stat.icon
         return (
           <motion.div
             key={stat.label}
-            initial={{ opacity: 0, y: 18 }}
+            initial={{ opacity: 0, y: 10 }}
             whileInView={{ opacity: 1, y: 0 }}
-            viewport={{ once: true, amount: 0.3 }}
+            viewport={{ once: true, amount: 0.25 }}
             transition={{
-              duration: 0.45,
-              delay: idx * 0.08,
+              duration: 0.32,
+              delay: idx * 0.04,
               ease: "easeOut",
             }}
-            className="group relative overflow-hidden rounded-3xl border border-border/70 bg-card/70 p-6 backdrop-blur-md transition hover:-translate-y-0.5 hover:border-foreground/20 hover:shadow-lg"
+            className="group relative overflow-hidden rounded-3xl border border-border/70 bg-card/70 p-6 backdrop-blur-md transition-colors hover:border-foreground/20"
           >
             <div className="flex items-center justify-between">
               <span className="flex h-9 w-9 items-center justify-center rounded-xl border border-border/70 bg-background text-foreground transition group-hover:scale-105">

@@ -20,7 +20,7 @@ export function LandingNavActions() {
     return (
       <Link
         href="/dashboard"
-        className="group inline-flex items-center gap-1.5 rounded-full bg-foreground px-4 py-2 text-sm font-medium text-background shadow-sm transition hover:opacity-90"
+        className="group inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full bg-foreground px-3.5 py-2 text-xs font-medium text-background shadow-sm transition hover:opacity-90 sm:px-4 sm:text-sm"
       >
         <LayoutDashboard className="h-3.5 w-3.5" />
         <span>Dashboard</span>
@@ -33,15 +33,15 @@ export function LandingNavActions() {
     <>
       <Link
         href="/login"
-        className="rounded-full px-4 py-2 text-sm font-medium text-foreground/80 transition hover:bg-accent hover:text-foreground"
+        className="hidden shrink-0 whitespace-nowrap rounded-full px-3.5 py-2 text-sm font-medium text-foreground/80 transition hover:bg-accent hover:text-foreground sm:inline-flex"
       >
         Log in
       </Link>
       <Link
         href="/register"
-        className="inline-flex items-center gap-1.5 rounded-full bg-foreground px-4 py-2 text-sm font-medium text-background shadow-sm transition hover:opacity-90"
+        className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full bg-foreground px-3.5 py-2 text-xs font-medium text-background shadow-sm transition hover:opacity-90 sm:px-4 sm:text-sm"
       >
-        Sign up free
+        Start free
       </Link>
     </>
   )

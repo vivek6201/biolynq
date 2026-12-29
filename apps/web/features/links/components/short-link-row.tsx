@@ -25,7 +25,7 @@ export function ShortLinkRow({
   const { copy } = useCopyToClipboard("Copied short URL")
 
   return (
-    <SpotlightCard className="flex flex-wrap items-center justify-between gap-4 p-4 sm:p-5">
+    <SpotlightCard className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between sm:gap-4 sm:p-5">
       <div className="min-w-0">
         <div className="flex flex-wrap items-center gap-2">
           <span className="font-mono text-sm font-semibold text-indigo-600 dark:text-indigo-400">
@@ -51,7 +51,7 @@ export function ShortLinkRow({
         </p>
       </div>
 
-      <div className="flex items-center gap-2">
+      <div className="flex flex-wrap items-center justify-end gap-1.5 border-t border-border/50 pt-3 sm:shrink-0 sm:flex-nowrap sm:gap-2 sm:border-0 sm:pt-0">
         <Link
           href={`/dashboard/short-links/${encodeURIComponent(link.id)}`}
           title="View detailed analytics"

@@ -76,8 +76,8 @@ export function OverviewClient() {
 
       <div className="grid gap-6 lg:grid-cols-12">
         <BlurFade delay={0.14} className="lg:col-span-8">
-          <SpotlightCard className="h-full p-6">
-            <div className="mb-5 flex items-center justify-between">
+          <SpotlightCard className="h-full p-4 sm:p-6">
+            <div className="mb-5 flex flex-wrap items-center justify-between gap-2">
               <div>
                 <h2 className="text-sm font-semibold">Click Activity</h2>
                 <p className="text-xs text-muted-foreground">
@@ -122,7 +122,7 @@ export function OverviewClient() {
                 {
                   href: "/dashboard/profile",
                   title: "Switch Bio Theme",
-                  desc: "6 curated themes with live preview",
+                  desc: "14 curated themes with live preview",
                   icon: Palette,
                 },
               ].map((a) => (

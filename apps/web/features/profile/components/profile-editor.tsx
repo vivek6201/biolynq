@@ -394,7 +394,7 @@ export function ProfileEditor() {
         </Form>
       </BlurFade>
 
-      <BlurFade delay={0.1} className="lg:sticky lg:top-24 lg:col-span-5">
+      <BlurFade delay={0.1} className="mx-auto w-full max-w-sm lg:sticky lg:top-24 lg:col-span-5 lg:max-w-none">
         <p className="mb-2 text-center text-xs font-medium text-muted-foreground">
           Live Preview
         </p>
