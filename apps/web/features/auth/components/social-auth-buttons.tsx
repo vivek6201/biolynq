@@ -26,10 +26,6 @@ function GoogleLogo({ className }: { className?: string }) {
 }
 
 export function SocialAuthButtons({ className }: { className?: string }) {
-  const apiBase =
-    process.env.NEXT_PUBLIC_API_URL?.replace(/\/$/, "") ||
-    "http://localhost:8080"
-
   return (
     <div className={cn("space-y-4", className)}>
       <div className="relative flex items-center py-0.5">
@@ -41,7 +37,7 @@ export function SocialAuthButtons({ className }: { className?: string }) {
       </div>
 
       <a
-        href={`${apiBase}/v1/auth/oauth/google`}
+        href="/v1/auth/oauth/google"
         className="inline-flex h-11 w-full items-center justify-center gap-2.5 rounded-xl border border-border bg-background px-4 text-sm font-medium text-foreground shadow-xs transition hover:bg-accent"
       >
         <GoogleLogo className="h-4 w-4 shrink-0" />
