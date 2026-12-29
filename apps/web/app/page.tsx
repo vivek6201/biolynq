@@ -166,6 +166,30 @@ export default function LandingPage() {
                 No raw IPs stored
               </span>
             </div>
+
+            <div className="mt-7 flex justify-center">
+              <a
+                href="https://www.producthunt.com/products/biolynq?embed=true&utm_source=badge-featured&utm_medium=badge&utm_campaign=badge-biolynq"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-block transition hover:opacity-90"
+              >
+                <img
+                  alt="BioLynq - Link in Bio, Short Links & Real-Time Analytics | Product Hunt"
+                  width={250}
+                  height={54}
+                  src="https://api.producthunt.com/widgets/embed-image/v1/featured.svg?post_id=1390244&theme=light&t=1798571385485"
+                  className="h-[46px] w-auto dark:hidden"
+                />
+                <img
+                  alt="BioLynq - Link in Bio, Short Links & Real-Time Analytics | Product Hunt"
+                  width={250}
+                  height={54}
+                  src="https://api.producthunt.com/widgets/embed-image/v1/featured.svg?post_id=1390244&theme=dark&t=1798571385485"
+                  className="hidden h-[46px] w-auto dark:block"
+                />
+              </a>
+            </div>
           </div>
 
           {/* Interactive Phone Studio Stage */}
