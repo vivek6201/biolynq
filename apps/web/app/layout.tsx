@@ -40,14 +40,12 @@ export const metadata: Metadata = {
     title: "BioLynq — Link in Bio, Short Links & Real-Time Analytics",
     description:
       "One stunning link for everything you share. 14 animated themes, inline URL shortening, and privacy-first analytics.",
-    images: [{ url: "/brand/logo-512.png", width: 512, height: 512, alt: "BioLynq" }],
   },
   twitter: {
-    card: "summary",
+    card: "summary_large_image",
     title: "BioLynq — Link in Bio, Short Links & Real-Time Analytics",
     description:
       "One stunning link for everything you share. 14 animated themes, inline URL shortening, and privacy-first analytics.",
-    images: ["/brand/logo-512.png"],
   },
   robots: {
     index: true,
