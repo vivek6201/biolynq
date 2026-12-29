@@ -38,9 +38,6 @@ export async function generateMetadata({
     const description =
       profile.bio ||
       `Explore ${profile.display_name || `@${profile.username}`}'s links on BioLynq.`
-    const images = profile.avatar_url
-      ? [{ url: profile.avatar_url, alt: displayTitle }]
-      : [{ url: "/brand/logo-512.png", width: 512, height: 512, alt: "BioLynq" }]
 
     return {
       title: displayTitle,
@@ -51,13 +48,11 @@ export async function generateMetadata({
         username: profile.username,
         title: `${displayTitle} | BioLynq`,
         description,
-        images,
       },
       twitter: {
-        card: "summary",
+        card: "summary_large_image",
         title: `${displayTitle} | BioLynq`,
         description,
-        images: images.map((i) => i.url),
       },
       robots: { index: true, follow: true },
     }
