@@ -37,6 +37,7 @@ type Config struct {
 	OAuthRedirectBaseURL string
 	GoogleClientID       string
 	GoogleClientSecret   string
+	GeoIPMMDBPath        string
 }
 
 // Load reads configuration from .env (if present) and environment variables.
@@ -73,6 +74,7 @@ func Load() (*Config, error) {
 		OAuthRedirectBaseURL: getEnv("OAUTH_REDIRECT_BASE_URL", "http://localhost:8080"),
 		GoogleClientID:       os.Getenv("GOOGLE_CLIENT_ID"),
 		GoogleClientSecret:   os.Getenv("GOOGLE_CLIENT_SECRET"),
+		GeoIPMMDBPath:        os.Getenv("GEOIP_MMDB_PATH"),
 	}
 
 	if cfg.DatabaseURL == "" {

@@ -11,6 +11,7 @@ import (
 
 	"github.com/vivek6201/biolynq/internal/adapters/cache"
 	"github.com/vivek6201/biolynq/internal/adapters/email"
+	"github.com/vivek6201/biolynq/internal/adapters/geo"
 	"github.com/vivek6201/biolynq/internal/adapters/stream"
 	"github.com/vivek6201/biolynq/internal/config"
 	"github.com/vivek6201/biolynq/internal/db"
@@ -80,12 +81,30 @@ func main() {
 	emailMailer := email.NewMailer(emailProvider)
 	slog.Info("email adapter initialized in worker", "provider", cfg.EmailProvider, "from", cfg.EmailFrom)
 
+	var geoResolver telemetrysvc.GeoResolver
+	if cfg.GeoIPMMDBPath != "" {
+		mmdb, err := geo.OpenMMDB(cfg.GeoIPMMDBPath)
+		if err != nil {
+			slog.Warn("failed to open GeoIP mmdb; continuing without geolocation", "path", cfg.GeoIPMMDBPath, "error", err)
+		} else {
+			defer func() {
+				if err := mmdb.Close(); err != nil {
+					slog.Error("failed to close geoip mmdb", "error", err)
+				}
+			}()
+			geoResolver = mmdb
+			slog.Info("geoip mmdb resolver enabled", "path", cfg.GeoIPMMDBPath)
+		}
+	} else {
+		slog.Warn("GEOIP_MMDB_PATH not set; country/city analytics disabled")
+	}
+
 	hostname := os.Getenv("HOSTNAME")
 	telemetryWorker := telemetrysvc.NewTelemetryWorker(
 		streamClient,
 		telemetryRepo,
 		visitorTracker,
-		nil, // optional GeoIP .mmdb resolver can be plugged in here
+		geoResolver,
 		hostname,
 		hashSalt,
 	)
