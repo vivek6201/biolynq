@@ -17,6 +17,8 @@ services:
     image: ${DOCKERHUB_USER}/biolynq-worker:${IMAGE_TAG:-latest}
     env_file: .env
     restart: unless-stopped
+    volumes:
+      - ./dbip-city-lite.mmdb:/geoip/dbip-city-lite.mmdb:ro
     logging: *default-logging
 
   caddy:

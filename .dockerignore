@@ -8,3 +8,4 @@ services/backend/bin
 services/backend/tmp
 .env
 *.log
+*.mmdb

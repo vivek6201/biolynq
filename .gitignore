@@ -30,6 +30,7 @@ services/backend/tmp/
 .DS_Store
 *.pem
 *cookies.txt
+*.mmdb
 
 # debug
 npm-debug.log*
@@ -39,6 +40,7 @@ yarn-error.log*
 
 # env files (can opt-in for committing if needed)
 .env*
+*.mmdb
 
 # vercel
 .vercel
