@@ -72,11 +72,12 @@ export function RegisterForm() {
       toast.success("Account created! Welcome to BioLynq.")
       router.replace("/dashboard")
     } catch (err) {
-      setServerError(
+      const msg =
         err instanceof ApiError
           ? err.message
-          : "Unable to create account right now.",
-      )
+          : "Unable to create account right now."
+      setServerError(msg)
+      toast.error(msg)
     }
   }
 
