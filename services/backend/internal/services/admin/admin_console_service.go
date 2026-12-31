@@ -4,6 +4,8 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
+	stdhtml "html"
 	"log/slog"
 	"strings"
 	"time"
@@ -11,6 +13,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/vivek6201/biolynq/internal/adapters/cache"
+	"github.com/vivek6201/biolynq/internal/adapters/email"
 	"github.com/vivek6201/biolynq/internal/adapters/stream"
 	"github.com/vivek6201/biolynq/internal/models"
 	adminrepo "github.com/vivek6201/biolynq/internal/repository/admin"
@@ -63,11 +66,18 @@ type ConsoleService struct {
 	cache         cache.Store
 	keys          cache.Keys
 	auditPub      stream.AuditPublisher
+	emailSender   email.Sender
 }
 
 // WithAuditPublisher enables asynchronous audit log publishing via Redis Streams.
 func (s *ConsoleService) WithAuditPublisher(pub stream.AuditPublisher) *ConsoleService {
 	s.auditPub = pub
+	return s
+}
+
+// WithEmailSender enables transactional notifications (e.g. account suspension emails).
+func (s *ConsoleService) WithEmailSender(sender email.Sender) *ConsoleService {
+	s.emailSender = sender
 	return s
 }
 
@@ -263,6 +273,32 @@ func (s *ConsoleService) SetUserStatus(
 	action := "user.reactivate"
 	if status == models.UserStatusSuspended {
 		action = "user.suspend"
+		if s.emailSender != nil {
+			if detail, err := s.repo.GetUserDetail(ctx, userID); err == nil && detail != nil && detail.User.Email != "" {
+				reasonText := strings.TrimSpace(in.Reason)
+				if reasonText == "" {
+					reasonText = "Violation of BioLynq's Terms of Service or Acceptable Use Policy."
+				}
+				subject := "Your BioLynq account has been suspended"
+				text := fmt.Sprintf(
+					"Hi,\n\nYour BioLynq account has been suspended and all active sessions have been signed out.\n\nReason: %s\n\nIf you believe this was a mistake, contact support@biolynq.in.",
+					reasonText,
+				)
+				html := fmt.Sprintf(
+					"<p>Hi,</p><p>Your <strong>BioLynq</strong> account has been suspended and all active sessions have been signed out.</p><p><strong>Reason:</strong> %s</p><p>If you believe this was a mistake, please contact <a href=\"mailto:support@biolynq.in\">support@biolynq.in</a>.</p>",
+					stdhtml.EscapeString(reasonText),
+				)
+				if err := s.emailSender.Send(ctx, email.Message{
+					From:    email.FromNoReply,
+					To:      detail.User.Email,
+					Subject: subject,
+					HTML:    html,
+					Text:    text,
+				}); err != nil {
+					slog.Warn("admin suspend: failed to enqueue suspension email", "user_id", userID, "error", err)
+				}
+			}
+		}
 	}
 	s.recordAudit(ctx, actor, ip, action, "user", userID.String(), map[string]any{
 		"status":           status,

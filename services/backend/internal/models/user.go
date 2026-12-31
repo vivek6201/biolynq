@@ -61,3 +61,14 @@ type OAuthAccount struct {
 	CreatedAt      time.Time `gorm:"type:timestamptz;not null" json:"created_at"`
 	UpdatedAt      time.Time `gorm:"type:timestamptz;not null" json:"updated_at"`
 }
+
+// AccountDeletionEvent records explicit user confirmation when soft-deleting an account.
+type AccountDeletionEvent struct {
+	ID                 uuid.UUID `gorm:"type:uuid;default:gen_random_uuid();primaryKey" json:"id"`
+	UserID             uuid.UUID `gorm:"type:uuid;index;not null" json:"user_id"`
+	ConfirmationMethod string    `gorm:"type:varchar(32);not null;default:'typed_delete'" json:"confirmation_method"`
+	Reason             string    `gorm:"type:varchar(500);not null;default:''" json:"reason"`
+	IPAddress          string    `gorm:"type:varchar(45);not null;default:''" json:"ip_address"`
+	UserAgent          string    `gorm:"type:text;not null;default:''" json:"user_agent"`
+	ConfirmedAt        time.Time `gorm:"type:timestamptz;not null" json:"confirmed_at"`
+}
