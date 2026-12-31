@@ -9,14 +9,15 @@ A high-throughput **Link-in-Bio, URL Shortener, Telemetry, and Analytics** platf
 ### Creator Studio & Public Bio App (`apps/web`)
 - **Public Bio Pages (`/<username>`):** 14 categorized themes (including anime-inspired designs like One Piece, Doraemon, Demon Slayer, and Sakura), SVG backdrop art, optional custom background images, pinned link badges below `@username`, link thumbnails, animated Join BioLynq CTA footer, and React `cache()`-deduplicated SSR metadata.
 - **Share Modal & QR Code:** Lazy-loaded share dialog with copy link, downloadable PNG QR code (`qrcode.react`), Web Share API, and 9 social share options.
-- **Landing & Auth Experience:** Animated landing page with theme carousel & live stats, split-screen login/register pages, server-side session guards (`getServerSession()`), and Concept B Swiss Minimal brand logo/favicons.
+- **Landing & Auth Experience:** Animated landing page with theme carousel, live stats & Product Hunt badge, split-screen login/register pages with Google OAuth & Email OTP, required Terms/Privacy acceptance (persisted in Postgres), clear toast + banner error messages (including OAuth error mapping for suspended/deleted accounts), server-side session guards (`getServerSession()`), and Concept B Swiss Minimal brand logo/favicons.
+- **Trust Center (`/privacy`, `/terms`, `/abuse`):** Privacy & Cookie Notice, Terms of Service, and Acceptable Use / Abuse Reporting Policy linked from the landing footer, signup forms, public bio footer, and sitemap.
 - **Full Creator Dashboard (`/dashboard`):**
   - **Bio Links (`/dashboard/links`):** Create (with optional inline **Shorten** toggle + live alias availability check), inline **Edit modal** (title, URL, thumbnail, pin), pin/unpin, reorder, toggle active, delete, and per-link analytics.
   - **Short Links (`/dashboard/short-links`):** Create with Base62/custom alias check, inline **Edit modal** (destination URL, optional expiration, active toggle), linked bio-link badge, copy short URL, and detailed analytics.
   - **Profile & Appearance (`/dashboard/profile`):** Two-tab editor with clean Identity, Visibility, Theme, and Custom Background cards, live side-by-side preview, and real-time username availability polling.
   - **Analytics (`/dashboard/analytics`):** **Overview** and **Profile Page** tabs with 7d/30d/90d ranges, bot filter toggle, lazy-loaded Recharts trend chart, and 6-dimension breakdowns (plus `/dashboard/links/[id]` and `/dashboard/short-links/[id]`).
-  - **Settings (`/dashboard/settings`):** Active device session viewer with per-device revoke & **Sign out all devices**, plus responsive Change Password form (auto-revoking other devices).
-- **SEO & Performance:** Dynamic `/sitemap.xml` and `/robots.txt`, per-page metadata, `next/dynamic` lazy loading for modals/charts/hidden tabs, native `loading="lazy"` images, customized shadcn/ui v4 (`@base-ui/react`) components, light/dark mode, and `motion` (`motion/react`) animations.
+  - **Settings (`/dashboard/settings`):** Active device session viewer with per-device revoke & **Sign out all devices**, Change Password form (auto-revoking other devices), and **Danger Zone Soft Delete Account** (shadcn `Dialog` requiring typed `DELETE` + required reason, irreversible warning, recorded in `account_deletion_events`, revokes all sessions, purges caches, and sends an async confirmation email).
+- **SEO, Social Cards & Performance:** Site-wide and dynamic **theme-aware per-user `1200×630` Open Graph / Twitter cards** (`next/og`), dynamic `/sitemap.xml` and `/robots.txt`, per-page metadata, `next/dynamic` lazy loading for modals/charts/hidden tabs, active-tab-gated SWR analytics queries, native `loading="lazy"` images, customized shadcn/ui v4 (`@base-ui/react`) components, light/dark mode, and `motion` (`motion/react`) animations.
 
 ### TypeScript API SDK (`packages/api-client`)
 - Framework-agnostic, `fetch`-based, fully typed SDK reusable across Next.js and React Native.
@@ -45,9 +46,9 @@ A high-throughput **Link-in-Bio, URL Shortener, Telemetry, and Analytics** platf
 
 ---
 
-## Database Schema (11 Migrated Tables via GORM + Atlas)
-- `users`, `profiles`, `sessions`
-- `admins`, `admin_sessions`, `admin_audit_logs`
+## Database Schema (13 Migrated Tables via GORM + Atlas)
+- `users` (`terms_accepted_at`, `terms_version`), `profiles`, `sessions`, `oauth_accounts`, `account_deletion_events`
+- `admins` (`must_change_password`), `admin_sessions`, `admin_audit_logs`
 - `bio_links` (`is_pinned`, `thumbnail_url`, optional `short_link_id`), `short_links`
 - `click_events` (composite indexes on target/time, owner/time, occurred_at), `daily_link_stats`, `daily_app_stats`
 - Soft deletes (`deleted_at`) enabled on `users`, `profiles`, `admins`, `bio_links`, and `short_links`.
@@ -105,20 +106,37 @@ make db-validate                    # Validate migration checksums & SQL
 
 ---
 
+## Production Infrastructure & CI/CD
+
+- **CI (`.github/workflows/ci.yml`):** Runs `Backend Checks` (`go vet` + `go test -race`), `Migration Checks` (`atlas migrate validate`), and `Frontend Checks` (`bun --filter web typecheck`) on every PR to `main`.
+- **CD (`.github/workflows/deploy-prod.yml`):** On push/merge to `main` (or manual `workflow_dispatch`):
+  1. Builds and pushes `biolynq-api`, `biolynq-worker`, and `biolynq-seed` images to Docker Hub (`latest` + commit SHA).
+  2. Validates and applies Atlas migrations (`atlas migrate apply --revisions-schema public`).
+  3. Automatically syncs `docker-compose.prod.yml` and `Caddyfile` to the VPS via SCP.
+  4. Pulls & restarts `api` and `worker` over SSH and prunes stopped containers/unused images.
+  5. Builds `apps/web` with Bun and deploys to Vercel production (`vercel deploy --prebuilt --prod`), while `apps/web/vercel.json` keeps PR previews and disables duplicate Git auto-deploys on `main`.
+- **Hardened Local Redis (`docker-compose.prod.yml`):** Isolated strictly on an `internal: true` Docker network (no host/public port), password-protected (`REDIS_PASSWORD`), AOF persistence (`redis_data`), `128mb` cap with `noeviction` (sized for a 1 GB RAM VPS). Optional **RedisInsight** UI lives behind `--profile monitoring`, bound strictly to `127.0.0.1:5540` for SSH-tunnel access.
+- **Guarded Production Seed (`cmd/seed`):** When `ENV=production`, refuses default/weak passwords (< 12 chars) and runs on demand via `docker compose -f docker-compose.prod.yml --profile seed run --rm seed`.
+- **Async Email & Audit Workers (`cmd/worker`):** Redis Streams (`bl:v1:stream:emails`, `bl:v1:stream:audit`, `bl:v1:stream:clicks`) handle OTP, verification, welcome, password reset/changed, account deletion, account suspension, and admin audit logs asynchronously with `XAUTOCLAIM` crash recovery.
+
+---
+
 ## Roadmap
-- [x] Auth & isolated Admin Auth (Argon2id, stateful Postgres + Redis sessions, session management, change password)
+- [x] Auth & isolated Admin Auth (Argon2id, stateful Postgres + Redis sessions, Google OAuth, Email OTP, session management, change password, DB-persisted Terms acceptance, Soft Delete Account with audit trail & async emails)
 - [x] Profile Management & Public Bio Page API (14 themes, anime presets, pinned links, thumbnails, custom backgrounds)
 - [x] Bio Links & Link Shortener CRUD (inline edit modals, shorten toggle, alias/username polling, batch reorder)
 - [x] High-speed Redirect Engine (`/s/:code`, `/l/:linkId`) + batched Redis Stream producer
-- [x] Telemetry Worker (`cmd/worker`) with enrichment, HLL dedupe, rotating IP hash & `XAUTOCLAIM`
+- [x] Telemetry Worker (`cmd/worker`) with enrichment, GeoIP `.mmdb`, HLL dedupe, rotating IP hash & `XAUTOCLAIM`
 - [x] In-depth Analytics (overview, profile page tab, per-link & per-short-link detailed analytics)
-- [x] S3 / RustFS presigned uploads (ready to swap to Cloudflare R2 in production)
+- [x] S3 / RustFS presigned uploads & production Cloudflare R2 support
 - [x] Modular TypeScript API SDK (`packages/api-client`) & shared Zod schemas
-- [x] Creator Frontend (`apps/web`) with shadcn/ui v4, QR share modal, SEO (`sitemap.xml` / `robots.txt`), and lazy loading
-- [ ] Admin Dashboard UI (`apps/admin`) & admin moderation endpoints (`admin_audit_logs`)
-- [ ] Production Cloudflare R2 cutover & deployment config
-- [x] GeoIP `.mmdb` resolver & dynamic theme-aware Open Graph / Twitter cards
-- [ ] `/metrics` endpoint, Custom Bio Forms, and Mobile Deep-Linking
+- [x] Creator Frontend (`apps/web`) with shadcn/ui v4, QR share modal, dynamic theme-aware OG/Twitter cards, SEO (`sitemap.xml` / `robots.txt`), and lazy loading
+- [x] Trust Center (`/privacy`, `/terms`, `/abuse`), CI/CD with auto Atlas migrations, isolated prod Redis & guarded seed
+- [x] Backend test suite covering adapters, config, dberr, email, uploads, middleware, admin auth, shortener, telemetry & soft delete (`go test -race`)
+- [ ] Plan & feature-gating foundation (`free` / `pro` / `founder`), billing checkout, and Custom Domains
+- [ ] Custom Bio Forms, Section Headers / Featured Spotlight Card, Link Scheduling & Password-Protected Short Links
+- [ ] Bento Grid layout mode, One-Click Linktree Importer, Mobile Deep-Linking, and `/metrics` endpoint
+- [ ] Admin Dashboard UI (`apps/admin`) protected with Cloudflare Zero Trust
 
 ---
 
