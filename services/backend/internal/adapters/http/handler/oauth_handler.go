@@ -4,6 +4,7 @@ import (
 	"crypto/rand"
 	"crypto/subtle"
 	"encoding/hex"
+	"errors"
 	"log/slog"
 	"net/url"
 	"os"
@@ -15,6 +16,7 @@ import (
 	"github.com/vivek6201/biolynq/internal/adapters/http/middleware"
 	"github.com/vivek6201/biolynq/internal/adapters/oauth"
 	authsvc "github.com/vivek6201/biolynq/internal/services/auth"
+	"github.com/vivek6201/biolynq/internal/shared"
 )
 
 const oauthStateCookie = "biolynq_oauth_state"
@@ -108,7 +110,13 @@ func (h *OAuthHandler) Callback(c *fiber.Ctx) error {
 	res, err := h.users.LoginOrCreateOAuth(c.UserContext(), profile, ClientMeta(c))
 	if err != nil {
 		slog.Warn("oauth login failed", "provider", providerName, "error", err)
-		return c.Redirect(h.loginErrorURL("oauth_login_failed"), fiber.StatusFound)
+		code := "oauth_login_failed"
+		if errors.Is(err, shared.ErrAccountSuspended) {
+			code = "account_suspended"
+		} else if errors.Is(err, shared.ErrUnauthenticated) {
+			code = "account_deleted"
+		}
+		return c.Redirect(h.loginErrorURL(code), fiber.StatusFound)
 	}
 
 	SetSessionCookie(c, middleware.UserSessionCookie, res.RawToken, res.ExpiresAt)
