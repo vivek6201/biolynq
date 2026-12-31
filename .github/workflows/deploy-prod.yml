@@ -90,7 +90,7 @@ jobs:
       - name: Validate & apply database migrations
         run: |
           atlas migrate validate --dir "file://infra/atlas/migrations"
-          atlas migrate apply --dir "file://infra/atlas/migrations" --url "${{ secrets.PROD_DATABASE_URL }}"
+          atlas migrate apply --dir "file://infra/atlas/migrations" --revisions-schema public --url "${{ secrets.PROD_DATABASE_URL }}"
 
       - name: Sync compose and Caddyfile to server
         uses: appleboy/scp-action@v0.1.7
