@@ -17,6 +17,7 @@ permissions:
 env:
   DOCKERHUB_API_IMAGE: biolynq-api
   DOCKERHUB_WORKER_IMAGE: biolynq-worker
+  DOCKERHUB_SEED_IMAGE: biolynq-seed
 
 jobs:
   # ── 1. Build, Push & Deploy Backend (Docker Hub + SSH) ─────────────────────
@@ -67,6 +68,31 @@ jobs:
             ${{ secrets.DOCKERHUB_USERNAME }}/${{ env.DOCKERHUB_WORKER_IMAGE }}:${{ github.sha }}
           cache-from: type=gha,scope=worker
           cache-to: type=gha,mode=max,scope=worker
+
+      - name: Build and push Seed image
+        uses: docker/build-push-action@v6
+        with:
+          context: services/backend
+          file: infra/docker/backend.Dockerfile
+          target: prod
+          build-args: |
+            APP_CMD=seed
+          push: true
+          tags: |
+            ${{ secrets.DOCKERHUB_USERNAME }}/${{ env.DOCKERHUB_SEED_IMAGE }}:latest
+            ${{ secrets.DOCKERHUB_USERNAME }}/${{ env.DOCKERHUB_SEED_IMAGE }}:${{ github.sha }}
+          cache-from: type=gha,scope=seed
+          cache-to: type=gha,mode=max,scope=seed
+
+      - name: Sync compose and Caddyfile to server
+        uses: appleboy/scp-action@v0.1.7
+        with:
+          host: ${{ secrets.PROD_SSH_HOST }}
+          username: ${{ secrets.PROD_SSH_USER }}
+          key: ${{ secrets.PROD_SSH_KEY }}
+          port: ${{ secrets.PROD_SSH_PORT || 22 }}
+          source: "docker-compose.prod.yml,Caddyfile"
+          target: ${{ secrets.PROD_APP_DIR }}
 
       - name: Deploy backend on server via SSH
         uses: appleboy/ssh-action@v1.2.0
