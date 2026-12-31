@@ -19,6 +19,9 @@ export const registerSchema = z.object({
     .string()
     .min(8, "Password must be at least 8 characters")
     .max(128, "Max 128 characters"),
+  accepted_terms: z.boolean().refine((v) => v === true, {
+    message: "Please agree to the Terms and Privacy Policy to continue.",
+  }),
 })
 export type RegisterFormValues = z.infer<typeof registerSchema>
 

@@ -169,11 +169,22 @@ func TestAuthServiceLifecycle(t *testing.T) {
 	profiles := &memProfileRepo{users: users}
 	svc := authsvc.NewAuthService(users, sessions, profiles, nil)
 
+	// Reject registration without accepting terms
+	if _, err := svc.Register(ctx, authsvc.RegisterInput{
+		Email:         "noterms@example.com",
+		Password:      "password123",
+		Username:      "noterms",
+		AcceptedTerms: false,
+	}, authsvc.ClientMeta{}); !errors.Is(err, shared.ErrInvalidInput) {
+		t.Fatalf("expected ErrInvalidInput when terms not accepted, got %v", err)
+	}
+
 	reg, err := svc.Register(ctx, authsvc.RegisterInput{
-		Email:       "Alex@Example.com",
-		Password:    "password123",
-		Username:    "alexdev",
-		DisplayName: "Alex",
+		Email:         "Alex@Example.com",
+		Password:      "password123",
+		Username:      "alexdev",
+		DisplayName:   "Alex",
+		AcceptedTerms: true,
 	}, authsvc.ClientMeta{DeviceID: "dev-1", IPAddress: "127.0.0.1"})
 	if err != nil {
 		t.Fatalf("Register: %v", err)
@@ -181,12 +192,16 @@ func TestAuthServiceLifecycle(t *testing.T) {
 	if reg.RawToken == "" || reg.User.Profile.Username != "alexdev" {
 		t.Fatalf("unexpected register result: %+v", reg)
 	}
+	if reg.User.TermsAcceptedAt == nil || reg.User.TermsVersion != authsvc.CurrentTermsVersion {
+		t.Fatalf("expected terms acceptance stamped, got at=%v version=%q", reg.User.TermsAcceptedAt, reg.User.TermsVersion)
+	}
 
 	// Duplicate username on profiles returns ErrUsernameNotAvailable
 	if _, err := svc.Register(ctx, authsvc.RegisterInput{
-		Email:    "other@example.com",
-		Password: "password123",
-		Username: "alexdev",
+		Email:         "other@example.com",
+		Password:      "password123",
+		Username:      "alexdev",
+		AcceptedTerms: true,
 	}, authsvc.ClientMeta{}); !errors.Is(err, shared.ErrUsernameNotAvailable) {
 		t.Fatalf("expected ErrUsernameNotAvailable, got %v", err)
 	}

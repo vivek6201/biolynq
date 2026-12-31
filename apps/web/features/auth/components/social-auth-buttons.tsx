@@ -1,5 +1,7 @@
 "use client"
 
+import Link from "next/link"
+
 import { cn } from "@workspace/ui/lib/utils"
 
 function GoogleLogo({ className }: { className?: string }) {
@@ -43,6 +45,37 @@ export function SocialAuthButtons({ className }: { className?: string }) {
         <GoogleLogo className="h-4 w-4 shrink-0" />
         <span>Continue with Google</span>
       </a>
+
+      <p className="text-center text-[11px] leading-relaxed text-muted-foreground">
+        By continuing with Google, you agree to our{" "}
+        <Link
+          href="/terms"
+          target="_blank"
+          rel="noopener noreferrer"
+          className="underline underline-offset-2 hover:text-foreground"
+        >
+          Terms
+        </Link>
+        ,{" "}
+        <Link
+          href="/privacy"
+          target="_blank"
+          rel="noopener noreferrer"
+          className="underline underline-offset-2 hover:text-foreground"
+        >
+          Privacy Policy
+        </Link>
+        , and{" "}
+        <Link
+          href="/abuse"
+          target="_blank"
+          rel="noopener noreferrer"
+          className="underline underline-offset-2 hover:text-foreground"
+        >
+          Acceptable Use Policy
+        </Link>
+        .
+      </p>
     </div>
   )
 }

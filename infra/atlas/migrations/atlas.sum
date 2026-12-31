@@ -1,4 +1,4 @@
-h1:jXap5Td+L8YaoJ0ji7GE/TVwLLqae0ZHyLlkbpwHxnc=
+h1:Tpao0GkD1KxizkE8V3va+PMwlEInUfhh+dxvs6IL/Og=
 20261223071549_init.sql h1:YtO5VS1lTXl5+IOu9R6TsBNzNlnqm8ZFjBMouflk2y8=
 20261223081906_add_links_and_analytics.sql h1:mkY2UTqDr1SotFMNe2OqzUJ5DBFHTYCzxuKRZbQwhYc=
 20261223082225_link_biolink_to_shortlink.sql h1:qU/turJGziN46x3uYlf93AJqdE8keE2MjX9qdGXVdaY=
@@ -11,3 +11,4 @@ h1:jXap5Td+L8YaoJ0ji7GE/TVwLLqae0ZHyLlkbpwHxnc=
 20261226064144_add_oauth_accounts.sql h1:ZZbOFPVm7zvvD7itEp7Nw+CoqDA2RKbjDoo0pViUCZ4=
 20261226081228_add_admin_audit_logs.sql h1:wsSxEkLq5TeCQWNm4sYP9yZlvDqhMod5Atm5HL7xp2s=
 20261226083530_add_admin_must_change_password.sql h1:44cqaNfparZUbokHTyWEU3xk+mLWf1yab33+FtmRda4=
+20261231101500_add_user_terms_acceptance.sql h1:2M3lO+2Fy+h02dIE6BFj43qNfZKa//QdDgvYRiGrbTc=

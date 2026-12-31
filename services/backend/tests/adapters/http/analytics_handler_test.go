@@ -144,10 +144,11 @@ func TestAnalyticsHTTPRoutes(t *testing.T) {
 	}
 
 	// 2. Register user & fetch /v1/analytics/overview
-	regBody, _ := json.Marshal(map[string]string{
-		"email":    "stats@biolynq.app",
-		"password": "password123",
-		"username": "statscreator",
+	regBody, _ := json.Marshal(map[string]any{
+		"email":          "stats@biolynq.app",
+		"password":       "password123",
+		"username":       "statscreator",
+		"accepted_terms": true,
 	})
 	regReq := httptest.NewRequest(http.MethodPost, "/v1/auth/register", bytes.NewReader(regBody))
 	regReq.Header.Set("Content-Type", "application/json")

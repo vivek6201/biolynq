@@ -191,10 +191,11 @@ func TestLinkHTTPRoutes(t *testing.T) {
 	})
 
 	// Register creator
-	regBody, _ := json.Marshal(map[string]string{
-		"email":    "links@biolynq.app",
-		"password": "password123",
-		"username": "linkcreator",
+	regBody, _ := json.Marshal(map[string]any{
+		"email":          "links@biolynq.app",
+		"password":       "password123",
+		"username":       "linkcreator",
+		"accepted_terms": true,
 	})
 	regReq := httptest.NewRequest(http.MethodPost, "/v1/auth/register", bytes.NewReader(regBody))
 	regReq.Header.Set("Content-Type", "application/json")
