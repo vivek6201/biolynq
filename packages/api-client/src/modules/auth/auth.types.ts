@@ -27,6 +27,7 @@ export interface RegisterInput {
   password: string;
   username: string;
   display_name?: string;
+  accepted_terms: boolean;
 }
 
 export interface LoginInput {
