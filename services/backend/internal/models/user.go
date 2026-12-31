@@ -23,6 +23,8 @@ type User struct {
 	PasswordHash    string         `gorm:"type:text;not null" json:"-"`
 	Status          UserStatus     `gorm:"type:varchar(20);not null;default:'active';index" json:"status"`
 	EmailVerifiedAt *time.Time     `gorm:"type:timestamptz" json:"email_verified_at"`
+	TermsAcceptedAt *time.Time     `gorm:"type:timestamptz" json:"terms_accepted_at"`
+	TermsVersion    string         `gorm:"type:varchar(32);not null;default:''" json:"terms_version"`
 	Profile         *Profile       `gorm:"foreignKey:UserID;constraint:OnDelete:CASCADE" json:"profile,omitempty"`
 	Sessions        []Session      `gorm:"foreignKey:UserID;constraint:OnDelete:CASCADE" json:"sessions,omitempty"`
 	ShortLinks      []ShortLink    `gorm:"foreignKey:UserID;constraint:OnDelete:CASCADE" json:"short_links,omitempty"`

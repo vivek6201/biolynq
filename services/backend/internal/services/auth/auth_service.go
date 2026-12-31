@@ -54,12 +54,16 @@ type ClientMeta struct {
 	UserAgent  string
 }
 
+// CurrentTermsVersion is stamped on users.terms_version when they accept Terms & Privacy.
+const CurrentTermsVersion = "2026-12-31"
+
 // RegisterInput holds user registration fields.
 type RegisterInput struct {
-	Email       string `json:"email" validate:"required,email,max=255"`
-	Password    string `json:"password" validate:"required,min=8,max=128"`
-	Username    string `json:"username" validate:"required,username"`
-	DisplayName string `json:"display_name" validate:"omitempty,max=120"`
+	Email         string `json:"email" validate:"required,email,max=255"`
+	Password      string `json:"password" validate:"required,min=8,max=128"`
+	Username      string `json:"username" validate:"required,username"`
+	DisplayName   string `json:"display_name" validate:"omitempty,max=120"`
+	AcceptedTerms bool   `json:"accepted_terms"`
 }
 
 // LoginInput holds user login credentials.
@@ -134,6 +138,9 @@ func (s *AuthService) Register(ctx context.Context, in RegisterInput, meta Clien
 	if errs := utils.ValidateStruct(&in); errs != nil {
 		return nil, fmt.Errorf("%w: %v", shared.ErrInvalidInput, errs)
 	}
+	if !in.AcceptedTerms {
+		return nil, fmt.Errorf("%w: you must agree to the Terms of Service and Privacy Policy", shared.ErrInvalidInput)
+	}
 	if s.profiles != nil {
 		exists, err := s.profiles.ExistsByUsername(ctx, in.Username)
 		if err != nil {
@@ -149,10 +156,13 @@ func (s *AuthService) Register(ctx context.Context, in RegisterInput, meta Clien
 		return nil, err
 	}
 
+	acceptedAt := time.Now().UTC()
 	user := &models.User{
-		Email:        in.Email,
-		PasswordHash: pwHash,
-		Status:       models.UserStatusActive,
+		Email:           in.Email,
+		PasswordHash:    pwHash,
+		Status:          models.UserStatusActive,
+		TermsAcceptedAt: &acceptedAt,
+		TermsVersion:    CurrentTermsVersion,
 	}
 	profile := &models.Profile{
 		Username:    in.Username,
@@ -670,6 +680,8 @@ func (s *AuthService) provisionPasswordlessUser(ctx context.Context, emailAddr s
 		PasswordHash:    pwHash,
 		Status:          models.UserStatusActive,
 		EmailVerifiedAt: &now,
+		TermsAcceptedAt: &now,
+		TermsVersion:    CurrentTermsVersion,
 	}
 	profile := &models.Profile{
 		Username:    username,

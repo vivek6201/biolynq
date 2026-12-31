@@ -88,10 +88,11 @@ func TestProfileHTTPRoutes(t *testing.T) {
 	}
 
 	// 2. Register user & capture session cookie, then seed profile in stubHTTPProfileRepo
-	regBody, _ := json.Marshal(map[string]string{
-		"email":    "bio@biolynq.app",
-		"password": "password123",
-		"username": "biocreator",
+	regBody, _ := json.Marshal(map[string]any{
+		"email":          "bio@biolynq.app",
+		"password":       "password123",
+		"username":       "biocreator",
+		"accepted_terms": true,
 	})
 	regReq := httptest.NewRequest(http.MethodPost, "/v1/auth/register", bytes.NewReader(regBody))
 	regReq.Header.Set("Content-Type", "application/json")
