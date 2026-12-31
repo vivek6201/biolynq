@@ -117,7 +117,8 @@ make db-validate                    # Validate migration checksums & SQL
 - [x] Creator Frontend (`apps/web`) with shadcn/ui v4, QR share modal, SEO (`sitemap.xml` / `robots.txt`), and lazy loading
 - [ ] Admin Dashboard UI (`apps/admin`) & admin moderation endpoints (`admin_audit_logs`)
 - [ ] Production Cloudflare R2 cutover & deployment config
-- [ ] GeoIP `.mmdb` resolver, `/metrics` endpoint, Custom Bio Forms, and Mobile Deep-Linking
+- [x] GeoIP `.mmdb` resolver & dynamic theme-aware Open Graph / Twitter cards
+- [ ] `/metrics` endpoint, Custom Bio Forms, and Mobile Deep-Linking
 
 ---
 
