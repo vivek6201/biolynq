@@ -47,8 +47,8 @@ jobs:
       - name: Checkout PR
         uses: actions/checkout@v4
 
-      - name: Set up Atlas
-        uses: arigaio/atlas-action/setup@v1
+      - name: Install Atlas CLI
+        run: curl -sSf https://atlasgo.sh | sh -s -- --yes
 
       - name: Validate Atlas migrations
         run: atlas migrate validate --dir "file://infra/atlas/migrations"
