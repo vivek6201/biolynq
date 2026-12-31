@@ -3,14 +3,16 @@ package services_test
 import (
 	"context"
 	"errors"
+	"strings"
 	"testing"
 	"time"
 
 	"github.com/google/uuid"
 
 	"github.com/vivek6201/biolynq/internal/models"
-	profilerepo "github.com/vivek6201/biolynq/internal/repository/profile"
+	authrepo "github.com/vivek6201/biolynq/internal/repository/auth"
 	"github.com/vivek6201/biolynq/internal/repository/dberr"
+	profilerepo "github.com/vivek6201/biolynq/internal/repository/profile"
 	authsvc "github.com/vivek6201/biolynq/internal/services/auth"
 	"github.com/vivek6201/biolynq/internal/shared"
 )
@@ -19,6 +21,7 @@ type memUserRepo struct {
 	byEmail   map[string]*models.User
 	byID      map[uuid.UUID]*models.User
 	usernames map[string]struct{}
+	deletions []*models.AccountDeletionEvent
 }
 
 func newMemUserRepo() *memUserRepo {
@@ -35,6 +38,24 @@ func (m *memUserRepo) UpdatePasswordHash(_ context.Context, _ uuid.UUID, _ strin
 
 func (m *memUserRepo) MarkEmailVerified(_ context.Context, _ uuid.UUID, _ time.Time) error {
 	return nil
+}
+
+func (m *memUserRepo) SoftDeleteAccount(_ context.Context, userID uuid.UUID, event *models.AccountDeletionEvent) (*authrepo.SoftDeleteResult, error) {
+	u, ok := m.byID[userID]
+	if !ok {
+		return nil, dberr.ErrNotFound
+	}
+	res := &authrepo.SoftDeleteResult{}
+	if u.Profile != nil {
+		res.Username = u.Profile.Username
+	}
+	if event != nil {
+		cp := *event
+		m.deletions = append(m.deletions, &cp)
+	}
+	delete(m.byID, userID)
+	delete(m.byEmail, strings.ToLower(u.Email))
+	return res, nil
 }
 
 func (m *memUserRepo) CreateWithProfile(_ context.Context, u *models.User, p *models.Profile) error {
@@ -238,5 +259,39 @@ func TestAuthServiceLifecycle(t *testing.T) {
 	}
 	if _, err := svc.Authenticate(ctx, loginRes.RawToken); !errors.Is(err, shared.ErrUnauthenticated) {
 		t.Fatalf("expected ErrUnauthenticated after LogoutAll, got %v", err)
+	}
+
+	// DeleteAccount rejects wrong confirmation text
+	if err := svc.DeleteAccount(ctx, reg.User.ID, authsvc.DeleteAccountInput{
+		Confirmation: "delete",
+		Reason:       "testing cleanup",
+	}, authsvc.ClientMeta{}); !errors.Is(err, shared.ErrInvalidInput) {
+		t.Fatalf("expected ErrInvalidInput for lowercase delete, got %v", err)
+	}
+
+	// DeleteAccount rejects missing/short reason
+	if err := svc.DeleteAccount(ctx, reg.User.ID, authsvc.DeleteAccountInput{
+		Confirmation: "DELETE",
+		Reason:       "  ",
+	}, authsvc.ClientMeta{}); !errors.Is(err, shared.ErrInvalidInput) {
+		t.Fatalf("expected ErrInvalidInput for missing reason, got %v", err)
+	}
+
+	// DeleteAccount succeeds with exact DELETE confirmation
+	if err := svc.DeleteAccount(ctx, reg.User.ID, authsvc.DeleteAccountInput{
+		Confirmation: "DELETE",
+		Reason:       "testing cleanup",
+	}, authsvc.ClientMeta{IPAddress: "127.0.0.1"}); err != nil {
+		t.Fatalf("DeleteAccount: %v", err)
+	}
+	if _, err := users.FindByID(ctx, reg.User.ID); !errors.Is(err, dberr.ErrNotFound) {
+		t.Fatalf("expected user removed from active lookups after soft delete, got %v", err)
+	}
+	if len(users.deletions) != 1 {
+		t.Fatalf("expected 1 AccountDeletionEvent recorded, got %d", len(users.deletions))
+	}
+	ev := users.deletions[0]
+	if ev.UserID != reg.User.ID || ev.ConfirmationMethod != "typed_delete" || ev.Reason != "testing cleanup" || ev.IPAddress != "127.0.0.1" || ev.ConfirmedAt.IsZero() {
+		t.Fatalf("unexpected AccountDeletionEvent: %+v", ev)
 	}
 }

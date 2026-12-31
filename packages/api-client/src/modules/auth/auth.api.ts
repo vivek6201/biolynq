@@ -3,6 +3,7 @@ import type {
   AuthSessionResponse,
   ChangePasswordInput,
   ChangePasswordResponse,
+  DeleteAccountInput,
   LoginInput,
   RegisterInput,
   UserPrincipal,
@@ -86,6 +87,12 @@ export function createAuthModule(http: HttpClient) {
       signal?: AbortSignal,
     ) =>
       http.post<{ reset: boolean }>("/v1/auth/reset-password", input, {
+        signal,
+      }),
+
+    deleteAccount: (input: DeleteAccountInput, signal?: AbortSignal) =>
+      http.request<{ deleted: boolean }>("DELETE", "/v1/auth/account", {
+        body: input,
         signal,
       }),
   };

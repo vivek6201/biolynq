@@ -98,7 +98,9 @@ func main() {
 	// Email adapter: enqueue jobs asynchronously onto Redis Stream bl:v1:stream:emails
 	// so API requests return immediately while cmd/worker renders templates & delivers mail.
 	emailPub := stream.NewEmailPublisher(streamAdapter)
-	authSvc.WithEmailSender(email.NewAsyncSender(emailPub), cfg.AppURL)
+	emailSender := email.NewAsyncSender(emailPub)
+	authSvc.WithEmailSender(emailSender, cfg.AppURL)
+	adminConsoleSvc.WithEmailSender(emailSender)
 	slog.Info("async email publisher enabled", "stream", stream.StreamKey(stream.EmailStreamName))
 
 	// Object Storage (RustFS in dev, Cloudflare R2 / AWS S3 in prod)

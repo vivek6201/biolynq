@@ -22,6 +22,16 @@ const PasswordCard = dynamic(
   },
 )
 
+const DeleteAccountCard = dynamic(
+  () =>
+    import("@/features/settings/components/delete-account-card").then(
+      (m) => m.DeleteAccountCard,
+    ),
+  {
+    loading: () => <Skeleton className="h-28 w-full rounded-2xl" />,
+  },
+)
+
 export function SettingsClient() {
   return (
     <Tabs defaultValue="sessions" className="space-y-5">
@@ -39,8 +49,9 @@ export function SettingsClient() {
       <TabsContent value="sessions">
         <SessionsCard />
       </TabsContent>
-      <TabsContent value="security">
+      <TabsContent value="security" className="space-y-5">
         <PasswordCard />
+        <DeleteAccountCard />
       </TabsContent>
     </Tabs>
   )

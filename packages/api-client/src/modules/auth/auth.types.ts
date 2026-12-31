@@ -56,3 +56,8 @@ export interface ChangePasswordResponse {
   changed: boolean;
   revoked_other_sessions: number;
 }
+
+export interface DeleteAccountInput {
+  confirmation: string;
+  reason: string;
+}

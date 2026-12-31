@@ -309,3 +309,26 @@ func (h *AuthHandler) ResendVerification(c *fiber.Ctx) error {
 	}
 	return utils.OK(c, fiber.Map{"sent": true})
 }
+
+// DeleteAccount records explicit confirmation and soft-deletes the authenticated user's account.
+func (h *AuthHandler) DeleteAccount(c *fiber.Ctx) error {
+	principal, ok := middleware.UserFromCtx(c)
+	if !ok {
+		return utils.FailMessage(c, fiber.StatusUnauthorized, "UNAUTHENTICATED", "authentication required")
+	}
+	req, ok := utils.ParseAndValidate[authsvc.DeleteAccountInput](c)
+	if !ok {
+		return nil
+	}
+	if err := h.users.DeleteAccount(c.UserContext(), principal.UserID, *req, ClientMeta(c)); err != nil {
+		if errors.Is(err, shared.ErrInvalidInput) {
+			return utils.FailMessage(c, fiber.StatusBadRequest, "INVALID_CONFIRMATION", err.Error())
+		}
+		if errors.Is(err, shared.ErrNotFound) {
+			return utils.FailMessage(c, fiber.StatusNotFound, "NOT_FOUND", "account not found")
+		}
+		return utils.FailMessage(c, fiber.StatusInternalServerError, "DELETE_ACCOUNT_FAILED", "failed to delete account")
+	}
+	ClearSessionCookie(c, middleware.UserSessionCookie)
+	return utils.OK(c, fiber.Map{"deleted": true})
+}

@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 	"time"
 
@@ -15,6 +16,7 @@ import (
 	"github.com/vivek6201/biolynq/internal/adapters/http/middleware"
 	"github.com/vivek6201/biolynq/internal/adapters/http/router"
 	"github.com/vivek6201/biolynq/internal/models"
+	authrepo "github.com/vivek6201/biolynq/internal/repository/auth"
 	"github.com/vivek6201/biolynq/internal/repository/dberr"
 	authsvc "github.com/vivek6201/biolynq/internal/services/auth"
 	"github.com/vivek6201/biolynq/internal/utils"
@@ -30,6 +32,20 @@ func (s *stubUserRepo) UpdatePasswordHash(_ context.Context, _ uuid.UUID, _ stri
 }
 func (s *stubUserRepo) MarkEmailVerified(_ context.Context, _ uuid.UUID, _ time.Time) error {
 	return nil
+}
+
+func (s *stubUserRepo) SoftDeleteAccount(_ context.Context, userID uuid.UUID, _ *models.AccountDeletionEvent) (*authrepo.SoftDeleteResult, error) {
+	u, ok := s.byID[userID]
+	if !ok {
+		return nil, dberr.ErrNotFound
+	}
+	res := &authrepo.SoftDeleteResult{}
+	if u.Profile != nil {
+		res.Username = u.Profile.Username
+	}
+	delete(s.byID, userID)
+	delete(s.byEmail, strings.ToLower(u.Email))
+	return res, nil
 }
 
 func (s *stubUserRepo) CreateWithProfile(_ context.Context, u *models.User, p *models.Profile) error {
@@ -167,5 +183,55 @@ func TestAuthHTTPRoutes(t *testing.T) {
 	}
 	if !env.Success || env.Data.Username != "creator1" || env.ResponseID == "" {
 		t.Fatalf("unexpected /me envelope: %+v", env)
+	}
+
+	// 3. DELETE /v1/auth/account without auth returns 401
+	unauthDelResp, err := app.Test(httptest.NewRequest(http.MethodDelete, "/v1/auth/account", nil))
+	if err != nil {
+		t.Fatalf("unauth delete: %v", err)
+	}
+	_ = unauthDelResp.Body.Close()
+	if unauthDelResp.StatusCode != http.StatusUnauthorized {
+		t.Fatalf("unauth delete status = %d, want 401", unauthDelResp.StatusCode)
+	}
+
+	// 4. DELETE /v1/auth/account with wrong confirmation returns 400
+	badDelBody, _ := json.Marshal(map[string]any{"confirmation": "delete"})
+	badDelReq := httptest.NewRequest(http.MethodDelete, "/v1/auth/account", bytes.NewReader(badDelBody))
+	badDelReq.Header.Set("Content-Type", "application/json")
+	badDelReq.AddCookie(sidCookie)
+	badDelResp, err := app.Test(badDelReq)
+	if err != nil {
+		t.Fatalf("bad delete: %v", err)
+	}
+	_ = badDelResp.Body.Close()
+	if badDelResp.StatusCode != http.StatusBadRequest {
+		t.Fatalf("bad confirmation delete status = %d, want 400", badDelResp.StatusCode)
+	}
+
+	// 5. DELETE /v1/auth/account with DELETE succeeds and invalidates session
+	okDelBody, _ := json.Marshal(map[string]any{"confirmation": "DELETE", "reason": "done testing"})
+	okDelReq := httptest.NewRequest(http.MethodDelete, "/v1/auth/account", bytes.NewReader(okDelBody))
+	okDelReq.Header.Set("Content-Type", "application/json")
+	okDelReq.AddCookie(sidCookie)
+	okDelResp, err := app.Test(okDelReq)
+	if err != nil {
+		t.Fatalf("ok delete: %v", err)
+	}
+	defer func() { _ = okDelResp.Body.Close() }()
+	if okDelResp.StatusCode != http.StatusOK {
+		t.Fatalf("delete status = %d, want 200", okDelResp.StatusCode)
+	}
+
+	// 6. GET /v1/auth/me after delete returns 401
+	afterMeReq := httptest.NewRequest(http.MethodGet, "/v1/auth/me", nil)
+	afterMeReq.AddCookie(sidCookie)
+	afterMeResp, err := app.Test(afterMeReq)
+	if err != nil {
+		t.Fatalf("afterMe: %v", err)
+	}
+	_ = afterMeResp.Body.Close()
+	if afterMeResp.StatusCode != http.StatusUnauthorized {
+		t.Fatalf("/v1/auth/me after delete status = %d, want 401", afterMeResp.StatusCode)
 	}
 }

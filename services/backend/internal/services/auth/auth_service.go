@@ -7,6 +7,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	stdhtml "html"
 	"log/slog"
 	"math/big"
 	"net/url"
@@ -273,6 +274,95 @@ func (s *AuthService) Authenticate(ctx context.Context, rawToken string) (*UserP
 	_ = s.sessions.Touch(ctx, sess.ID, now)
 
 	return principal, nil
+}
+
+// DeleteAccountInput holds the user's explicit confirmation to soft-delete their account.
+type DeleteAccountInput struct {
+	Confirmation string `json:"confirmation" validate:"required"`
+	Reason       string `json:"reason" validate:"required,min=3,max=500"`
+}
+
+// DeleteAccount verifies the user typed "DELETE", records an AccountDeletionEvent,
+// soft-deletes the user/profile/links, revokes all sessions, and purges related caches.
+func (s *AuthService) DeleteAccount(ctx context.Context, userID uuid.UUID, in DeleteAccountInput, meta ClientMeta) error {
+	in.Reason = strings.TrimSpace(in.Reason)
+	if errs := utils.ValidateStruct(&in); errs != nil {
+		return fmt.Errorf("%w: %v", shared.ErrInvalidInput, errs)
+	}
+	if strings.TrimSpace(in.Confirmation) != "DELETE" {
+		return fmt.Errorf("%w: please type DELETE to confirm account deletion", shared.ErrInvalidInput)
+	}
+
+	// Lookup user before soft delete so we can send a confirmation email afterward.
+	user, err := s.users.FindByID(ctx, userID)
+	if err != nil {
+		if errors.Is(err, dberr.ErrNotFound) {
+			return shared.ErrNotFound
+		}
+		return err
+	}
+
+	now := time.Now().UTC()
+	event := &models.AccountDeletionEvent{
+		UserID:             userID,
+		ConfirmationMethod: "typed_delete",
+		Reason:             in.Reason,
+		IPAddress:          meta.IPAddress,
+		UserAgent:          meta.UserAgent,
+		ConfirmedAt:        now,
+	}
+
+	res, err := s.users.SoftDeleteAccount(ctx, userID, event)
+	if err != nil {
+		if errors.Is(err, dberr.ErrNotFound) {
+			return shared.ErrNotFound
+		}
+		return err
+	}
+
+	if s.cache != nil && res != nil {
+		for _, hash := range res.RevokedTokenHashes {
+			_ = s.cache.Delete(ctx, s.keys.Build("sess", "user", hash))
+		}
+		if res.Username != "" {
+			_ = s.cache.Delete(ctx, s.keys.Build("profile", "public", strings.ToLower(res.Username)))
+		}
+		for _, code := range res.ShortCodes {
+			_ = s.cache.Delete(ctx, s.keys.Build("redirect", "short", strings.ToLower(code)))
+		}
+	}
+
+	if s.emailSender != nil && user.Email != "" {
+		name := user.Email
+		if user.Profile != nil && strings.TrimSpace(user.Profile.DisplayName) != "" {
+			name = user.Profile.DisplayName
+		}
+		subject := "Your BioLynq account has been deleted"
+		text := fmt.Sprintf(
+			"Hi %s,\n\nThis confirms that your BioLynq account has been deleted at %s UTC.\nYour public bio page, bio links, and short links have been deactivated, and all active sessions were signed out.\n\nReason recorded: %s\n\nIf you did not request this, please contact support@biolynq.in immediately.",
+			name,
+			now.Format("2006-01-02 15:04:05"),
+			in.Reason,
+		)
+		html := fmt.Sprintf(
+			"<p>Hi %s,</p><p>This confirms that your <strong>BioLynq</strong> account has been deleted at %s UTC.</p><p>Your public bio page, bio links, and short links have been deactivated, and all active sessions have been signed out.</p><p><strong>Reason recorded:</strong> %s</p><p>If you did not request this, please contact <a href=\"mailto:support@biolynq.in\">support@biolynq.in</a> immediately.</p>",
+			stdhtml.EscapeString(name),
+			now.Format("2006-01-02 15:04:05"),
+			stdhtml.EscapeString(in.Reason),
+		)
+		if err := s.emailSender.Send(ctx, email.Message{
+			From:    email.FromNoReply,
+			To:      user.Email,
+			Subject: subject,
+			HTML:    html,
+			Text:    text,
+		}); err != nil {
+			slog.Warn("failed to enqueue account deleted email", "user_id", userID, "error", err)
+		}
+	}
+
+	slog.Info("account soft-deleted", "user_id", userID, "ip", meta.IPAddress, "confirmed_at", now)
+	return nil
 }
 
 // Logout revokes a single session in Postgres and removes it from cache.

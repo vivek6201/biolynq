@@ -3,7 +3,7 @@
 import * as React from "react"
 import dynamic from "next/dynamic"
 import Link from "next/link"
-import { useRouter } from "next/navigation"
+import { useRouter, useSearchParams } from "next/navigation"
 import { zodResolver } from "@hookform/resolvers/zod"
 import {
   ApiError,
@@ -45,10 +45,35 @@ const EmailOtpForm = dynamic(
   },
 )
 
+const OAUTH_ERROR_MESSAGES: Record<string, string> = {
+  account_suspended: "Your account has been suspended. Contact support@biolynq.in for help.",
+  account_deleted: "This account has been deleted. Contact support@biolynq.in if you need help.",
+  invalid_state: "Your sign-in session expired. Please try again.",
+  oauth_login_failed: "Google sign-in failed. Please try again.",
+  oauth_exchange_failed: "Unable to complete Google sign-in. Please try again.",
+  missing_code: "Google sign-in did not return an authorization code. Please try again.",
+  unsupported_provider: "This sign-in provider is not supported.",
+  oauth_init_failed: "Unable to start Google sign-in. Please try again.",
+  access_denied: "Google sign-in was cancelled.",
+}
+
 export function LoginForm() {
   const router = useRouter()
+  const searchParams = useSearchParams()
   const hydrate = useAuthStore((s) => s.hydrate)
-  const [serverError, setServerError] = React.useState<string | null>(null)
+  const oauthErrorCode = searchParams.get("error")
+  const oauthErrorMessage = oauthErrorCode
+    ? (OAUTH_ERROR_MESSAGES[oauthErrorCode] ?? "Sign-in failed. Please try again.")
+    : null
+  const [serverError, setServerError] = React.useState<string | null>(
+    oauthErrorMessage,
+  )
+
+  React.useEffect(() => {
+    if (oauthErrorMessage) {
+      toast.error(oauthErrorMessage)
+    }
+  }, [oauthErrorMessage])
 
   const form = useForm<LoginFormValues>({
     resolver: zodResolver(loginSchema),
@@ -63,9 +88,10 @@ export function LoginForm() {
       toast.success("Welcome back!")
       router.replace("/dashboard")
     } catch (err) {
-      setServerError(
-        err instanceof ApiError ? err.message : "Unable to sign in right now.",
-      )
+      const msg =
+        err instanceof ApiError ? err.message : "Unable to sign in right now."
+      setServerError(msg)
+      toast.error(msg)
     }
   }
 
