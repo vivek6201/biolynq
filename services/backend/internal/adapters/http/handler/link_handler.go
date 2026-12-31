@@ -216,6 +216,9 @@ func mapLinkError(c *fiber.Ctx, err error) error {
 		return utils.FailMessage(c, fiber.StatusBadRequest, "INVALID_INPUT", err.Error())
 	case errors.Is(err, shared.ErrAliasNotAvailable):
 		return utils.FailMessage(c, fiber.StatusConflict, "ALIAS_NOT_AVAILABLE", err.Error())
+	case errors.Is(err, shared.ErrPlanFeatureRequired),
+		errors.Is(err, shared.ErrPlanLimitReached):
+		return utils.FailMessage(c, fiber.StatusForbidden, "PLAN_UPGRADE_REQUIRED", err.Error())
 	default:
 		return utils.FailMessage(c, fiber.StatusInternalServerError, "INTERNAL_ERROR", "link operation failed")
 	}

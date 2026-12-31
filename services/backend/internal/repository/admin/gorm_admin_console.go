@@ -26,6 +26,8 @@ type AdminUserRow struct {
 	ID              uuid.UUID         `json:"id"`
 	Email           string            `json:"email"`
 	Status          models.UserStatus `json:"status"`
+	Plan            string            `json:"plan"`
+	PlanExpiresAt   *time.Time        `json:"plan_expires_at"`
 	EmailVerifiedAt *time.Time        `json:"email_verified_at"`
 	Username        string            `json:"username"`
 	DisplayName     string            `json:"display_name"`
@@ -123,7 +125,7 @@ func (r *gormConsoleRepo) ListUsers(ctx context.Context, f ListUsersFilter) ([]A
 	offset := (f.Page - 1) * f.Limit
 	var rows []AdminUserRow
 	err := base.
-		Select(`u.id, u.email, u.status, u.email_verified_at,
+		Select(`u.id, u.email, u.status, u.plan, u.plan_expires_at, u.email_verified_at,
 			COALESCE(p.username, '') AS username,
 			COALESCE(p.display_name, '') AS display_name,
 			(SELECT COUNT(*) FROM bio_links bl WHERE bl.profile_id = p.id AND bl.deleted_at IS NULL) AS bio_link_count,
@@ -184,6 +186,8 @@ func (r *gormConsoleRepo) GetUserDetail(ctx context.Context, userID uuid.UUID) (
 			ID:              user.ID,
 			Email:           user.Email,
 			Status:          user.Status,
+			Plan:            user.Plan,
+			PlanExpiresAt:   user.PlanExpiresAt,
 			EmailVerifiedAt: user.EmailVerifiedAt,
 			Username:        username,
 			DisplayName:     displayName,

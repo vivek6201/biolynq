@@ -59,9 +59,10 @@ type AliasAvailability struct {
 // ShortenerService manages short links, custom aliases, and Base62 code generation.
 // It is also invoked on demand by LinkService when a bio link enables shortening.
 type ShortenerService struct {
-	shortLinks linkrepo.ShortLinkRepository
-	cache      cache.Store
-	keys       cache.Keys
+	shortLinks   linkrepo.ShortLinkRepository
+	cache        cache.Store
+	keys         cache.Keys
+	entitlements shared.UserEntitlementResolver
 }
 
 // NewShortenerService constructs a ShortenerService.
@@ -70,6 +71,12 @@ func NewShortenerService(shortLinks linkrepo.ShortLinkRepository, store cache.St
 		shortLinks: shortLinks,
 		cache:      store,
 	}
+}
+
+// WithEntitlements enables DB-driven plan limit and feature gating for short links.
+func (s *ShortenerService) WithEntitlements(fn shared.UserEntitlementResolver) *ShortenerService {
+	s.entitlements = fn
+	return s
 }
 
 // CheckAliasAvailable validates format, reserved routes, and DB uniqueness for an alias.
@@ -116,6 +123,34 @@ func (s *ShortenerService) BuildShortLink(ctx context.Context, userID uuid.UUID,
 	}
 	if err := shared.ValidateTargetURL(in.TargetURL); err != nil {
 		return nil, err
+	}
+
+	if s.entitlements != nil {
+		ent, err := s.entitlements(ctx, userID)
+		if err != nil {
+			return nil, err
+		}
+		if in.Alias != "" && !ent.Has("custom_aliases") {
+			return nil, fmt.Errorf("%w: custom short aliases require an upgraded plan", shared.ErrPlanFeatureRequired)
+		}
+		if in.ExpiresAt != nil && !ent.Has("link_expiration") {
+			return nil, fmt.Errorf("%w: link expiration dates require an upgraded plan", shared.ErrPlanFeatureRequired)
+		}
+		if limit := ent.Limit("max_short_links"); limit >= 0 {
+			existing, err := s.shortLinks.ListByUserID(ctx, userID)
+			if err != nil {
+				return nil, err
+			}
+			activeCount := 0
+			for _, item := range existing {
+				if item.IsActive {
+					activeCount++
+				}
+			}
+			if activeCount >= limit {
+				return nil, fmt.Errorf("%w: maximum of %d active short links reached", shared.ErrPlanLimitReached, limit)
+			}
+		}
 	}
 
 	deepLink := in.DeepLinkConfig
@@ -210,6 +245,15 @@ func (s *ShortenerService) UpdateShortLink(ctx context.Context, userID, linkID u
 		sl.DeepLinkConfig = in.DeepLinkConfig
 	}
 	if in.ExpiresAt != nil {
+		if s.entitlements != nil {
+			ent, err := s.entitlements(ctx, userID)
+			if err != nil {
+				return nil, err
+			}
+			if !ent.Has("link_expiration") {
+				return nil, fmt.Errorf("%w: link expiration dates require an upgraded plan", shared.ErrPlanFeatureRequired)
+			}
+		}
 		sl.ExpiresAt = in.ExpiresAt
 	}
 

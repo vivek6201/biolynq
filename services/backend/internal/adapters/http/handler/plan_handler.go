@@ -1,0 +1,133 @@
+package handler
+
+import (
+	"errors"
+
+	"github.com/gofiber/fiber/v2"
+	"github.com/google/uuid"
+
+	plansvc "github.com/vivek6201/biolynq/internal/services/plan"
+	"github.com/vivek6201/biolynq/internal/shared"
+	"github.com/vivek6201/biolynq/internal/utils"
+)
+
+// PlanHandler serves public pricing plans and admin plan/feature management endpoints.
+type PlanHandler struct {
+	plans *plansvc.Service
+}
+
+// NewPlanHandler constructs a PlanHandler.
+func NewPlanHandler(plans *plansvc.Service) *PlanHandler {
+	return &PlanHandler{plans: plans}
+}
+
+// ListPublicPlans returns active public plans for the /pricing page.
+func (h *PlanHandler) ListPublicPlans(c *fiber.Ctx) error {
+	plans, err := h.plans.ListPublicPlans(c.UserContext())
+	if err != nil {
+		return utils.FailMessage(c, fiber.StatusInternalServerError, "PLANS_LOAD_FAILED", "failed to load plans")
+	}
+	return utils.OK(c, plans)
+}
+
+// ListFeatures returns the full feature catalog for the admin dropdown.
+func (h *PlanHandler) ListFeatures(c *fiber.Ctx) error {
+	features, err := h.plans.ListFeatures(c.UserContext())
+	if err != nil {
+		return utils.FailMessage(c, fiber.StatusInternalServerError, "FEATURES_LOAD_FAILED", "failed to load features")
+	}
+	return utils.OK(c, features)
+}
+
+// ListAllPlans returns all plans (including private enterprise and inactive) for the admin console.
+func (h *PlanHandler) ListAllPlans(c *fiber.Ctx) error {
+	plans, err := h.plans.ListAllPlans(c.UserContext())
+	if err != nil {
+		return utils.FailMessage(c, fiber.StatusInternalServerError, "PLANS_LOAD_FAILED", "failed to load plans")
+	}
+	return utils.OK(c, plans)
+}
+
+// CreatePlan creates a new public or custom enterprise plan.
+func (h *PlanHandler) CreatePlan(c *fiber.Ctx) error {
+	req, ok := utils.ParseAndValidate[plansvc.CreatePlanInput](c)
+	if !ok {
+		return nil
+	}
+	p, err := h.plans.CreatePlan(c.UserContext(), *req)
+	if err != nil {
+		if errors.Is(err, shared.ErrInvalidInput) {
+			return utils.FailMessage(c, fiber.StatusBadRequest, "INVALID_INPUT", err.Error())
+		}
+		return utils.FailMessage(c, fiber.StatusInternalServerError, "PLAN_CREATE_FAILED", "failed to create plan")
+	}
+	return utils.Created(c, p)
+}
+
+// UpdatePlan edits a plan's metadata, pricing, and/or attached features.
+func (h *PlanHandler) UpdatePlan(c *fiber.Ctx) error {
+	id, err := uuid.Parse(c.Params("id"))
+	if err != nil {
+		return utils.FailMessage(c, fiber.StatusBadRequest, "INVALID_ID", "invalid plan id")
+	}
+	req, ok := utils.ParseAndValidate[plansvc.UpdatePlanInput](c)
+	if !ok {
+		return nil
+	}
+	p, err := h.plans.UpdatePlan(c.UserContext(), id, *req)
+	if err != nil {
+		if errors.Is(err, shared.ErrNotFound) {
+			return utils.FailMessage(c, fiber.StatusNotFound, "NOT_FOUND", "plan not found")
+		}
+		if errors.Is(err, shared.ErrInvalidInput) {
+			return utils.FailMessage(c, fiber.StatusBadRequest, "INVALID_INPUT", err.Error())
+		}
+		return utils.FailMessage(c, fiber.StatusInternalServerError, "PLAN_UPDATE_FAILED", "failed to update plan")
+	}
+	return utils.OK(c, p)
+}
+
+// DeletePlan soft-deletes a non-default plan with zero assigned users.
+func (h *PlanHandler) DeletePlan(c *fiber.Ctx) error {
+	id, err := uuid.Parse(c.Params("id"))
+	if err != nil {
+		return utils.FailMessage(c, fiber.StatusBadRequest, "INVALID_ID", "invalid plan id")
+	}
+	if err := h.plans.DeletePlan(c.UserContext(), id); err != nil {
+		if errors.Is(err, shared.ErrNotFound) {
+			return utils.FailMessage(c, fiber.StatusNotFound, "NOT_FOUND", "plan not found")
+		}
+		if errors.Is(err, plansvc.ErrPlanInUse) {
+			return utils.FailMessage(c, fiber.StatusConflict, "PLAN_IN_USE", err.Error())
+		}
+		return utils.FailMessage(c, fiber.StatusInternalServerError, "PLAN_DELETE_FAILED", "failed to delete plan")
+	}
+	return utils.OK(c, fiber.Map{"deleted": true})
+}
+
+// AssignUserPlan assigns any active plan (including private enterprise plans) to a user.
+func (h *PlanHandler) AssignUserPlan(c *fiber.Ctx) error {
+	userID, err := uuid.Parse(c.Params("id"))
+	if err != nil {
+		return utils.FailMessage(c, fiber.StatusBadRequest, "INVALID_ID", "invalid user id")
+	}
+	req, ok := utils.ParseAndValidate[plansvc.AssignUserPlanInput](c)
+	if !ok {
+		return nil
+	}
+	p, err := h.plans.AssignUserPlan(c.UserContext(), userID, *req)
+	if err != nil {
+		if errors.Is(err, shared.ErrNotFound) {
+			return utils.FailMessage(c, fiber.StatusNotFound, "NOT_FOUND", "user or plan not found")
+		}
+		if errors.Is(err, shared.ErrInvalidInput) {
+			return utils.FailMessage(c, fiber.StatusBadRequest, "INVALID_INPUT", err.Error())
+		}
+		return utils.FailMessage(c, fiber.StatusInternalServerError, "ASSIGN_PLAN_FAILED", "failed to assign plan")
+	}
+	return utils.OK(c, fiber.Map{
+		"user_id": userID,
+		"plan":    p.Slug,
+		"expires_at": req.ExpiresAt,
+	})
+}

@@ -15,6 +15,16 @@ const (
 	UserStatusSuspended UserStatus = "suspended"
 )
 
+// UserPlan represents the default subscription tier slugs.
+// Custom/enterprise plans can use any slug defined in the plans table.
+type UserPlan = string
+
+const (
+	UserPlanFree  UserPlan = "free"
+	UserPlanBasic UserPlan = "basic"
+	UserPlanPro   UserPlan = "pro"
+)
+
 // User represents a creator/end-user account.
 // Public bio entities (links, forms, themes) attach to User.Profile.
 type User struct {
@@ -22,6 +32,8 @@ type User struct {
 	Email           string         `gorm:"type:varchar(255);uniqueIndex;not null" json:"email"`
 	PasswordHash    string         `gorm:"type:text;not null" json:"-"`
 	Status          UserStatus     `gorm:"type:varchar(20);not null;default:'active';index" json:"status"`
+	Plan            string         `gorm:"type:varchar(64);not null;default:'free';index" json:"plan"`
+	PlanExpiresAt   *time.Time     `gorm:"type:timestamptz" json:"plan_expires_at"`
 	EmailVerifiedAt *time.Time     `gorm:"type:timestamptz" json:"email_verified_at"`
 	TermsAcceptedAt *time.Time     `gorm:"type:timestamptz" json:"terms_accepted_at"`
 	TermsVersion    string         `gorm:"type:varchar(32);not null;default:''" json:"terms_version"`
@@ -31,6 +43,17 @@ type User struct {
 	CreatedAt       time.Time      `gorm:"type:timestamptz;not null" json:"created_at"`
 	UpdatedAt       time.Time      `gorm:"type:timestamptz;not null" json:"updated_at"`
 	DeletedAt       gorm.DeletedAt `gorm:"index" json:"-"`
+}
+
+// EffectivePlan returns the user's active plan slug, falling back to "free" when unset or expired.
+func (u *User) EffectivePlan() string {
+	if u == nil || u.Plan == "" {
+		return UserPlanFree
+	}
+	if u.Plan != UserPlanFree && u.PlanExpiresAt != nil && !u.PlanExpiresAt.After(time.Now().UTC()) {
+		return UserPlanFree
+	}
+	return u.Plan
 }
 
 // Session represents a persistent user login session (mirrored in Redis for hot-path auth).

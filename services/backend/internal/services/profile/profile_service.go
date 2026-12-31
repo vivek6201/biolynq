@@ -67,12 +67,22 @@ type PublicProfile struct {
 	Links       []PublicBioLink `json:"links"`
 }
 
+var freeThemePresets = map[string]struct{}{
+	"midnight": {},
+	"noir":     {},
+	"minimal":  {},
+	"paper":    {},
+	"sunset":   {},
+	"bento":    {},
+}
+
 // ProfileService manages creator profile reads, updates, and public bio caching.
 type ProfileService struct {
-	profiles         profilerepo.Repository
-	cache            *cache.Cache
-	keys             cache.Keys
-	publicAssetBase  string
+	profiles        profilerepo.Repository
+	cache           *cache.Cache
+	keys            cache.Keys
+	publicAssetBase string
+	entitlements    shared.UserEntitlementResolver
 }
 
 // NewProfileService constructs a ProfileService.
@@ -81,6 +91,12 @@ func NewProfileService(profiles profilerepo.Repository, cacheStore *cache.Cache)
 		profiles: profiles,
 		cache:    cacheStore,
 	}
+}
+
+// WithEntitlements enables DB-driven plan feature gating for themes, custom backgrounds, and branding.
+func (s *ProfileService) WithEntitlements(fn shared.UserEntitlementResolver) *ProfileService {
+	s.entitlements = fn
+	return s
 }
 
 // WithPublicAssetBaseURL trusts avatar URLs hosted under the configured object storage
@@ -198,6 +214,9 @@ func (s *ProfileService) UpdateMyProfile(ctx context.Context, userID uuid.UUID, 
 		profile.AvatarURL = *in.AvatarURL
 	}
 	if len(in.ThemeConfig) > 0 {
+		if err := s.enforceThemeEntitlements(ctx, userID, profile.ThemeConfig, in.ThemeConfig); err != nil {
+			return nil, err
+		}
 		profile.ThemeConfig = in.ThemeConfig
 	}
 	if in.IsPublished != nil {
@@ -261,6 +280,60 @@ func (s *ProfileService) GetPublicProfile(ctx context.Context, username string) 
 	result := out.PublicProfile
 	result.OwnerUserID = out.OwnerUserID
 	return &result, nil
+}
+
+func (s *ProfileService) enforceThemeEntitlements(ctx context.Context, userID uuid.UUID, existingRaw, nextRaw json.RawMessage) error {
+	if s.entitlements == nil {
+		return nil
+	}
+	var next struct {
+		Preset          string `json:"preset"`
+		BackgroundImage string `json:"background_image"`
+		HideBranding    bool   `json:"hide_branding"`
+	}
+	if err := json.Unmarshal(nextRaw, &next); err != nil {
+		return nil
+	}
+	var prev struct {
+		Preset          string `json:"preset"`
+		BackgroundImage string `json:"background_image"`
+		HideBranding    bool   `json:"hide_branding"`
+	}
+	if len(existingRaw) > 0 {
+		_ = json.Unmarshal(existingRaw, &prev)
+	}
+
+	nextPreset := strings.ToLower(strings.TrimSpace(next.Preset))
+	prevPreset := strings.ToLower(strings.TrimSpace(prev.Preset))
+	needsThemeCheck := nextPreset != "" && nextPreset != prevPreset
+	if needsThemeCheck {
+		if _, isFree := freeThemePresets[nextPreset]; isFree {
+			needsThemeCheck = false
+		}
+	}
+	nextBG := strings.TrimSpace(next.BackgroundImage)
+	prevBG := strings.TrimSpace(prev.BackgroundImage)
+	needsBGCheck := nextBG != "" && nextBG != prevBG
+	needsBrandingCheck := next.HideBranding && !prev.HideBranding
+
+	if !needsThemeCheck && !needsBGCheck && !needsBrandingCheck {
+		return nil
+	}
+
+	ent, err := s.entitlements(ctx, userID)
+	if err != nil {
+		return err
+	}
+	if needsThemeCheck && !ent.Has("all_themes") {
+		return fmt.Errorf("%w: premium themes require an upgraded plan", shared.ErrPlanFeatureRequired)
+	}
+	if needsBGCheck && !ent.Has("custom_bg") {
+		return fmt.Errorf("%w: custom backgrounds require an upgraded plan", shared.ErrPlanFeatureRequired)
+	}
+	if needsBrandingCheck && !ent.Has("hide_branding") {
+		return fmt.Errorf("%w: hiding BioLynq branding requires the Pro plan", shared.ErrPlanFeatureRequired)
+	}
+	return nil
 }
 
 func (s *ProfileService) invalidatePublicCache(ctx context.Context, usernames ...string) {
