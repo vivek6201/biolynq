@@ -63,7 +63,7 @@ func (h *UploadHandler) Presign(c *fiber.Ctx) error {
 	contentType := strings.ToLower(strings.TrimSpace(req.ContentType))
 	ext, allowed := allowedImageExt[contentType]
 	if !allowed {
-		return utils.FailMessage(c, fiber.StatusBadRequest, "INVALID_FILE_TYPE", "only JPEG, PNG, and WebP images are allowed")
+		return utils.FailMessage(c, fiber.StatusBadRequest, "INVALID_FILE_TYPE", "only JPEG, PNG, WebP, and GIF images are allowed")
 	}
 
 	maxBytes := purposeMaxBytes[req.Purpose]

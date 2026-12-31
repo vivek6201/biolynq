@@ -55,8 +55,8 @@ export function AnalyticsClient() {
     [from, to, includeBots],
   )
 
-  const ownerQuery = useOwnerAnalytics(queryParams)
-  const profileQuery = useProfileAnalytics(queryParams)
+  const ownerQuery = useOwnerAnalytics(queryParams, scope === "overview")
+  const profileQuery = useProfileAnalytics(queryParams, scope === "profile")
 
   const activeQuery = scope === "overview" ? ownerQuery : profileQuery
   const report = activeQuery.data

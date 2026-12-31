@@ -25,14 +25,19 @@ export function useShortLinks() {
   })
 }
 
-export function useOwnerAnalytics(params?: AnalyticsQueryParams) {
-  const key = [
-    "owner-analytics",
-    params?.from ?? "",
-    params?.to ?? "",
-    params?.include_bots ? "1" : "0",
-    params?.limit ?? 10,
-  ] as const
+export function useOwnerAnalytics(
+  params?: AnalyticsQueryParams,
+  enabled = true,
+) {
+  const key = enabled
+    ? ([
+        "owner-analytics",
+        params?.from ?? "",
+        params?.to ?? "",
+        params?.include_bots ? "1" : "0",
+        params?.limit ?? 10,
+      ] as const)
+    : null
 
   return useSWR(key, () => api.analytics.ownerOverview(params), {
     revalidateOnFocus: true,
@@ -40,14 +45,19 @@ export function useOwnerAnalytics(params?: AnalyticsQueryParams) {
   })
 }
 
-export function useProfileAnalytics(params?: AnalyticsQueryParams) {
-  const key = [
-    "profile-analytics",
-    params?.from ?? "",
-    params?.to ?? "",
-    params?.include_bots ? "1" : "0",
-    params?.limit ?? 8,
-  ] as const
+export function useProfileAnalytics(
+  params?: AnalyticsQueryParams,
+  enabled = true,
+) {
+  const key = enabled
+    ? ([
+        "profile-analytics",
+        params?.from ?? "",
+        params?.to ?? "",
+        params?.include_bots ? "1" : "0",
+        params?.limit ?? 8,
+      ] as const)
+    : null
 
   return useSWR(key, () => api.analytics.profileStats(params), {
     revalidateOnFocus: true,

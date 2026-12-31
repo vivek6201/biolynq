@@ -337,26 +337,57 @@ function truncate(str: string, max: number) {
   return `${clean.slice(0, max - 1).trimEnd()}…`
 }
 
-async function fetchAvatarDataUri(url?: string | null): Promise<string | null> {
-  if (!url) return null
+const MAX_AVATAR_BYTES = 2 * 1024 * 1024
+
+function isSafeAvatarUrl(raw: string): boolean {
   try {
-    const controller = new AbortController()
-    const timer = setTimeout(() => controller.abort(), 2500)
+    const parsed = new URL(raw)
+    if (parsed.protocol !== "https:" && parsed.protocol !== "http:") {
+      return false
+    }
+    const host = parsed.hostname.toLowerCase()
+    if (
+      host === "localhost" ||
+      host === "127.0.0.1" ||
+      host === "0.0.0.0" ||
+      host === "::1" ||
+      host.startsWith("10.") ||
+      host.startsWith("192.168.") ||
+      host.startsWith("169.254.") ||
+      /^172\.(1[6-9]|2\d|3[01])\./.test(host)
+    ) {
+      return false
+    }
+    return true
+  } catch {
+    return false
+  }
+}
+
+async function fetchAvatarDataUri(url?: string | null): Promise<string | null> {
+  if (!url || !isSafeAvatarUrl(url)) return null
+  const controller = new AbortController()
+  const timer = setTimeout(() => controller.abort(), 2500)
+  try {
     const res = await fetch(url, { signal: controller.signal })
-    clearTimeout(timer)
     if (!res.ok) return null
 
     const rawType = res.headers.get("content-type")?.split(";")[0]?.trim()
     if (!rawType || !SUPPORTED_IMAGE_TYPES.has(rawType)) return null
 
+    const contentLength = Number(res.headers.get("content-length") ?? "0")
+    if (contentLength > MAX_AVATAR_BYTES) return null
+
     const buffer = await res.arrayBuffer()
-    if (buffer.byteLength === 0 || buffer.byteLength > 2 * 1024 * 1024) {
+    if (buffer.byteLength === 0 || buffer.byteLength > MAX_AVATAR_BYTES) {
       return null
     }
     const base64 = Buffer.from(buffer).toString("base64")
     return `data:${rawType};base64,${base64}`
   } catch {
     return null
+  } finally {
+    clearTimeout(timer)
   }
 }
 
