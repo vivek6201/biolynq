@@ -84,6 +84,16 @@ jobs:
           cache-from: type=gha,scope=seed
           cache-to: type=gha,mode=max,scope=seed
 
+      - name: Sync compose and Caddyfile to server
+        uses: appleboy/scp-action@v0.1.7
+        with:
+          host: ${{ secrets.PROD_SSH_HOST }}
+          username: ${{ secrets.PROD_SSH_USER }}
+          key: ${{ secrets.PROD_SSH_KEY }}
+          port: ${{ secrets.PROD_SSH_PORT || 22 }}
+          source: "docker-compose.prod.yml,Caddyfile"
+          target: ${{ secrets.PROD_APP_DIR }}
+
       - name: Deploy backend on server via SSH
         uses: appleboy/ssh-action@v1.2.0
         with:
