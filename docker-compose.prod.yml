@@ -54,6 +54,7 @@ services:
     volumes:
       - redisinsight_data:/data
     networks:
+      - edge
       - internal
     depends_on:
       redis:
