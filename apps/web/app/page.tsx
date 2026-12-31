@@ -121,6 +121,9 @@ export default function LandingPage() {
             >
               Workflow
             </a>
+            <Link href="/pricing" className="transition hover:text-foreground">
+              Pricing
+            </Link>
           </nav>
           <div className="flex shrink-0 items-center gap-2 sm:gap-2.5">
             <ThemeToggle />
@@ -360,6 +363,9 @@ export default function LandingPage() {
             <a href="#features" className="transition hover:text-foreground">
               Features
             </a>
+            <Link href="/pricing" className="transition hover:text-foreground">
+              Pricing
+            </Link>
             <Link href="/privacy" className="transition hover:text-foreground">
               Privacy
             </Link>

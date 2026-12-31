@@ -27,9 +27,16 @@ import useSWR from "swr"
 
 import { ConfirmDialog } from "@workspace/ui/components/confirm-dialog"
 import { ReasonDialog } from "@/components/reason-dialog"
+import { AssignPlanCard } from "@/features/users/components/assign-plan-card"
 import { api } from "@/lib/api"
 
-export function UserDetailClient({ userId }: { userId: string }) {
+export function UserDetailClient({
+  userId,
+  canManagePlan = false,
+}: {
+  userId: string
+  canManagePlan?: boolean
+}) {
   const [suspendOpen, setSuspendOpen] = React.useState(false)
   const [reactivateOpen, setReactivateOpen] = React.useState(false)
   const [busy, setBusy] = React.useState(false)
@@ -114,6 +121,9 @@ export function UserDetailClient({ userId }: { userId: string }) {
             <Badge variant={is_published ? "default" : "muted"}>
               {is_published ? "published" : "draft"}
             </Badge>
+            <Badge variant="outline" className="font-mono text-[10px] uppercase">
+              {user.plan || "free"}
+            </Badge>
           </div>
           <p className="text-sm text-muted-foreground">
             {user.email}
@@ -171,6 +181,14 @@ export function UserDetailClient({ userId }: { userId: string }) {
           </CardContent>
         </Card>
       </div>
+
+      <AssignPlanCard
+        userId={userId}
+        currentPlan={user.plan || "free"}
+        currentExpiresAt={user.plan_expires_at}
+        canManage={canManagePlan}
+        onAssigned={() => mutate()}
+      />
 
       {bio ? (
         <Card size="sm">
