@@ -9,9 +9,14 @@ import type {
   AdminUserDetail,
   AdminUserRow,
   AdminUsersQuery,
+  AssignUserPlanInput,
   CreateAdminInput,
+  CreatePlanInput,
+  FeatureCatalogItem,
   PaginatedResponse,
+  PlanRecord,
   UpdateAdminInput,
+  UpdatePlanInput,
   UserAccountStatus,
 } from "./admin.types";
 
@@ -103,6 +108,39 @@ export function createAdminModule(http: HttpClient) {
           action: query.action,
           target_type: query.target_type,
         })}`,
+        { signal },
+      ),
+
+    listFeatures: (signal?: AbortSignal) =>
+      http.get<FeatureCatalogItem[]>("/v1/admin/features", { signal }),
+
+    listPlans: (signal?: AbortSignal) =>
+      http.get<PlanRecord[]>("/v1/admin/plans", { signal }),
+
+    createPlan: (input: CreatePlanInput, signal?: AbortSignal) =>
+      http.post<PlanRecord>("/v1/admin/plans", input, { signal }),
+
+    updatePlan: (id: string, input: UpdatePlanInput, signal?: AbortSignal) =>
+      http.patch<PlanRecord>(
+        `/v1/admin/plans/${encodeURIComponent(id)}`,
+        input,
+        { signal },
+      ),
+
+    deletePlan: (id: string, signal?: AbortSignal) =>
+      http.delete<{ deleted: boolean }>(
+        `/v1/admin/plans/${encodeURIComponent(id)}`,
+        { signal },
+      ),
+
+    assignUserPlan: (
+      userId: string,
+      input: AssignUserPlanInput,
+      signal?: AbortSignal,
+    ) =>
+      http.patch<{ user_id: string; plan: string; expires_at?: string | null }>(
+        `/v1/admin/users/${encodeURIComponent(userId)}/plan`,
+        input,
         { signal },
       ),
   };

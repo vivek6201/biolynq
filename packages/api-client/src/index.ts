@@ -9,6 +9,7 @@ import { createAdminAuthModule } from "./modules/admin-auth/admin-auth.api";
 import { createAnalyticsModule } from "./modules/analytics/analytics.api";
 import { createAuthModule } from "./modules/auth/auth.api";
 import { createLinksModule } from "./modules/links/links.api";
+import { createPlansModule } from "./modules/plans/plans.api";
 import { createProfileModule } from "./modules/profile/profile.api";
 import { createShortenerModule } from "./modules/shortener/shortener.api";
 import { createUploadsModule } from "./modules/uploads/uploads.api";
@@ -34,6 +35,7 @@ export function createBioLynqClient(config: BioLynqClientConfig) {
     adminAuth: createAdminAuthModule(http),
     profile: createProfileModule(http),
     links: createLinksModule(http),
+    plans: createPlansModule(http),
     shortener: createShortenerModule(http),
     analytics: createAnalyticsModule(http),
     uploads: createUploadsModule(http),

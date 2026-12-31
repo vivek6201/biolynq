@@ -14,6 +14,8 @@ export interface AdminUserRow {
   id: string;
   email: string;
   status: UserAccountStatus;
+  plan: string;
+  plan_expires_at: string | null;
   email_verified_at: string | null;
   username: string;
   display_name: string;
@@ -123,4 +125,85 @@ export interface AdminUserDetail {
   active_sessions: number;
   bio_links: AdminUserDetailBioLink[];
   short_links: AdminUserDetailShortLink[];
+}
+
+export type FeatureValueType = "boolean" | "limit";
+
+export interface FeatureCatalogItem {
+  key: string;
+  name: string;
+  description: string;
+  value_type: FeatureValueType;
+  category: string;
+  is_available: boolean;
+  sort_order: number;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface PlanFeatureRecord {
+  plan_id: string;
+  feature_key: string;
+  enabled: boolean;
+  limit_value?: number | null;
+  feature?: FeatureCatalogItem;
+}
+
+export interface PlanRecord {
+  id: string;
+  slug: string;
+  name: string;
+  description: string;
+  badge: string;
+  price_monthly_usd: number; // cents
+  price_annual_usd: number; // cents
+  price_monthly_inr: number; // rupees
+  price_annual_inr: number; // rupees
+  is_public: boolean;
+  is_default: boolean;
+  is_active: boolean;
+  sort_order: number;
+  features: PlanFeatureRecord[];
+  created_at: string;
+  updated_at: string;
+}
+
+export interface PlanFeatureInput {
+  feature_key: string;
+  enabled: boolean;
+  limit_value?: number | null;
+}
+
+export interface CreatePlanInput {
+  slug: string;
+  name: string;
+  description?: string;
+  badge?: string;
+  price_monthly_usd: number;
+  price_annual_usd: number;
+  price_monthly_inr: number;
+  price_annual_inr: number;
+  is_public: boolean;
+  is_active: boolean;
+  sort_order: number;
+  features: PlanFeatureInput[];
+}
+
+export interface UpdatePlanInput {
+  name?: string;
+  description?: string;
+  badge?: string;
+  price_monthly_usd?: number;
+  price_annual_usd?: number;
+  price_monthly_inr?: number;
+  price_annual_inr?: number;
+  is_public?: boolean;
+  is_active?: boolean;
+  sort_order?: number;
+  features?: PlanFeatureInput[];
+}
+
+export interface AssignUserPlanInput {
+  plan_slug: string;
+  expires_at?: string | null;
 }
