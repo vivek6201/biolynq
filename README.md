@@ -1,6 +1,18 @@
-# BioLynq
+<div align="center">
+  <a href="https://biolynq.in">
+    <img src="apps/web/public/brand/logo-mark.svg" alt="BioLynq logo" width="84" height="84" />
+  </a>
 
-A high-throughput **Link-in-Bio, URL Shortener, Telemetry, and Analytics** platform with an S3-compatible upload pipeline (**RustFS** locally, **Cloudflare R2** in production), a modular TypeScript SDK, a Next.js 16 creator studio & public bio app, and an isolated **Admin Portal** (planned UI).
+  <h1>BioLynq</h1>
+
+  <p>
+    A high-throughput <strong>Link-in-Bio, URL Shortener, Telemetry, and Analytics</strong> platform with an S3-compatible upload pipeline (<strong>RustFS</strong> locally, <strong>Cloudflare R2</strong> in production), a modular TypeScript SDK, a Next.js 16 creator studio &amp; public bio app, and an isolated <strong>Admin Portal</strong> (planned UI).
+  </p>
+
+  <p>
+    <a href="https://biolynq.in"><strong>biolynq.in</strong></a>
+  </p>
+</div>
 
 ---
 
