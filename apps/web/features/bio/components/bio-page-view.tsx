@@ -41,6 +41,7 @@ export function BioPageView({
   backgroundImage,
   themePreset,
   links,
+  hideBranding = false,
   compact = false,
   interactive = true,
 }: {
@@ -51,6 +52,7 @@ export function BioPageView({
   backgroundImage?: string
   themePreset: string
   links: PreviewLinkItem[]
+  hideBranding?: boolean
   compact?: boolean
   interactive?: boolean
 }) {
@@ -415,12 +417,14 @@ export function BioPageView({
           )}
         </div>
 
-        <BioJoinFooter
-          username={username}
-          isDark={theme.isDark}
-          compact={compact}
-          interactive={interactive}
-        />
+        {!hideBranding ? (
+          <BioJoinFooter
+            username={username}
+            isDark={theme.isDark}
+            compact={compact}
+            interactive={interactive}
+          />
+        ) : null}
       </div>
 
       {!compact && interactive && shareOpen ? (

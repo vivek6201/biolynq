@@ -89,6 +89,7 @@ export default async function PublicBioPage({
     profile.theme_config.background_image
       ? profile.theme_config.background_image
       : undefined
+  const hideBranding = Boolean(profile.theme_config?.hide_branding)
 
   return (
     <BioPageView
@@ -98,6 +99,7 @@ export default async function PublicBioPage({
       avatarUrl={profile.avatar_url || undefined}
       backgroundImage={backgroundImage}
       themePreset={preset}
+      hideBranding={hideBranding}
       links={profile.links.map((l) => ({
         id: l.id,
         title: l.title,

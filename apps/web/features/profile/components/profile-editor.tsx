@@ -22,7 +22,8 @@ import {
   TabsList,
   TabsTrigger,
 } from "@workspace/ui/components/tabs"
-import { Globe, Loader2, Palette, Save, User } from "lucide-react"
+import Link from "next/link"
+import { EyeOff, Globe, Loader2, Lock, Palette, Save, User } from "lucide-react"
 import { useForm, useWatch } from "react-hook-form"
 import { toast } from "sonner"
 
@@ -61,6 +62,11 @@ import {
 import { Input, Skeleton, Switch, Textarea } from "@/components/ui/primitives"
 import { useUsernameAvailability } from "@/hooks/use-availability"
 import { useBioLinks, useMyProfile } from "@/hooks/use-biolynq-data"
+import {
+  isPlanUpgradeError,
+  toastUpgradeRequired,
+  useEntitlements,
+} from "@/hooks/use-entitlements"
 import { api } from "@/lib/api"
 import { resolveBioTheme } from "@/features/bio/themes"
 import { useAuthStore } from "@/features/auth/store/auth-store"
@@ -69,6 +75,10 @@ export function ProfileEditor() {
   const { data: profile, isLoading, mutate } = useMyProfile()
   const { data: links = [] } = useBioLinks()
   const hydrateAuth = useAuthStore((s) => s.hydrate)
+  const { has, loaded: entitlementsLoaded } = useEntitlements()
+  const canUseAllThemes = !entitlementsLoaded || has("all_themes")
+  const canUseCustomBG = !entitlementsLoaded || has("custom_bg")
+  const canHideBranding = !entitlementsLoaded || has("hide_branding")
 
   const form = useForm<ProfileFormValues>({
     resolver: zodResolver(profileSchema),
@@ -80,6 +90,7 @@ export function ProfileEditor() {
       is_published: true,
       preset: "midnight",
       background_image: "",
+      hide_branding: false,
     },
   })
 
@@ -96,6 +107,7 @@ export function ProfileEditor() {
         typeof profile.theme_config?.background_image === "string"
           ? profile.theme_config.background_image
           : "",
+      hide_branding: Boolean(profile.theme_config?.hide_branding),
     })
   }, [profile, form])
 
@@ -123,15 +135,20 @@ export function ProfileEditor() {
           ...(profile?.theme_config ?? {}),
           preset: data.preset,
           background_image: data.background_image || "",
+          hide_branding: Boolean(data.hide_branding),
         },
       })
       await mutate(updated, { revalidate: false })
       await hydrateAuth()
       toast.success("Profile & theme saved!")
     } catch (err) {
-      toast.error(
-        err instanceof ApiError ? err.message : "Failed to save profile",
-      )
+      if (isPlanUpgradeError(err)) {
+        toastUpgradeRequired(err.message)
+      } else {
+        toast.error(
+          err instanceof ApiError ? err.message : "Failed to save profile",
+        )
+      }
     }
   }
 
@@ -337,6 +354,7 @@ export function ProfileEditor() {
                         <ThemePicker
                           value={field.value}
                           onChange={field.onChange}
+                          canUseAllThemes={canUseAllThemes}
                         />
                       )}
                     />
@@ -362,10 +380,61 @@ export function ProfileEditor() {
                             <BackgroundUploader
                               value={field.value ?? ""}
                               onChange={field.onChange}
+                              locked={!canUseCustomBG}
                             />
                           </FormControl>
                           <FormMessage />
                         </FormItem>
+                      )}
+                    />
+                  </CardContent>
+                </Card>
+
+                <Card>
+                  <CardContent className="flex items-center justify-between gap-4">
+                    <div className="flex items-start gap-3">
+                      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-border/70 bg-muted/40 text-foreground">
+                        <EyeOff className="h-4 w-4" />
+                      </span>
+                      <div className="space-y-0.5">
+                        <div className="flex items-center gap-2">
+                          <p className="text-sm font-semibold leading-none">
+                            Hide BioLynq branding
+                          </p>
+                          {!canHideBranding ? (
+                            <span className="inline-flex items-center gap-0.5 rounded-full bg-amber-500/15 px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wide text-amber-700 dark:text-amber-300">
+                              <Lock className="h-2.5 w-2.5" />
+                              Pro
+                            </span>
+                          ) : null}
+                        </div>
+                        <p className="text-xs text-muted-foreground">
+                          {canHideBranding
+                            ? "Remove the Join BioLynq footer badge from your public page."
+                            : (
+                              <>
+                                Available on Pro.{" "}
+                                <Link
+                                  href="/pricing"
+                                  className="underline underline-offset-2 hover:text-foreground"
+                                >
+                                  View plans
+                                </Link>
+                              </>
+                            )}
+                        </p>
+                      </div>
+                    </div>
+                    <FormField
+                      control={form.control}
+                      name="hide_branding"
+                      render={({ field }) => (
+                        <Switch
+                          checked={Boolean(field.value)}
+                          disabled={!canHideBranding && !field.value}
+                          onCheckedChange={field.onChange}
+                          label="Hide BioLynq branding"
+                        />
                       )}
                     />
                   </CardContent>
@@ -405,6 +474,7 @@ export function ProfileEditor() {
           avatarUrl={values.avatar_url || undefined}
           backgroundImage={values.background_image || undefined}
           themePreset={values.preset ?? "midnight"}
+          hideBranding={Boolean(values.hide_branding)}
           compact
           interactive={false}
           links={links

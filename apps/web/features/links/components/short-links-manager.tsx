@@ -10,7 +10,8 @@ import {
   type CreateShortLinkFormValues,
   type ShortLink,
 } from "@workspace/api-client"
-import { Loader2, Plus, Scissors } from "lucide-react"
+import Link from "next/link"
+import { Loader2, Lock, Plus, Scissors } from "lucide-react"
 import { useForm, useWatch } from "react-hook-form"
 import { toast } from "sonner"
 
@@ -36,6 +37,11 @@ import {
 import { EmptyState, Input, Skeleton } from "@/components/ui/primitives"
 import { useAliasAvailability } from "@/hooks/use-availability"
 import { useBioLinks } from "@/hooks/use-biolynq-data"
+import {
+  isPlanUpgradeError,
+  toastUpgradeRequired,
+  useEntitlements,
+} from "@/hooks/use-entitlements"
 import { useShortLinkActions } from "@/features/links/hooks/use-link-actions"
 
 export function ShortLinksManager() {
@@ -48,6 +54,11 @@ export function ShortLinksManager() {
     removeShortLink,
   } = useShortLinkActions()
   const { data: bioLinks = [] } = useBioLinks()
+  const { has, limit, loaded: entitlementsLoaded } = useEntitlements()
+  const canCustomAlias = !entitlementsLoaded || has("custom_aliases")
+  const maxShortLinks = entitlementsLoaded ? limit("max_short_links") : -1
+  const activeCount = links.filter((l) => l.is_active).length
+  const atLimit = maxShortLinks >= 0 && activeCount >= maxShortLinks
   const [editingLink, setEditingLink] = React.useState<ShortLink | null>(null)
   const [pendingDeleteId, setPendingDeleteId] = React.useState<string | null>(
     null,
@@ -76,9 +87,13 @@ export function ShortLinksManager() {
       })
       form.reset()
     } catch (err) {
-      toast.error(
-        err instanceof ApiError ? err.message : "Could not create short link",
-      )
+      if (isPlanUpgradeError(err)) {
+        toastUpgradeRequired(err.message)
+      } else {
+        toast.error(
+          err instanceof ApiError ? err.message : "Could not create short link",
+        )
+      }
     }
   }
 
@@ -114,11 +129,26 @@ export function ShortLinksManager() {
                 name="alias"
                 render={({ field }) => (
                   <FormItem className="sm:col-span-3">
-                    <FormLabel>Custom alias</FormLabel>
+                    <div className="flex items-center justify-between gap-1">
+                      <FormLabel>Custom alias</FormLabel>
+                      {!canCustomAlias ? (
+                        <Link
+                          href="/pricing"
+                          className="inline-flex items-center gap-0.5 rounded-full bg-amber-500/15 px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wide text-amber-700 hover:bg-amber-500/20 dark:text-amber-300"
+                        >
+                          <Lock className="h-2.5 w-2.5" />
+                          Upgrade
+                        </Link>
+                      ) : null}
+                    </div>
                     <FormControl>
-                      <Input placeholder="promo26" {...field} />
+                      <Input
+                        placeholder={canCustomAlias ? "promo26" : "Basic/Pro"}
+                        disabled={!canCustomAlias}
+                        {...field}
+                      />
                     </FormControl>
-                    {alias.trim().length >= 3 ? (
+                    {canCustomAlias && alias.trim().length >= 3 ? (
                       <AvailabilityStatus
                         checking={aliasCheck.checking}
                         available={aliasCheck.available}
@@ -135,7 +165,7 @@ export function ShortLinksManager() {
               <div className="pt-5 sm:col-span-3">
                 <button
                   type="submit"
-                  disabled={form.formState.isSubmitting}
+                  disabled={form.formState.isSubmitting || atLimit}
                   className="inline-flex h-10 w-full items-center justify-center gap-2 rounded-xl bg-linear-to-r from-indigo-600 to-violet-600 px-4 text-sm font-medium text-white shadow-sm transition hover:opacity-95 disabled:opacity-60"
                 >
                   {form.formState.isSubmitting ? (
@@ -143,9 +173,27 @@ export function ShortLinksManager() {
                   ) : (
                     <Plus className="h-4 w-4" />
                   )}
-                  Shorten
+                  {atLimit ? "Limit reached" : "Shorten"}
                 </button>
               </div>
+              {maxShortLinks >= 0 ? (
+                <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-muted-foreground sm:col-span-12">
+                  <span>
+                    Active short links:{" "}
+                    <span className="font-mono font-medium text-foreground">
+                      {activeCount} / {maxShortLinks}
+                    </span>
+                  </span>
+                  {atLimit ? (
+                    <Link
+                      href="/pricing"
+                      className="font-medium text-violet-600 underline underline-offset-2 hover:text-violet-500 dark:text-violet-400"
+                    >
+                      Upgrade for more links
+                    </Link>
+                  ) : null}
+                </div>
+              ) : null}
             </form>
           </Form>
         </SpotlightCard>
