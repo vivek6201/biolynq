@@ -40,6 +40,19 @@ jobs:
       - name: Test
         run: go test -race ./...
 
+  validate-migrations:
+    name: Migration Checks
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout PR
+        uses: actions/checkout@v4
+
+      - name: Set up Atlas
+        uses: arigaio/atlas-action/setup@v1
+
+      - name: Validate Atlas migrations
+        run: atlas migrate validate --dir "file://infra/atlas/migrations"
+
   test-frontend:
     name: Frontend Checks
     runs-on: ubuntu-latest

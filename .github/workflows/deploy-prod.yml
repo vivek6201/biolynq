@@ -84,6 +84,14 @@ jobs:
           cache-from: type=gha,scope=seed
           cache-to: type=gha,mode=max,scope=seed
 
+      - name: Set up Atlas
+        uses: arigaio/atlas-action/setup@v1
+
+      - name: Validate & apply database migrations
+        run: |
+          atlas migrate validate --dir "file://infra/atlas/migrations"
+          atlas migrate apply --dir "file://infra/atlas/migrations" --url "${{ secrets.PROD_DATABASE_URL }}"
+
       - name: Sync compose and Caddyfile to server
         uses: appleboy/scp-action@v0.1.7
         with:
