@@ -30,9 +30,28 @@ func main() {
 	}
 	defer func() { _ = db.Close(gdb) }()
 
-	email := envOrDefault("SEED_ADMIN_EMAIL", "admin@biolynq.app")
-	password := envOrDefault("SEED_ADMIN_PASSWORD", "admin123456")
+	isProd := os.Getenv("ENV") == "production"
+	email := os.Getenv("SEED_ADMIN_EMAIL")
+	password := os.Getenv("SEED_ADMIN_PASSWORD")
 	name := envOrDefault("SEED_ADMIN_NAME", "Super Admin")
+
+	if isProd {
+		if email == "" || password == "" {
+			slog.Error("SEED_ADMIN_EMAIL and SEED_ADMIN_PASSWORD must be set when ENV=production")
+			os.Exit(1)
+		}
+		if password == "admin123456" || len(password) < 12 {
+			slog.Error("SEED_ADMIN_PASSWORD must be at least 12 characters and cannot be the default password in production")
+			os.Exit(1)
+		}
+	} else {
+		if email == "" {
+			email = "admin@biolynq.app"
+		}
+		if password == "" {
+			password = "admin123456"
+		}
+	}
 
 	var existing models.Admin
 	err = gdb.WithContext(ctx).Where("LOWER(email) = LOWER(?)", email).First(&existing).Error

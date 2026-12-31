@@ -89,6 +89,19 @@ services:
       - internal
     logging: *default-logging
 
+  # One-shot admin seed — NOT started by default.
+  # Run on demand:
+  #   docker compose -f docker-compose.prod.yml --profile seed run --rm seed
+  seed:
+    image: ${DOCKERHUB_USER}/biolynq-seed:${IMAGE_TAG:-latest}
+    profiles: ["seed"]
+    env_file: .env
+    restart: "no"
+    networks:
+      - edge
+      - internal
+    logging: *default-logging
+
   caddy:
     image: caddy:2-alpine
     restart: unless-stopped
