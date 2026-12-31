@@ -48,6 +48,7 @@ export function RegisterForm() {
       username: initialUsername,
       email: "",
       password: "",
+      accepted_terms: false,
     },
   })
 
@@ -210,6 +211,56 @@ export function RegisterForm() {
               {serverError}
             </motion.div>
           ) : null}
+
+          <FormField
+            control={form.control}
+            name="accepted_terms"
+            render={({ field }) => (
+              <FormItem className="space-y-1.5">
+                <FormControl>
+                  <label className="flex cursor-pointer items-start gap-2.5 text-xs leading-relaxed text-muted-foreground select-none">
+                    <input
+                      type="checkbox"
+                      checked={field.value}
+                      onChange={(e) => field.onChange(e.target.checked)}
+                      className="mt-0.5 h-4 w-4 shrink-0 cursor-pointer rounded border border-input accent-zinc-950 dark:accent-white"
+                    />
+                    <span>
+                      I agree to the{" "}
+                      <Link
+                        href="/terms"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="font-medium text-foreground underline underline-offset-2 hover:text-violet-600 dark:hover:text-violet-400"
+                      >
+                        Terms of Service
+                      </Link>
+                      ,{" "}
+                      <Link
+                        href="/privacy"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="font-medium text-foreground underline underline-offset-2 hover:text-violet-600 dark:hover:text-violet-400"
+                      >
+                        Privacy Policy
+                      </Link>
+                      , and{" "}
+                      <Link
+                        href="/abuse"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="font-medium text-foreground underline underline-offset-2 hover:text-violet-600 dark:hover:text-violet-400"
+                      >
+                        Acceptable Use Policy
+                      </Link>
+                      .
+                    </span>
+                  </label>
+                </FormControl>
+                <FormMessage className="pl-6 text-[11px]" />
+              </FormItem>
+            )}
+          />
 
           <motion.button
             type="submit"

@@ -1,0 +1,87 @@
+import type { Metadata } from "next"
+import Link from "next/link"
+
+import { LegalShell } from "@/components/legal/legal-shell"
+
+export const metadata: Metadata = {
+  title: "Terms of Service",
+  description:
+    "Terms and conditions for creating a BioLynq account, bio page, or short link.",
+  alternates: { canonical: "/terms" },
+}
+
+export default function TermsPage() {
+  return (
+    <LegalShell
+      activeHref="/terms"
+      title="Terms of Service"
+      subtitle="Clear, straightforward terms for using BioLynq's link-in-bio pages, URL shortener, and analytics."
+      lastUpdated="December 31, 2026"
+    >
+      <section>
+        <h2>1. Your account</h2>
+        <p>
+          You are responsible for keeping your account credentials secure and
+          for all activity performed under your account. Usernames and custom
+          short-link aliases are assigned on a first-come, first-served basis,
+          and we may reclaim reserved or impersonating handles.
+        </p>
+      </section>
+
+      <section>
+        <h2>2. Your content</h2>
+        <p>
+          You retain full ownership of the links, text, and images you upload to
+          BioLynq. By posting content on a public profile or short link, you
+          grant BioLynq a limited license to host, cache, optimize, and display
+          that content as needed to operate the service (including generating
+          social preview cards).
+        </p>
+      </section>
+
+      <section>
+        <h2>3. Acceptable use &amp; enforcement</h2>
+        <p>
+          You agree not to use BioLynq for phishing, malware, spam, fraud,
+          impersonation, or illegal content as outlined in our{" "}
+          <Link
+            href="/abuse"
+            className="font-medium text-foreground underline underline-offset-4"
+          >
+            Acceptable Use Policy
+          </Link>
+          . We reserve the right to disable any short link or suspend any
+          account that violates these terms or poses a security risk.
+        </p>
+      </section>
+
+      <section>
+        <h2>4. Availability &amp; liability</h2>
+        <p>
+          BioLynq is provided on an &ldquo;as is&rdquo; and &ldquo;as
+          available&rdquo; basis without warranties of uninterrupted uptime or
+          fitness for a particular purpose. To the fullest extent permitted by
+          law, BioLynq is not liable for indirect, incidental, or consequential
+          damages arising from your use of the service or third-party websites
+          linked by users.
+        </p>
+      </section>
+
+      <section>
+        <h2>5. Changes &amp; governing law</h2>
+        <p>
+          We may update these terms as BioLynq evolves; continued use after
+          updates constitutes acceptance. These terms are governed by the laws
+          of India. Questions? Contact{" "}
+          <a
+            href="mailto:support@biolynq.in"
+            className="font-medium text-foreground underline underline-offset-4"
+          >
+            support@biolynq.in
+          </a>
+          .
+        </p>
+      </section>
+    </LegalShell>
+  )
+}

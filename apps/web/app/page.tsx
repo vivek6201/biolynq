@@ -360,6 +360,15 @@ export default function LandingPage() {
             <a href="#features" className="transition hover:text-foreground">
               Features
             </a>
+            <Link href="/privacy" className="transition hover:text-foreground">
+              Privacy
+            </Link>
+            <Link href="/terms" className="transition hover:text-foreground">
+              Terms
+            </Link>
+            <Link href="/abuse" className="transition hover:text-foreground">
+              Abuse
+            </Link>
             <Link href="/login" className="transition hover:text-foreground">
               Sign in
             </Link>

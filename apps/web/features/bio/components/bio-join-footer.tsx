@@ -110,6 +110,28 @@ export function BioJoinFooter({
           <ArrowRight className="h-3 w-3 transition-transform group-hover:translate-x-0.5" />
         </span>
       </Link>
+
+      <div className="mt-3 flex items-center justify-center gap-3 text-[10px]">
+        <Link
+          href="/abuse"
+          className={cn(
+            "transition hover:underline",
+            isDark ? "text-white/45 hover:text-white/75" : "text-black/45 hover:text-black/75",
+          )}
+        >
+          Report
+        </Link>
+        <span className={isDark ? "text-white/25" : "text-black/25"}>·</span>
+        <Link
+          href="/privacy"
+          className={cn(
+            "transition hover:underline",
+            isDark ? "text-white/45 hover:text-white/75" : "text-black/45 hover:text-black/75",
+          )}
+        >
+          Privacy
+        </Link>
+      </div>
     </motion.div>
   )
 }
