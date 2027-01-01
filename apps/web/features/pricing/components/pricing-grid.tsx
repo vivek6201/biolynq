@@ -103,10 +103,15 @@ function mapLivePlansToCards(plans: PlanRecord[]): PlanCard[] {
     .map((p) => {
       const enabledFeatures = (p.features ?? [])
         .filter((pf) => pf.enabled)
-        .sort(
-          (a, b) =>
-            (a.feature?.sort_order ?? 999) - (b.feature?.sort_order ?? 999),
-        )
+        .sort((a, b) => {
+          const availDiff =
+            Number(Boolean(b.feature?.is_available)) -
+            Number(Boolean(a.feature?.is_available))
+          if (availDiff !== 0) return availDiff
+          return (a.feature?.name ?? a.feature_key).localeCompare(
+            b.feature?.name ?? b.feature_key,
+          )
+        })
         .map((pf) => ({
           label: formatFeatureLabel(
             pf.feature?.name ?? pf.feature_key,
@@ -218,6 +223,16 @@ export function PricingGrid({
       >
         {cards.map((plan) => {
           const inr = annual ? plan.annualINR : plan.monthlyINR
+          const hasDiscount =
+            annual && plan.monthlyINR > 0 && plan.annualINR < plan.monthlyINR
+          const discountPct = hasDiscount
+            ? Math.round(
+                ((plan.monthlyINR - plan.annualINR) / plan.monthlyINR) * 100,
+              )
+            : 0
+          const yearlySavings = hasDiscount
+            ? (plan.monthlyINR - plan.annualINR) * 12
+            : 0
           const isCurrent = Boolean(
             currentPlanSlug && currentPlanSlug === plan.id.toLowerCase(),
           )
@@ -253,18 +268,30 @@ export function PricingGrid({
                 {plan.tagline}
               </p>
 
-              <div className="mt-6 flex items-baseline gap-2">
+              <div className="mt-6 flex flex-wrap items-baseline gap-2">
+                {hasDiscount ? (
+                  <span className="text-xl font-medium text-muted-foreground line-through decoration-muted-foreground/70">
+                    ₹{plan.monthlyINR}
+                  </span>
+                ) : null}
                 <span className="text-4xl font-bold tracking-tight">
                   ₹{inr}
                 </span>
                 <span className="text-sm text-muted-foreground">/ month</span>
+                {hasDiscount ? (
+                  <span className="inline-flex items-center rounded-full bg-emerald-500/15 px-2 py-0.5 font-mono text-[10px] font-semibold text-emerald-700 dark:text-emerald-300">
+                    {discountPct}% off
+                  </span>
+                ) : null}
               </div>
               <p className="mt-1 font-mono text-xs text-muted-foreground">
                 {inr === 0
                   ? "Free forever"
-                  : annual
-                    ? "Billed annually (INR)"
-                    : "Billed monthly (INR)"}
+                  : hasDiscount
+                    ? `Billed ₹${plan.annualINR * 12}/yr · save ₹${yearlySavings}/yr`
+                    : annual
+                      ? `Billed ₹${inr * 12}/yr (INR)`
+                      : "Billed monthly (INR)"}
               </p>
 
               {isCurrent ? (
