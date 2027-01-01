@@ -2,6 +2,7 @@ package services_test
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"strings"
 	"testing"
@@ -9,6 +10,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/vivek6201/biolynq/internal/adapters/cache"
 	"github.com/vivek6201/biolynq/internal/models"
 	authrepo "github.com/vivek6201/biolynq/internal/repository/auth"
 	"github.com/vivek6201/biolynq/internal/repository/dberr"
@@ -297,5 +299,115 @@ func TestAuthServiceLifecycle(t *testing.T) {
 	ev := users.deletions[0]
 	if ev.UserID != reg.User.ID || ev.ConfirmationMethod != "typed_delete" || ev.Reason != "testing cleanup" || ev.IPAddress != "127.0.0.1" || ev.ConfirmedAt.IsZero() {
 		t.Fatalf("unexpected AccountDeletionEvent: %+v", ev)
+	}
+}
+
+type memCacheStore struct {
+	data map[string][]byte
+}
+
+func newMemCacheStore() *memCacheStore {
+	return &memCacheStore{data: make(map[string][]byte)}
+}
+
+func (m *memCacheStore) Get(_ context.Context, key string) ([]byte, error) {
+	v, ok := m.data[key]
+	if !ok {
+		return nil, errors.New("cache miss")
+	}
+	return v, nil
+}
+
+func (m *memCacheStore) Set(_ context.Context, key string, val []byte, _ time.Duration) error {
+	cp := make([]byte, len(val))
+	copy(cp, val)
+	m.data[key] = cp
+	return nil
+}
+
+func (m *memCacheStore) Delete(_ context.Context, keys ...string) error {
+	for _, k := range keys {
+		delete(m.data, k)
+	}
+	return nil
+}
+
+func (m *memCacheStore) DeletePrefix(_ context.Context, prefix string) error {
+	for k := range m.data {
+		if strings.HasPrefix(k, prefix) {
+			delete(m.data, k)
+		}
+	}
+	return nil
+}
+
+func TestAuthServiceRefreshesStaleSessionAndSkipsNilEntitlementsCache(t *testing.T) {
+	ctx := context.Background()
+	users := newMemUserRepo()
+	sessions := newMemSessionRepo()
+	profiles := &memProfileRepo{users: users}
+	store := newMemCacheStore()
+	var keys cache.Keys
+
+	shouldFail := true
+	svc := authsvc.NewAuthService(users, sessions, profiles, store).
+		WithPlanResolver(func(_ context.Context, plan string) (any, error) {
+			if shouldFail {
+				return nil, errors.New("temporary db error")
+			}
+			return map[string]any{"plan": plan, "features": map[string]any{}}, nil
+		})
+
+	reg, err := svc.Register(ctx, authsvc.RegisterInput{
+		Email:         "stale@example.com",
+		Password:      "password123",
+		Username:      "staledev",
+		DisplayName:   "Stale",
+		AcceptedTerms: true,
+	}, authsvc.ClientMeta{DeviceID: "dev-1"})
+	if err != nil {
+		t.Fatalf("Register: %v", err)
+	}
+
+	tokenHash := authsvc.HashToken(reg.RawToken)
+	cacheKey := keys.Build("sess", "user", tokenHash)
+
+	// Registration during transient planResolver failure must not poison the cache.
+	if _, exists := store.data[cacheKey]; exists {
+		t.Fatalf("expected cache write skipped when planResolver failed during Register")
+	}
+
+	// Simulate a pre-deploy cached session lacking entitlements.
+	staleBytes, err := json.Marshal(authsvc.UserPrincipal{
+		UserID:    reg.User.ID,
+		Email:     reg.User.Email,
+		Username:  "staledev",
+		Plan:      "free",
+		ExpiresAt: time.Now().UTC().Add(time.Hour),
+	})
+	if err != nil {
+		t.Fatalf("marshal stale principal: %v", err)
+	}
+	store.data[cacheKey] = staleBytes
+
+	// Once planResolver recovers, Authenticate must bypass the stale entry and re-cache entitlements.
+	shouldFail = false
+	p, err := svc.Authenticate(ctx, reg.RawToken)
+	if err != nil {
+		t.Fatalf("Authenticate: %v", err)
+	}
+	if p.Entitlements == nil {
+		t.Fatalf("expected Authenticate to refresh missing entitlements from planResolver")
+	}
+	cachedRaw, ok := store.data[cacheKey]
+	if !ok {
+		t.Fatalf("expected refreshed principal written to cache")
+	}
+	var cached authsvc.UserPrincipal
+	if err := json.Unmarshal(cachedRaw, &cached); err != nil {
+		t.Fatalf("unmarshal refreshed principal: %v", err)
+	}
+	if cached.Entitlements == nil {
+		t.Fatalf("expected refreshed cache entry to include entitlements")
 	}
 }
