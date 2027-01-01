@@ -14,21 +14,21 @@ import (
 func intPtr(v int) *int { return &v }
 
 var defaultFeatures = []models.Feature{
-	{Key: "max_short_links", Name: "Active short links limit", Description: "Maximum active short links (-1 = unlimited)", ValueType: models.FeatureTypeLimit, Category: "links", IsAvailable: true, SortOrder: 1},
-	{Key: "custom_aliases", Name: "Custom short aliases", Description: "Allow custom /s/your-alias URLs", ValueType: models.FeatureTypeBoolean, Category: "links", IsAvailable: true, SortOrder: 2},
-	{Key: "link_expiration", Name: "Short-link expiration dates", Description: "Allow setting expiry timestamps on short links", ValueType: models.FeatureTypeBoolean, Category: "links", IsAvailable: true, SortOrder: 3},
-	{Key: "all_themes", Name: "All 14 themes (incl. anime)", Description: "Unlock all designer and anime-inspired bio themes", ValueType: models.FeatureTypeBoolean, Category: "themes", IsAvailable: true, SortOrder: 4},
-	{Key: "custom_bg", Name: "Custom backgrounds & GIFs", Description: "Upload custom background images or animated GIFs", ValueType: models.FeatureTypeBoolean, Category: "themes", IsAvailable: true, SortOrder: 5},
-	{Key: "max_analytics_days", Name: "Analytics retention (days)", Description: "Number of days of analytics history accessible", ValueType: models.FeatureTypeLimit, Category: "analytics", IsAvailable: true, SortOrder: 6},
-	{Key: "full_breakdowns", Name: "9-dimension breakdowns", Description: "Unlock full UTM, city, device, OS, browser, referrer", ValueType: models.FeatureTypeBoolean, Category: "analytics", IsAvailable: true, SortOrder: 7},
-	{Key: "bot_filter", Name: "Bot filter toggle", Description: "Filter known bots from analytics reports", ValueType: models.FeatureTypeBoolean, Category: "analytics", IsAvailable: true, SortOrder: 8},
-	{Key: "hide_branding", Name: "Hide BioLynq footer badge", Description: "Remove the Join BioLynq badge from public bio pages", ValueType: models.FeatureTypeBoolean, Category: "branding", IsAvailable: true, SortOrder: 9},
-	{Key: "link_scheduling", Name: "Link scheduling", Description: "Schedule bio links with starts_at and ends_at", ValueType: models.FeatureTypeBoolean, Category: "links", IsAvailable: false, SortOrder: 10},
-	{Key: "max_bio_forms", Name: "Custom Bio Forms limit", Description: "Number of email/contact forms (-1 = unlimited)", ValueType: models.FeatureTypeLimit, Category: "forms", IsAvailable: false, SortOrder: 11},
-	{Key: "password_links", Name: "Password-protected short links", Description: "Protect /s/ links with an Argon2id passcode", ValueType: models.FeatureTypeBoolean, Category: "links", IsAvailable: false, SortOrder: 12},
-	{Key: "smart_routing", Name: "Smart device & geo routing", Description: "Route visitors by device OS or country", ValueType: models.FeatureTypeBoolean, Category: "links", IsAvailable: false, SortOrder: 13},
-	{Key: "csv_export", Name: "Analytics CSV export", Description: "Export analytics data as CSV downloads", ValueType: models.FeatureTypeBoolean, Category: "analytics", IsAvailable: false, SortOrder: 14},
-	{Key: "custom_domain", Name: "Custom domain", Description: "Connect a branded domain (links.yourbrand.com)", ValueType: models.FeatureTypeBoolean, Category: "branding", IsAvailable: false, SortOrder: 15},
+	{Key: "max_short_links", Name: "Active short links limit", Description: "Maximum active short links (-1 = unlimited)", ValueType: models.FeatureTypeLimit, Category: "links", IsAvailable: true},
+	{Key: "custom_aliases", Name: "Custom short aliases", Description: "Allow custom /s/your-alias URLs", ValueType: models.FeatureTypeBoolean, Category: "links", IsAvailable: true},
+	{Key: "link_expiration", Name: "Short-link expiration dates", Description: "Allow setting expiry timestamps on short links", ValueType: models.FeatureTypeBoolean, Category: "links", IsAvailable: true},
+	{Key: "all_themes", Name: "All 14 themes (incl. anime)", Description: "Unlock all designer and anime-inspired bio themes", ValueType: models.FeatureTypeBoolean, Category: "themes", IsAvailable: true},
+	{Key: "custom_bg", Name: "Custom backgrounds & GIFs", Description: "Upload custom background images or animated GIFs", ValueType: models.FeatureTypeBoolean, Category: "themes", IsAvailable: true},
+	{Key: "max_analytics_days", Name: "Analytics retention (days)", Description: "Number of days of analytics history accessible", ValueType: models.FeatureTypeLimit, Category: "analytics", IsAvailable: true},
+	{Key: "full_breakdowns", Name: "9-dimension breakdowns", Description: "Unlock full UTM, city, device, OS, browser, referrer", ValueType: models.FeatureTypeBoolean, Category: "analytics", IsAvailable: true},
+	{Key: "bot_filter", Name: "Bot filter toggle", Description: "Filter known bots from analytics reports", ValueType: models.FeatureTypeBoolean, Category: "analytics", IsAvailable: true},
+	{Key: "hide_branding", Name: "Hide BioLynq footer badge", Description: "Remove the Join BioLynq badge from public bio pages", ValueType: models.FeatureTypeBoolean, Category: "branding", IsAvailable: true},
+	{Key: "link_scheduling", Name: "Link scheduling", Description: "Schedule bio links with starts_at and ends_at", ValueType: models.FeatureTypeBoolean, Category: "links", IsAvailable: false},
+	{Key: "max_bio_forms", Name: "Custom Bio Forms limit", Description: "Number of email/contact forms (-1 = unlimited)", ValueType: models.FeatureTypeLimit, Category: "forms", IsAvailable: false},
+	{Key: "password_links", Name: "Password-protected short links", Description: "Protect /s/ links with an Argon2id passcode", ValueType: models.FeatureTypeBoolean, Category: "links", IsAvailable: false},
+	{Key: "smart_routing", Name: "Smart device & geo routing", Description: "Route visitors by device OS or country", ValueType: models.FeatureTypeBoolean, Category: "links", IsAvailable: false},
+	{Key: "csv_export", Name: "Analytics CSV export", Description: "Export analytics data as CSV downloads", ValueType: models.FeatureTypeBoolean, Category: "analytics", IsAvailable: false},
+	{Key: "custom_domain", Name: "Custom domain", Description: "Connect a branded domain (links.yourbrand.com)", ValueType: models.FeatureTypeBoolean, Category: "branding", IsAvailable: false},
 }
 
 type seedPlanDef struct {
@@ -49,7 +49,6 @@ var defaultPlans = []seedPlanDef{
 			IsPublic:    true,
 			IsDefault:   true,
 			IsActive:    true,
-			SortOrder:   1,
 		},
 		features: []struct {
 			key   string
@@ -65,14 +64,11 @@ var defaultPlans = []seedPlanDef{
 			Name:            "Basic",
 			Description:     "Unlock all 14 themes, custom aliases, and deeper analytics.",
 			Badge:           "Most popular",
-			PriceMonthlyUSD: 400,
-			PriceAnnualUSD:  300,
 			PriceMonthlyINR: 199,
 			PriceAnnualINR:  149,
 			IsPublic:        true,
 			IsDefault:       false,
 			IsActive:        true,
-			SortOrder:       2,
 		},
 		features: []struct {
 			key   string
@@ -96,14 +92,11 @@ var defaultPlans = []seedPlanDef{
 			Name:            "Pro",
 			Description:     "Remove BioLynq branding and scale without limits.",
 			Badge:           "Full power",
-			PriceMonthlyUSD: 900,
-			PriceAnnualUSD:  700,
 			PriceMonthlyINR: 399,
 			PriceAnnualINR:  299,
 			IsPublic:        true,
 			IsDefault:       false,
 			IsActive:        true,
-			SortOrder:       3,
 		},
 		features: []struct {
 			key   string

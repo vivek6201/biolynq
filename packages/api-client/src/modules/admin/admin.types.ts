@@ -136,7 +136,6 @@ export interface FeatureCatalogItem {
   value_type: FeatureValueType;
   category: string;
   is_available: boolean;
-  sort_order: number;
   created_at: string;
   updated_at: string;
 }
@@ -155,14 +154,11 @@ export interface PlanRecord {
   name: string;
   description: string;
   badge: string;
-  price_monthly_usd: number; // cents
-  price_annual_usd: number; // cents
   price_monthly_inr: number; // rupees
   price_annual_inr: number; // rupees
   is_public: boolean;
   is_default: boolean;
   is_active: boolean;
-  sort_order: number;
   features: PlanFeatureRecord[];
   created_at: string;
   updated_at: string;
@@ -179,13 +175,10 @@ export interface CreatePlanInput {
   name: string;
   description?: string;
   badge?: string;
-  price_monthly_usd: number;
-  price_annual_usd: number;
   price_monthly_inr: number;
   price_annual_inr: number;
   is_public: boolean;
   is_active: boolean;
-  sort_order: number;
   features: PlanFeatureInput[];
 }
 
@@ -193,13 +186,10 @@ export interface UpdatePlanInput {
   name?: string;
   description?: string;
   badge?: string;
-  price_monthly_usd?: number;
-  price_annual_usd?: number;
   price_monthly_inr?: number;
   price_annual_inr?: number;
   is_public?: boolean;
   is_active?: boolean;
-  sort_order?: number;
   features?: PlanFeatureInput[];
 }
 

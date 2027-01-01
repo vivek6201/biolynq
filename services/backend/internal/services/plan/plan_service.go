@@ -74,13 +74,10 @@ type CreatePlanInput struct {
 	Name            string             `json:"name" validate:"required,min=2,max=120"`
 	Description     string             `json:"description" validate:"omitempty,max=500"`
 	Badge           string             `json:"badge" validate:"omitempty,max=40"`
-	PriceMonthlyUSD int                `json:"price_monthly_usd" validate:"min=0"`
-	PriceAnnualUSD  int                `json:"price_annual_usd" validate:"min=0"`
 	PriceMonthlyINR int                `json:"price_monthly_inr" validate:"min=0"`
 	PriceAnnualINR  int                `json:"price_annual_inr" validate:"min=0"`
 	IsPublic        bool               `json:"is_public"`
 	IsActive        bool               `json:"is_active"`
-	SortOrder       int                `json:"sort_order"`
 	Features        []PlanFeatureInput `json:"features" validate:"dive"`
 }
 
@@ -89,13 +86,10 @@ type UpdatePlanInput struct {
 	Name            *string             `json:"name" validate:"omitempty,min=2,max=120"`
 	Description     *string             `json:"description" validate:"omitempty,max=500"`
 	Badge           *string             `json:"badge" validate:"omitempty,max=40"`
-	PriceMonthlyUSD *int                `json:"price_monthly_usd" validate:"omitempty,min=0"`
-	PriceAnnualUSD  *int                `json:"price_annual_usd" validate:"omitempty,min=0"`
 	PriceMonthlyINR *int                `json:"price_monthly_inr" validate:"omitempty,min=0"`
 	PriceAnnualINR  *int                `json:"price_annual_inr" validate:"omitempty,min=0"`
 	IsPublic        *bool               `json:"is_public"`
 	IsActive        *bool               `json:"is_active"`
-	SortOrder       *int                `json:"sort_order"`
 	Features        *[]PlanFeatureInput `json:"features"`
 }
 
@@ -223,14 +217,11 @@ func (s *Service) CreatePlan(ctx context.Context, in CreatePlanInput) (*models.P
 		Name:            in.Name,
 		Description:     in.Description,
 		Badge:           in.Badge,
-		PriceMonthlyUSD: in.PriceMonthlyUSD,
-		PriceAnnualUSD:  in.PriceAnnualUSD,
 		PriceMonthlyINR: in.PriceMonthlyINR,
 		PriceAnnualINR:  in.PriceAnnualINR,
 		IsPublic:        in.IsPublic,
 		IsDefault:       false,
 		IsActive:        in.IsActive,
-		SortOrder:       in.SortOrder,
 	}
 	if err := s.repo.CreatePlan(ctx, p, pf); err != nil {
 		if errors.Is(err, dberr.ErrConflict) {
@@ -265,12 +256,6 @@ func (s *Service) UpdatePlan(ctx context.Context, id uuid.UUID, in UpdatePlanInp
 	if in.Badge != nil {
 		p.Badge = strings.TrimSpace(*in.Badge)
 	}
-	if in.PriceMonthlyUSD != nil {
-		p.PriceMonthlyUSD = *in.PriceMonthlyUSD
-	}
-	if in.PriceAnnualUSD != nil {
-		p.PriceAnnualUSD = *in.PriceAnnualUSD
-	}
 	if in.PriceMonthlyINR != nil {
 		p.PriceMonthlyINR = *in.PriceMonthlyINR
 	}
@@ -282,9 +267,6 @@ func (s *Service) UpdatePlan(ctx context.Context, id uuid.UUID, in UpdatePlanInp
 	}
 	if in.IsActive != nil {
 		p.IsActive = *in.IsActive
-	}
-	if in.SortOrder != nil {
-		p.SortOrder = *in.SortOrder
 	}
 
 	replaceFeatures := false

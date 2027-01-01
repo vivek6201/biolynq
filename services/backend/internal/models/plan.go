@@ -24,7 +24,6 @@ type Feature struct {
 	ValueType   FeatureValueType `gorm:"type:varchar(16);not null;default:'boolean'" json:"value_type"`
 	Category    string           `gorm:"type:varchar(40);not null;default:'general';index" json:"category"`
 	IsAvailable bool             `gorm:"not null;default:true" json:"is_available"`
-	SortOrder   int              `gorm:"not null;default:0" json:"sort_order"`
 	CreatedAt   time.Time        `gorm:"type:timestamptz;not null" json:"created_at"`
 	UpdatedAt   time.Time        `gorm:"type:timestamptz;not null" json:"updated_at"`
 }
@@ -36,14 +35,11 @@ type Plan struct {
 	Name            string         `gorm:"type:varchar(120);not null" json:"name"`
 	Description     string         `gorm:"type:varchar(500);not null;default:''" json:"description"`
 	Badge           string         `gorm:"type:varchar(40);not null;default:''" json:"badge"`
-	PriceMonthlyUSD int            `gorm:"not null;default:0" json:"price_monthly_usd"` // cents
-	PriceAnnualUSD  int            `gorm:"not null;default:0" json:"price_annual_usd"`  // cents per month billed annually
 	PriceMonthlyINR int            `gorm:"not null;default:0" json:"price_monthly_inr"` // INR whole rupees
 	PriceAnnualINR  int            `gorm:"not null;default:0" json:"price_annual_inr"`  // INR per month billed annually
 	IsPublic        bool           `gorm:"not null;default:true;index" json:"is_public"`
 	IsDefault       bool           `gorm:"not null;default:false" json:"is_default"`
 	IsActive        bool           `gorm:"not null;default:true;index" json:"is_active"`
-	SortOrder       int            `gorm:"not null;default:0" json:"sort_order"`
 	Features        []PlanFeature  `gorm:"foreignKey:PlanID;constraint:OnDelete:CASCADE" json:"features,omitempty"`
 	CreatedAt       time.Time      `gorm:"type:timestamptz;not null" json:"created_at"`
 	UpdatedAt       time.Time      `gorm:"type:timestamptz;not null" json:"updated_at"`

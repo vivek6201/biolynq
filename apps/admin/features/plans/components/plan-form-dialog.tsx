@@ -56,7 +56,6 @@ export function PlanFormDialog({
   const [annualINR, setAnnualINR] = React.useState("0")
   const [isPublic, setIsPublic] = React.useState(true)
   const [isActive, setIsActive] = React.useState(true)
-  const [sortOrder, setSortOrder] = React.useState("0")
   const [features, setFeatures] = React.useState<PlanFeatureInput[]>([])
   const [selectedKey, setSelectedKey] = React.useState("")
   const [submitting, setSubmitting] = React.useState(false)
@@ -77,7 +76,6 @@ export function PlanFormDialog({
       setAnnualINR(String(plan.price_annual_inr))
       setIsPublic(plan.is_public)
       setIsActive(plan.is_active)
-      setSortOrder(String(plan.sort_order))
       setFeatures(
         (plan.features ?? []).map((pf) => ({
           feature_key: pf.feature_key,
@@ -94,7 +92,6 @@ export function PlanFormDialog({
       setAnnualINR("0")
       setIsPublic(false)
       setIsActive(true)
-      setSortOrder("10")
       setFeatures([])
     }
     setSelectedKey("")
@@ -155,7 +152,6 @@ export function PlanFormDialog({
           price_annual_inr: toInt(annualINR),
           is_public: isPublic,
           is_active: isActive,
-          sort_order: Number(sortOrder || 0),
           features,
         })
         toast.success(`Updated "${name.trim()}"`)
@@ -165,13 +161,10 @@ export function PlanFormDialog({
           name: name.trim(),
           description: description.trim(),
           badge: badge.trim(),
-          price_monthly_usd: 0,
-          price_annual_usd: 0,
           price_monthly_inr: toInt(monthlyINR),
           price_annual_inr: toInt(annualINR),
           is_public: isPublic,
           is_active: isActive,
-          sort_order: Number(sortOrder || 0),
           features,
         })
         toast.success(`Created plan "${name.trim()}"`)
@@ -238,23 +231,13 @@ export function PlanFormDialog({
             />
           </div>
 
-          <div className="grid gap-3 sm:grid-cols-2">
-            <div className="space-y-1.5">
-              <label className="text-xs font-medium">Badge (optional)</label>
-              <Input
-                value={badge}
-                onChange={(e) => setBadge(e.target.value)}
-                placeholder="Enterprise / Most popular"
-              />
-            </div>
-            <div className="space-y-1.5">
-              <label className="text-xs font-medium">Sort order</label>
-              <Input
-                type="number"
-                value={sortOrder}
-                onChange={(e) => setSortOrder(e.target.value)}
-              />
-            </div>
+          <div className="space-y-1.5">
+            <label className="text-xs font-medium">Badge (optional)</label>
+            <Input
+              value={badge}
+              onChange={(e) => setBadge(e.target.value)}
+              placeholder="Enterprise / Most popular"
+            />
           </div>
 
           {/* Pricing (INR) */}

@@ -169,7 +169,7 @@ func TestPlanServiceDynamicCatalogAndEnterprisePlans(t *testing.T) {
 	entPlan, err := svc.CreatePlan(ctx, plansvc.CreatePlanInput{
 		Slug:            "enterprise-acme",
 		Name:            "Acme Enterprise",
-		PriceMonthlyUSD: 9900,
+		PriceMonthlyINR: 7999,
 		IsPublic:        false,
 		IsActive:        true,
 		Features: []plansvc.PlanFeatureInput{

@@ -39,7 +39,7 @@ func NewRepository(db *gorm.DB) Repository {
 func (r *gormRepo) ListFeatures(ctx context.Context) ([]models.Feature, error) {
 	var items []models.Feature
 	err := r.db.WithContext(ctx).
-		Order("sort_order ASC, key ASC").
+		Order("is_available DESC, category ASC, name ASC").
 		Find(&items).Error
 	return items, err
 }
@@ -69,7 +69,7 @@ func (r *gormRepo) FeaturesExist(ctx context.Context, keys []string) (bool, erro
 func (r *gormRepo) ListPlans(ctx context.Context, includePrivate, includeInactive bool) ([]models.Plan, error) {
 	q := r.db.WithContext(ctx).
 		Preload("Features.Feature").
-		Order("sort_order ASC, created_at ASC")
+		Order("price_monthly_inr ASC, created_at ASC")
 	if !includePrivate {
 		q = q.Where("is_public = ?", true)
 	}
@@ -136,13 +136,10 @@ func (r *gormRepo) UpdatePlan(ctx context.Context, p *models.Plan, replaceFeatur
 				"name":              p.Name,
 				"description":       p.Description,
 				"badge":             p.Badge,
-				"price_monthly_usd": p.PriceMonthlyUSD,
-				"price_annual_usd":  p.PriceAnnualUSD,
 				"price_monthly_inr": p.PriceMonthlyINR,
 				"price_annual_inr":  p.PriceAnnualINR,
 				"is_public":         p.IsPublic,
 				"is_active":         p.IsActive,
-				"sort_order":        p.SortOrder,
 			}).Error; err != nil {
 			return dberr.MapPGError(err)
 		}
