@@ -7,6 +7,7 @@ import type { UserPrincipal } from "@workspace/api-client"
 import { ConfirmDialog } from "@workspace/ui/components/confirm-dialog"
 import {
   BarChart3,
+  CreditCard,
   ExternalLink,
   LayoutDashboard,
   Link2,
@@ -33,6 +34,7 @@ const NAV_ITEMS = [
   { href: "/dashboard/short-links", label: "Short Links", icon: Scissors },
   { href: "/dashboard/profile", label: "Appearance", icon: Palette },
   { href: "/dashboard/analytics", label: "Analytics", icon: BarChart3 },
+  { href: "/dashboard/billing", label: "Plan & Billing", icon: CreditCard },
   { href: "/dashboard/settings", label: "Settings", icon: Settings },
 ]
 
@@ -121,7 +123,7 @@ export function DashboardShell({
 
         <div className="space-y-3 border-t border-border/70 pt-4">
           <Link
-            href="/pricing"
+            href="/dashboard/billing"
             className="flex items-center justify-between rounded-xl border border-border/70 bg-muted/40 px-3 py-2 text-xs transition hover:bg-accent"
           >
             <span className="flex items-center gap-2">
@@ -257,7 +259,7 @@ export function DashboardShell({
 
                 <div className="space-y-3 border-t border-border/70 pt-4">
                   <Link
-                    href="/pricing"
+                    href="/dashboard/billing"
                     onClick={() => setMobileNavOpen(false)}
                     className="flex items-center justify-between rounded-xl border border-border/70 bg-muted/40 px-3 py-2 text-xs transition hover:bg-accent"
                   >
