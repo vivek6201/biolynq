@@ -48,6 +48,10 @@ func (s *stubUserRepo) SoftDeleteAccount(_ context.Context, userID uuid.UUID, _ 
 	return res, nil
 }
 
+func (s *stubUserRepo) SuspendUnverifiedBefore(_ context.Context, _, _ time.Time) (*authrepo.SuspendedUnverifiedResult, error) {
+	return &authrepo.SuspendedUnverifiedResult{}, nil
+}
+
 func (s *stubUserRepo) CreateWithProfile(_ context.Context, u *models.User, p *models.Profile) error {
 	u.ID = uuid.New()
 	p.ID = uuid.New()
