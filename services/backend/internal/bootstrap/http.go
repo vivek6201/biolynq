@@ -28,7 +28,7 @@ func newRouter(
 		AdminConsole:  handler.NewAdminConsoleHandler(svcs.AdminConsole),
 		Profile:       handler.NewProfileHandler(svcs.Profile).WithTracker(svcs.Redirect),
 		Plan:          handler.NewPlanHandler(svcs.Plan).WithAuditPublisher(svcs.AuditPub),
-		Billing:       handler.NewBillingHandler(svcs.Billing),
+		Billing:       handler.NewBillingHandler(svcs.Billing).WithAuditPublisher(svcs.AuditPub),
 		Link:          handler.NewLinkHandler(svcs.Link, svcs.Shortener),
 		Redirect:      handler.NewRedirectHandler(svcs.Redirect),
 		Analytics:     handler.NewAnalyticsHandler(svcs.Analytics),
