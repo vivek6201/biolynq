@@ -28,6 +28,7 @@ export function UsersTable({
       <TableHeader>
         <TableRow className="hover:bg-transparent">
           <TableHead>Creator</TableHead>
+          <TableHead>Plan</TableHead>
           <TableHead>Status</TableHead>
           <TableHead className="text-right">Bio Links</TableHead>
           <TableHead className="text-right">Short Links</TableHead>
@@ -57,6 +58,16 @@ export function UsersTable({
                 <div className="text-[11px] text-muted-foreground">
                   {user.email}
                 </div>
+              </TableCell>
+              <TableCell>
+                <Badge
+                  variant={
+                    (user.plan || "free") === "free" ? "muted" : "default"
+                  }
+                  className="font-mono text-[10px] uppercase"
+                >
+                  {user.plan || "free"}
+                </Badge>
               </TableCell>
               <TableCell>
                 <Badge variant={isSuspended ? "destructive" : "success"}>

@@ -4,6 +4,7 @@ import * as React from "react"
 import useSWR from "swr"
 import { ApiError, type PlanRecord } from "@workspace/api-client"
 import { Button } from "@workspace/ui/components/button"
+import { ConfirmDialog } from "@workspace/ui/components/confirm-dialog"
 import { Check, Lock, Pencil, Plus, Trash2 } from "lucide-react"
 import { toast } from "sonner"
 
@@ -23,6 +24,9 @@ export function PlansClient({ canManage }: { canManage: boolean }) {
 
   const [dialogOpen, setDialogOpen] = React.useState(false)
   const [editing, setEditing] = React.useState<PlanRecord | null>(null)
+  const [pendingDelete, setPendingDelete] = React.useState<PlanRecord | null>(
+    null,
+  )
   const [deletingId, setDeletingId] = React.useState<string | null>(null)
 
   function openCreate() {
@@ -35,12 +39,14 @@ export function PlansClient({ canManage }: { canManage: boolean }) {
     setDialogOpen(true)
   }
 
-  async function handleDelete(plan: PlanRecord) {
-    if (!window.confirm(`Delete plan "${plan.name}" (${plan.slug})?`)) return
-    setDeletingId(plan.id)
+  async function confirmDelete() {
+    if (!pendingDelete) return
+    const target = pendingDelete
+    setDeletingId(target.id)
     try {
-      await api.admin.deletePlan(plan.id)
-      toast.success(`Deleted "${plan.name}"`)
+      await api.admin.deletePlan(target.id)
+      toast.success(`Deleted "${target.name}"`)
+      setPendingDelete(null)
       await mutatePlans()
     } catch (err) {
       toast.error(
@@ -132,7 +138,7 @@ export function PlansClient({ canManage }: { canManage: boolean }) {
                         size="icon-sm"
                         variant="ghost"
                         disabled={deletingId === plan.id}
-                        onClick={() => handleDelete(plan)}
+                        onClick={() => setPendingDelete(plan)}
                         title="Delete plan"
                         className="text-muted-foreground hover:text-destructive"
                       >
@@ -202,6 +208,23 @@ export function PlansClient({ canManage }: { canManage: boolean }) {
         catalog={catalog ?? []}
         onOpenChange={setDialogOpen}
         onSaved={() => void mutatePlans()}
+      />
+
+      <ConfirmDialog
+        open={Boolean(pendingDelete)}
+        onOpenChange={(open) => {
+          if (!open && !deletingId) setPendingDelete(null)
+        }}
+        title={pendingDelete ? `Delete "${pendingDelete.name}"?` : "Delete plan?"}
+        description={
+          pendingDelete
+            ? `Soft-delete the "${pendingDelete.slug}" plan. Plans marked default or assigned to users cannot be deleted.`
+            : ""
+        }
+        confirmLabel="Delete plan"
+        variant="destructive"
+        loading={Boolean(deletingId)}
+        onConfirm={() => void confirmDelete()}
       />
     </div>
   )
