@@ -2,6 +2,7 @@ package handler
 
 import (
 	"errors"
+	"log/slog"
 
 	"github.com/gofiber/fiber/v2"
 	"github.com/google/uuid"
@@ -25,6 +26,7 @@ func NewPlanHandler(plans *plansvc.Service) *PlanHandler {
 func (h *PlanHandler) ListPublicPlans(c *fiber.Ctx) error {
 	plans, err := h.plans.ListPublicPlans(c.UserContext())
 	if err != nil {
+		slog.Error("failed to load public plans", "error", err)
 		return utils.FailMessage(c, fiber.StatusInternalServerError, "PLANS_LOAD_FAILED", "failed to load plans")
 	}
 	return utils.OK(c, plans)
@@ -34,6 +36,7 @@ func (h *PlanHandler) ListPublicPlans(c *fiber.Ctx) error {
 func (h *PlanHandler) ListFeatures(c *fiber.Ctx) error {
 	features, err := h.plans.ListFeatures(c.UserContext())
 	if err != nil {
+		slog.Error("failed to load features catalog", "error", err)
 		return utils.FailMessage(c, fiber.StatusInternalServerError, "FEATURES_LOAD_FAILED", "failed to load features")
 	}
 	return utils.OK(c, features)
@@ -43,6 +46,7 @@ func (h *PlanHandler) ListFeatures(c *fiber.Ctx) error {
 func (h *PlanHandler) ListAllPlans(c *fiber.Ctx) error {
 	plans, err := h.plans.ListAllPlans(c.UserContext())
 	if err != nil {
+		slog.Error("failed to load admin plans", "error", err)
 		return utils.FailMessage(c, fiber.StatusInternalServerError, "PLANS_LOAD_FAILED", "failed to load plans")
 	}
 	return utils.OK(c, plans)
@@ -59,6 +63,7 @@ func (h *PlanHandler) CreatePlan(c *fiber.Ctx) error {
 		if errors.Is(err, shared.ErrInvalidInput) {
 			return utils.FailMessage(c, fiber.StatusBadRequest, "INVALID_INPUT", err.Error())
 		}
+		slog.Error("failed to create plan", "slug", req.Slug, "error", err)
 		return utils.FailMessage(c, fiber.StatusInternalServerError, "PLAN_CREATE_FAILED", "failed to create plan")
 	}
 	return utils.Created(c, p)
@@ -82,6 +87,7 @@ func (h *PlanHandler) UpdatePlan(c *fiber.Ctx) error {
 		if errors.Is(err, shared.ErrInvalidInput) {
 			return utils.FailMessage(c, fiber.StatusBadRequest, "INVALID_INPUT", err.Error())
 		}
+		slog.Error("failed to update plan", "plan_id", id, "error", err)
 		return utils.FailMessage(c, fiber.StatusInternalServerError, "PLAN_UPDATE_FAILED", "failed to update plan")
 	}
 	return utils.OK(c, p)
@@ -100,6 +106,7 @@ func (h *PlanHandler) DeletePlan(c *fiber.Ctx) error {
 		if errors.Is(err, plansvc.ErrPlanInUse) {
 			return utils.FailMessage(c, fiber.StatusConflict, "PLAN_IN_USE", err.Error())
 		}
+		slog.Error("failed to delete plan", "plan_id", id, "error", err)
 		return utils.FailMessage(c, fiber.StatusInternalServerError, "PLAN_DELETE_FAILED", "failed to delete plan")
 	}
 	return utils.OK(c, fiber.Map{"deleted": true})
@@ -123,6 +130,7 @@ func (h *PlanHandler) AssignUserPlan(c *fiber.Ctx) error {
 		if errors.Is(err, shared.ErrInvalidInput) {
 			return utils.FailMessage(c, fiber.StatusBadRequest, "INVALID_INPUT", err.Error())
 		}
+		slog.Error("failed to assign user plan", "user_id", userID, "plan_slug", req.PlanSlug, "error", err)
 		return utils.FailMessage(c, fiber.StatusInternalServerError, "ASSIGN_PLAN_FAILED", "failed to assign plan")
 	}
 	return utils.OK(c, fiber.Map{
