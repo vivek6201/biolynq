@@ -6,7 +6,7 @@
   <h1>BioLynq</h1>
 
   <p>
-    A high-throughput <strong>Link-in-Bio, URL Shortener, Telemetry, and Analytics</strong> platform with an S3-compatible upload pipeline (<strong>RustFS</strong> locally, <strong>Cloudflare R2</strong> in production), a modular TypeScript SDK, a Next.js 16 creator studio &amp; public bio app, and an isolated <strong>Admin Portal</strong> (planned UI).
+    A high-throughput <strong>Link-in-Bio, URL Shortener, Telemetry, and Analytics</strong> platform with an S3-compatible upload pipeline (<strong>RustFS</strong> locally, <strong>Cloudflare R2</strong> in production), a modular TypeScript SDK, a Next.js 16 creator studio &amp; public bio app, and an isolated <strong>Admin Portal</strong> (<code>apps/admin</code>).
   </p>
 
   <p>
@@ -21,26 +21,34 @@
 ### Creator Studio & Public Bio App (`apps/web`)
 - **Public Bio Pages (`/<username>`):** 14 categorized themes (including anime-inspired designs like One Piece, Doraemon, Demon Slayer, and Sakura), SVG backdrop art, optional custom background images, pinned link badges below `@username`, link thumbnails, animated Join BioLynq CTA footer, and React `cache()`-deduplicated SSR metadata.
 - **Share Modal & QR Code:** Lazy-loaded share dialog with copy link, downloadable PNG QR code (`qrcode.react`), Web Share API, and 9 social share options.
-- **Landing & Auth Experience:** Animated landing page with theme carousel, live stats & Product Hunt badge, split-screen login/register pages with Google OAuth & Email OTP, required Terms/Privacy acceptance (persisted in Postgres), clear toast + banner error messages (including OAuth error mapping for suspended/deleted accounts), server-side session guards (`getServerSession()`), and Concept B Swiss Minimal brand logo/favicons.
+- **Landing, Pricing & Auth Experience:** Animated landing page with theme carousel, live stats & Product Hunt badge, reusable `SiteNavbar`, live INR-only **`/pricing`** page (crossed-out monthly pricing with annual discount badges and current-plan state), split-screen login/register pages with Google OAuth & Email OTP, required Terms/Privacy acceptance (persisted in Postgres), clear toast + banner error messages (including suspension reason and OAuth error mapping for suspended/deleted accounts), server-side session guards (`getServerSession()`), and Concept B Swiss Minimal brand logo/favicons.
 - **Trust Center (`/privacy`, `/terms`, `/abuse`):** Privacy & Cookie Notice, Terms of Service, and Acceptable Use / Abuse Reporting Policy linked from the landing footer, signup forms, public bio footer, and sitemap.
 - **Full Creator Dashboard (`/dashboard`):**
+  - **Responsive Shell:** Collapsible mobile/tablet sidebar drawer (`< lg`), bottom-drawer `Dialog` rendering on small/medium screens, and dynamic `UpgradeDialog` prompts for gated perks.
+  - **Overview (`/dashboard`) & Analytics (`/dashboard/analytics`):** Basic `7d` analytics for Free users, **Overview** and **Profile Page** tabs with plan-gated 7d/30d/90d ranges, bot filter toggle, lazy-loaded Recharts trend chart, and 6-dimension breakdowns (plus `/dashboard/links/[id]` and `/dashboard/short-links/[id]`).
   - **Bio Links (`/dashboard/links`):** Create (with optional inline **Shorten** toggle + live alias availability check), inline **Edit modal** (title, URL, thumbnail, pin), pin/unpin, reorder, toggle active, delete, and per-link analytics.
   - **Short Links (`/dashboard/short-links`):** Create with Base62/custom alias check, inline **Edit modal** (destination URL, optional expiration, active toggle), linked bio-link badge, copy short URL, and detailed analytics.
-  - **Profile & Appearance (`/dashboard/profile`):** Two-tab editor with clean Identity, Visibility, Theme, and Custom Background cards, live side-by-side preview, and real-time username availability polling.
-  - **Analytics (`/dashboard/analytics`):** **Overview** and **Profile Page** tabs with 7d/30d/90d ranges, bot filter toggle, lazy-loaded Recharts trend chart, and 6-dimension breakdowns (plus `/dashboard/links/[id]` and `/dashboard/short-links/[id]`).
+  - **Profile & Appearance (`/dashboard/profile`):** Two-tab editor with clean Identity, Visibility, Theme, and Custom Background cards, live side-by-side preview, and real-time username availability polling (paid themes, custom backgrounds, and branding removal gated by plan).
+  - **Plan & Billing (`/dashboard/billing`):** Current plan card with expiry status (`No expiry` for Free, `Lifetime access`, or remaining days countdown), active perks checklist, and available INR upgrades.
   - **Settings (`/dashboard/settings`):** Active device session viewer with per-device revoke & **Sign out all devices**, Change Password form (auto-revoking other devices), and **Danger Zone Soft Delete Account** (shadcn `Dialog` requiring typed `DELETE` + required reason, irreversible warning, recorded in `account_deletion_events`, revokes all sessions, purges caches, and sends an async confirmation email).
 - **SEO, Social Cards & Performance:** Site-wide and dynamic **theme-aware per-user `1200×630` Open Graph / Twitter cards** (`next/og`), dynamic `/sitemap.xml` and `/robots.txt`, per-page metadata, `next/dynamic` lazy loading for modals/charts/hidden tabs, active-tab-gated SWR analytics queries, native `loading="lazy"` images, customized shadcn/ui v4 (`@base-ui/react`) components, light/dark mode, and `motion` (`motion/react`) animations.
 
+### Admin Portal (`apps/admin`)
+- **Isolated Admin Auth & Console:** Separate Next.js app for platform operations.
+- **Users Management (`/users`):** Search/filter users, view plan badges, suspend/reactivate with generic `status_reason` (immediately takes bio pages and short links offline and surfaces reason on login), and assign plans with **1m / 6m / 1y / Lifetime / Custom `DatePicker`** presets (`free` clears expiry automatically).
+- **Plans & Features (`/plans`):** Tabbed **Plans | Features** catalog UI with full plan CRUD (`ConfirmDialog` safety prompts, INR pricing, public/private/active flags) and feature create/edit dialog.
+
 ### TypeScript API SDK (`packages/api-client`)
 - Framework-agnostic, `fetch`-based, fully typed SDK reusable across Next.js and React Native.
-- Modular structure (`auth`, `profile`, `links`, `shortener`, `analytics`, `uploads`) with shared Zod form schemas and standardized `snake_case` response types.
+- Modular structure (`auth`, `profile`, `links`, `shortener`, `analytics`, `uploads`, `plans`) with shared Zod form schemas and standardized `snake_case` response types.
 
 ### Backend API & Telemetry Worker (`services/backend`)
 - **High-Speed Redirect Engine (`/s/:code`, `/l/:linkId`):** `302 Found` redirects with `Cache-Control: no-store`, cache-aside + negative caching, and a bounded 4-worker click telemetry pool (`8192` queue, `100`-event batch pipelining / `100ms` flush).
 - **Async Telemetry Worker (`cmd/worker`):** Consumes `bl:v1:stream:clicks` via Redis Streams with `ReadPending` + `XAUTOCLAIM` crash recovery, user-agent/device/bot enrichment, UTF-8 safe truncation, daily rotating HMAC-SHA256 IP hashing (raw IPs are never stored), atomic HyperLogLog unique visitor tracking (`48h` TTL), and transactional writes to PostgreSQL (`click_events`, `daily_link_stats`, `daily_app_stats`). ACKs only after DB commit.
 - **S3 / R2 Presigned Uploads (`POST /v1/uploads/presign`):** Direct client-to-object-store PUT uploads for avatars, link thumbnails, and bio backgrounds with MIME/size validation and SSRF-safe asset URL validation (`shared.ValidateAssetURL`).
 - **In-Depth Analytics APIs:** Pre-aggregated KPI totals & daily timeseries from `daily_*` tables, plus 9-dimension breakdowns (`referrer`, `device`, `os`, `browser`, `country`, `city`, `utm_source`, `utm_medium`, `utm_campaign`) from `click_events` via bounded `errgroup` concurrency (`SetLimit(3)`), strict query validation, bot filtering, and short-TTL caching. Shortened bio links automatically resolve their attached `short_link_id` in detailed analytics without double-counting overview totals.
-- **Isolated Auth & Admin Backend:** Separate `users`/`sessions` and `admins`/`admin_sessions` tables (`admin` / `super_admin` roles), Argon2id password hashing (concurrency-capped), transactional session revocation, and immutable `admin_audit_logs`.
+- **Dynamic Plans & Entitlements Engine:** DB-driven INR-only `plans`, `features`, and `plan_features` catalog (`free` default with no expiry, `basic`, `pro`, plus custom private plans). Enforced on the backend with atomic PostgreSQL advisory-lock short-link quotas (`pg_advisory_xact_lock`), hard `403 PLAN_UPGRADE_REQUIRED` analytics limits, runtime visual perk masking on public bio pages for expired/downgraded users, and automatic fallback to `free` if an assigned plan becomes inactive. Cached sessions missing `entitlements` self-heal automatically from Postgres without poisoning Redis on transient resolver errors.
+- **Isolated Auth, Admin Backend & Maintenance Worker:** Separate `users`/`sessions` and `admins`/`admin_sessions` tables (`admin` / `super_admin` roles), Argon2id password hashing (concurrency-capped), transactional session revocation, generic `status_reason` moderation (offline bio pages & links + instant Redis purge on suspend), immutable `admin_audit_logs`, modular `internal/bootstrap` wiring, and a generic maintenance worker in `cmd/worker` (currently running the 12h unverified account auto-disable task on startup and every 15m).
 
 ---
 
@@ -58,12 +66,13 @@
 
 ---
 
-## Database Schema (13 Migrated Tables via GORM + Atlas)
-- `users` (`terms_accepted_at`, `terms_version`), `profiles`, `sessions`, `oauth_accounts`, `account_deletion_events`
+## Database Schema (16 Migrated Tables via GORM + Atlas)
+- `users` (`terms_accepted_at`, `terms_version`, `plan`, `plan_expires_at`, `status_reason`), `profiles`, `sessions`, `oauth_accounts`, `account_deletion_events`
+- `features`, `plans`, `plan_features` (INR-only catalog seeded idempotently via Atlas migration)
 - `admins` (`must_change_password`), `admin_sessions`, `admin_audit_logs`
 - `bio_links` (`is_pinned`, `thumbnail_url`, optional `short_link_id`), `short_links`
 - `click_events` (composite indexes on target/time, owner/time, occurred_at), `daily_link_stats`, `daily_app_stats`
-- Soft deletes (`deleted_at`) enabled on `users`, `profiles`, `admins`, `bio_links`, and `short_links`.
+- Soft deletes (`deleted_at`) enabled on `users`, `profiles`, `admins`, `plans`, `bio_links`, and `short_links`.
 
 ---
 
@@ -145,10 +154,12 @@ make db-validate                    # Validate migration checksums & SQL
 - [x] Creator Frontend (`apps/web`) with shadcn/ui v4, QR share modal, dynamic theme-aware OG/Twitter cards, SEO (`sitemap.xml` / `robots.txt`), and lazy loading
 - [x] Trust Center (`/privacy`, `/terms`, `/abuse`), CI/CD with auto Atlas migrations, isolated prod Redis & guarded seed
 - [x] Backend test suite covering adapters, config, dberr, email, uploads, middleware, admin auth, shortener, telemetry & soft delete (`go test -race`)
-- [ ] Plan & feature-gating foundation (`free` / `pro` / `founder`), billing checkout, and Custom Domains
+- [x] Dynamic INR-only plan & feature-gating foundation (`free` / `basic` / `pro` + custom plans), entitlement enforcement, `/pricing`, and `/dashboard/billing`
+- [x] Admin Dashboard UI (`apps/admin`) with `/users` moderation, plan assignment presets, and `/plans` + Features catalog CRUD
+- [x] Generic maintenance worker (`cmd/worker`) with 12h unverified account auto-disable task
+- [ ] Payment gateway checkout (Razorpay / Cashfree), payment history, and Custom Domains
 - [ ] Custom Bio Forms, Section Headers / Featured Spotlight Card, Link Scheduling & Password-Protected Short Links
 - [ ] Bento Grid layout mode, One-Click Linktree Importer, Mobile Deep-Linking, and `/metrics` endpoint
-- [ ] Admin Dashboard UI (`apps/admin`) protected with Cloudflare Zero Trust
 
 ---
 
