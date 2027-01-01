@@ -491,4 +491,7 @@ func (s *Service) invalidatePlanCache(ctx context.Context, slug string) {
 		s.keys.Build("plan", "public"),
 		s.keys.Build("plan", "ent", strings.ToLower(strings.TrimSpace(slug))),
 	)
+	// Refresh cached user session principals so updated plan features/limits
+	// show up immediately in /v1/auth/me without logging anyone out.
+	_ = s.cache.DeletePrefix(ctx, s.keys.Build("sess", "user")+":")
 }

@@ -410,4 +410,28 @@ func TestAuthServiceRefreshesStaleSessionAndSkipsNilEntitlementsCache(t *testing
 	if cached.Entitlements == nil {
 		t.Fatalf("expected refreshed cache entry to include entitlements")
 	}
+
+	// Simulate a cached paid session whose plan has since expired.
+	expiredAt := time.Now().UTC().Add(-time.Minute)
+	expiredBytes, err := json.Marshal(authsvc.UserPrincipal{
+		UserID:        reg.User.ID,
+		Email:         reg.User.Email,
+		Username:      "staledev",
+		Plan:          "pro",
+		PlanExpiresAt: &expiredAt,
+		Entitlements:  map[string]any{"plan": "pro"},
+		ExpiresAt:     time.Now().UTC().Add(time.Hour),
+	})
+	if err != nil {
+		t.Fatalf("marshal expired-plan principal: %v", err)
+	}
+	store.data[cacheKey] = expiredBytes
+
+	p, err = svc.Authenticate(ctx, reg.RawToken)
+	if err != nil {
+		t.Fatalf("Authenticate after plan expiry: %v", err)
+	}
+	if p.Plan != models.UserPlanFree || p.PlanExpiresAt != nil {
+		t.Fatalf("expected expired cached paid plan downgraded to free with nil expiry, got plan=%q expires_at=%v", p.Plan, p.PlanExpiresAt)
+	}
 }

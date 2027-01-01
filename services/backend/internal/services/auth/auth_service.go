@@ -254,7 +254,8 @@ func (s *AuthService) Authenticate(ctx context.Context, rawToken string) (*UserP
 	now := time.Now().UTC()
 
 	if p, ok := shared.ReadCachedJSON[UserPrincipal](ctx, s.cache, cacheKey); ok && p.ExpiresAt.After(now) {
-		if s.planResolver == nil || p.Entitlements != nil {
+		planExpired := p.PlanExpiresAt != nil && !p.PlanExpiresAt.After(now)
+		if (s.planResolver == nil || p.Entitlements != nil) && !planExpired {
 			return p, nil
 		}
 	}
