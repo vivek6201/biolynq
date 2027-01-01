@@ -91,8 +91,9 @@ type UserPrincipal struct {
 	Email         string    `json:"email"`
 	Username      string    `json:"username"`
 	EmailVerified bool      `json:"email_verified"`
-	Plan          string    `json:"plan"`
-	Entitlements  any       `json:"entitlements,omitempty"`
+	Plan          string     `json:"plan"`
+	PlanExpiresAt *time.Time `json:"plan_expires_at,omitempty"`
+	Entitlements  any        `json:"entitlements,omitempty"`
 	ExpiresAt     time.Time `json:"expires_at"`
 }
 
@@ -281,6 +282,10 @@ func (s *AuthService) Authenticate(ctx context.Context, rawToken string) (*UserP
 			entitlements = resolved
 		}
 	}
+	var planExpiresAt *time.Time
+	if plan != models.UserPlanFree {
+		planExpiresAt = user.PlanExpiresAt
+	}
 	principal := &UserPrincipal{
 		UserID:        user.ID,
 		SessionID:     sess.ID,
@@ -288,6 +293,7 @@ func (s *AuthService) Authenticate(ctx context.Context, rawToken string) (*UserP
 		Username:      username,
 		EmailVerified: user.EmailVerifiedAt != nil,
 		Plan:          plan,
+		PlanExpiresAt: planExpiresAt,
 		Entitlements:  entitlements,
 		ExpiresAt:     sess.ExpiresAt,
 	}
@@ -1018,6 +1024,10 @@ func (s *AuthService) issueSession(ctx context.Context, user *models.User, meta 
 			entitlements = resolved
 		}
 	}
+	var planExpiresAt *time.Time
+	if plan != models.UserPlanFree {
+		planExpiresAt = user.PlanExpiresAt
+	}
 	principal := &UserPrincipal{
 		UserID:        user.ID,
 		SessionID:     sess.ID,
@@ -1025,6 +1035,7 @@ func (s *AuthService) issueSession(ctx context.Context, user *models.User, meta 
 		Username:      username,
 		EmailVerified: user.EmailVerifiedAt != nil,
 		Plan:          plan,
+		PlanExpiresAt: planExpiresAt,
 		Entitlements:  entitlements,
 		ExpiresAt:     expiresAt,
 	}

@@ -33,6 +33,7 @@ export interface UserPrincipal {
   username: string;
   email_verified: boolean;
   plan: UserPlan;
+  plan_expires_at?: string | null;
   entitlements: PlanEntitlements;
   expires_at: string;
 }
