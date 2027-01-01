@@ -24,6 +24,7 @@ type Dependencies struct {
 	AdminConsole  *handler.AdminConsoleHandler
 	Profile       *handler.ProfileHandler
 	Plan          *handler.PlanHandler
+	Billing       *handler.BillingHandler
 	Link          *handler.LinkHandler
 	Redirect      *handler.RedirectHandler
 	Analytics     *handler.AnalyticsHandler
@@ -98,6 +99,7 @@ func New(deps Dependencies) *fiber.App {
 	RegisterAdminRoutes(v1, deps.AdminAuth, deps.AdminConsole, deps.AdminService, authLimiter)
 	RegisterProfileRoutes(v1, deps.Profile, deps.AuthService)
 	RegisterPlanRoutes(v1, deps.Plan, deps.AdminService)
+	RegisterBillingRoutes(v1, deps.Billing, deps.AuthService, authLimiter)
 	RegisterLinkRoutes(v1, deps.Link, deps.AuthService)
 	RegisterAnalyticsRoutes(v1, deps.Analytics, deps.AuthService, deps.AdminService)
 	RegisterUploadRoutes(v1, deps.Upload, deps.AuthService)

@@ -5,6 +5,7 @@ import (
 	"log/slog"
 	"os"
 	"os/signal"
+	"strings"
 	"syscall"
 
 	"golang.org/x/sync/errgroup"
@@ -12,13 +13,17 @@ import (
 	"github.com/vivek6201/biolynq/internal/adapters/cache"
 	"github.com/vivek6201/biolynq/internal/adapters/email"
 	"github.com/vivek6201/biolynq/internal/adapters/geo"
+	"github.com/vivek6201/biolynq/internal/adapters/payment"
 	"github.com/vivek6201/biolynq/internal/adapters/stream"
 	"github.com/vivek6201/biolynq/internal/config"
 	"github.com/vivek6201/biolynq/internal/db"
 	adminrepo "github.com/vivek6201/biolynq/internal/repository/admin"
 	authrepo "github.com/vivek6201/biolynq/internal/repository/auth"
+	paymentrepo "github.com/vivek6201/biolynq/internal/repository/payment"
+	planrepo "github.com/vivek6201/biolynq/internal/repository/plan"
 	telemetryrepo "github.com/vivek6201/biolynq/internal/repository/telemetry"
 	"github.com/vivek6201/biolynq/internal/services/auditworker"
+	billingsvc "github.com/vivek6201/biolynq/internal/services/billing"
 	"github.com/vivek6201/biolynq/internal/services/emailworker"
 	"github.com/vivek6201/biolynq/internal/services/maintenance"
 	telemetrysvc "github.com/vivek6201/biolynq/internal/services/telemetry"
@@ -113,12 +118,34 @@ func main() {
 	emailWorker := emailworker.NewEmailWorker(streamClient, emailMailer, hostname)
 	auditWorker := auditworker.NewAuditWorker(streamClient, adminrepo.NewConsoleRepository(gdb), hostname)
 	asyncEmailSender := email.NewAsyncSender(stream.NewEmailPublisher(streamClient))
+	cacheStore := cache.NewCache(cacheClient)
+	paymentRegistry := payment.NewRegistry()
+	if cfg.RazorpayKeyID != "" && cfg.RazorpayKeySecret != "" {
+		paymentRegistry.Register(payment.NewRazorpayProvider(payment.RazorpayConfig{
+			KeyID:         cfg.RazorpayKeyID,
+			KeySecret:     cfg.RazorpayKeySecret,
+			WebhookSecret: cfg.RazorpayWebhookSecret,
+		}))
+	}
+	if !strings.EqualFold(os.Getenv("ENV"), "production") && (cfg.PaymentProvider == "mock" || cfg.PaymentMockWebhookSecret != "") {
+		paymentRegistry.Register(payment.NewMockProvider(cfg.PaymentMockWebhookSecret))
+	}
+	if cfg.PaymentProvider != "" {
+		_ = paymentRegistry.SetDefault(cfg.PaymentProvider)
+	}
+	billingSvc := billingsvc.NewService(
+		paymentrepo.NewRepository(gdb),
+		planrepo.NewRepository(gdb),
+		paymentRegistry,
+		cacheStore,
+	).WithEmailSender(asyncEmailSender)
 	maintenanceWorker := maintenance.NewWorker(
 		maintenance.DisableUnverifiedAccountsTask(
 			authrepo.NewUserRepository(gdb),
-			cache.NewCache(cacheClient),
+			cacheStore,
 			asyncEmailSender,
 		),
+		maintenance.ReconcilePendingPaymentsTask(billingSvc),
 	)
 
 	eg, gCtx := errgroup.WithContext(ctx)

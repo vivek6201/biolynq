@@ -35,9 +35,14 @@ type Config struct {
 	EmailFrom            string
 	AppURL               string
 	OAuthRedirectBaseURL string
-	GoogleClientID       string
-	GoogleClientSecret   string
-	GeoIPMMDBPath        string
+	GoogleClientID           string
+	GoogleClientSecret       string
+	GeoIPMMDBPath            string
+	PaymentProvider          string
+	RazorpayKeyID            string
+	RazorpayKeySecret        string
+	RazorpayWebhookSecret    string
+	PaymentMockWebhookSecret string
 }
 
 // Load reads configuration from .env (if present) and environment variables.
@@ -72,9 +77,14 @@ func Load() (*Config, error) {
 		EmailFrom:            getEnv("EMAIL_FROM", "BioLynq <no-reply@biolynq.in>"),
 		AppURL:               getEnv("APP_URL", "http://localhost:3000"),
 		OAuthRedirectBaseURL: getEnv("OAUTH_REDIRECT_BASE_URL", "http://localhost:8080"),
-		GoogleClientID:       os.Getenv("GOOGLE_CLIENT_ID"),
-		GoogleClientSecret:   os.Getenv("GOOGLE_CLIENT_SECRET"),
-		GeoIPMMDBPath:        os.Getenv("GEOIP_MMDB_PATH"),
+		GoogleClientID:           os.Getenv("GOOGLE_CLIENT_ID"),
+		GoogleClientSecret:       os.Getenv("GOOGLE_CLIENT_SECRET"),
+		GeoIPMMDBPath:            os.Getenv("GEOIP_MMDB_PATH"),
+		PaymentProvider:          strings.ToLower(strings.TrimSpace(os.Getenv("PAYMENT_PROVIDER"))),
+		RazorpayKeyID:            os.Getenv("RAZORPAY_KEY_ID"),
+		RazorpayKeySecret:        os.Getenv("RAZORPAY_KEY_SECRET"),
+		RazorpayWebhookSecret:    os.Getenv("RAZORPAY_WEBHOOK_SECRET"),
+		PaymentMockWebhookSecret: os.Getenv("PAYMENT_MOCK_WEBHOOK_SECRET"),
 	}
 
 	if cfg.DatabaseURL == "" {

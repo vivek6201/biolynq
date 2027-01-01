@@ -8,11 +8,13 @@ import (
 
 	"github.com/vivek6201/biolynq/internal/adapters/cache"
 	"github.com/vivek6201/biolynq/internal/adapters/email"
+	"github.com/vivek6201/biolynq/internal/adapters/payment"
 	"github.com/vivek6201/biolynq/internal/adapters/stream"
 	"github.com/vivek6201/biolynq/internal/config"
 	adminsvc "github.com/vivek6201/biolynq/internal/services/admin"
 	analyticssvc "github.com/vivek6201/biolynq/internal/services/analytics"
 	authsvc "github.com/vivek6201/biolynq/internal/services/auth"
+	billingsvc "github.com/vivek6201/biolynq/internal/services/billing"
 	linksvc "github.com/vivek6201/biolynq/internal/services/link"
 	plansvc "github.com/vivek6201/biolynq/internal/services/plan"
 	profilesvc "github.com/vivek6201/biolynq/internal/services/profile"
@@ -32,6 +34,7 @@ type Services struct {
 	Link         *linksvc.LinkService
 	Redirect     *redirectsvc.RedirectService
 	Analytics    *analyticssvc.AnalyticsService
+	Billing      *billingsvc.Service
 	AuditPub     stream.AuditPublisher
 }
 
@@ -40,6 +43,7 @@ func newServices(
 	repos *Repositories,
 	cacheStore *cache.Cache,
 	streamAdapter *stream.RedisStream,
+	paymentRegistry *payment.Registry,
 ) *Services {
 	clickPub := stream.NewTelemetryPublisher(streamAdapter)
 	planSvc := plansvc.NewService(repos.Plan, cacheStore)
@@ -74,6 +78,8 @@ func newServices(
 	emailSender := email.NewAsyncSender(stream.NewEmailPublisher(streamAdapter))
 	authSvc.WithEmailSender(emailSender, cfg.AppURL)
 	adminConsoleSvc.WithEmailSender(emailSender)
+	billingSvc := billingsvc.NewService(repos.Payment, repos.Plan, paymentRegistry, cacheStore).
+		WithEmailSender(emailSender)
 	slog.Info("async email publisher enabled", "stream", stream.StreamKey(stream.EmailStreamName))
 
 	return &Services{
@@ -86,6 +92,7 @@ func newServices(
 		Link:         linkSvc,
 		Redirect:     redirectSvc,
 		Analytics:    analyticsSvc,
+		Billing:      billingSvc,
 		AuditPub:     auditPub,
 	}
 }
