@@ -229,12 +229,12 @@ export function LinksManager() {
                             <span className="text-[11px] text-muted-foreground">
                               {canCustomAlias
                                 ? "Leave blank for auto Base62 code"
-                                : "Auto Base62 code on Free"}
+                                : "Auto Base62 code on current plan"}
                             </span>
                           </div>
                           <FormControl>
                             <Input
-                              placeholder={canCustomAlias ? "launch26" : "Basic/Pro"}
+                              placeholder={canCustomAlias ? "launch26" : "Upgrade to unlock"}
                               disabled={!canCustomAlias}
                               {...field}
                             />

@@ -69,18 +69,20 @@ export function useLinkAnalytics(
   targetType: LinkAnalyticsTargetType,
   id: string,
   params?: AnalyticsQueryParams,
+  enabled = true,
 ) {
-  const key = id
-    ? ([
-        "link-analytics",
-        targetType,
-        id,
-        params?.from ?? "",
-        params?.to ?? "",
-        params?.include_bots ? "1" : "0",
-        params?.limit ?? 8,
-      ] as const)
-    : null
+  const key =
+    id && enabled
+      ? ([
+          "link-analytics",
+          targetType,
+          id,
+          params?.from ?? "",
+          params?.to ?? "",
+          params?.include_bots ? "1" : "0",
+          params?.limit ?? 8,
+        ] as const)
+      : null
 
   return useSWR(key, () => api.analytics.linkStats(targetType, id, params), {
     revalidateOnFocus: true,

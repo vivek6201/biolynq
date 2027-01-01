@@ -17,7 +17,8 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@workspace/ui/components/dialog"
-import { Loader2, Save } from "lucide-react"
+import Link from "next/link"
+import { Loader2, Lock, Save } from "lucide-react"
 import { useForm } from "react-hook-form"
 import { toast } from "sonner"
 
@@ -31,6 +32,11 @@ import {
   FormMessage,
 } from "@/components/ui/form"
 import { Input, Switch } from "@/components/ui/primitives"
+import {
+  isPlanUpgradeError,
+  toastUpgradeRequired,
+  useEntitlements,
+} from "@/hooks/use-entitlements"
 
 function toLocalDatetimeInput(iso: string | null): string {
   if (!iso) return ""
@@ -52,6 +58,9 @@ export function EditShortLinkModal({
     input: UpdateShortLinkInput,
   ) => Promise<ShortLink | undefined>
 }) {
+  const { has, loaded: entitlementsLoaded } = useEntitlements()
+  const canExpireLinks = !entitlementsLoaded || has("link_expiration")
+
   const form = useForm<UpdateShortLinkFormValues>({
     resolver: zodResolver(updateShortLinkSchema),
     defaultValues: {
@@ -83,9 +92,13 @@ export function EditShortLinkModal({
       })
       onClose()
     } catch (err) {
-      toast.error(
-        err instanceof ApiError ? err.message : "Could not update short link",
-      )
+      if (isPlanUpgradeError(err)) {
+        toastUpgradeRequired(err.message)
+      } else {
+        toast.error(
+          err instanceof ApiError ? err.message : "Could not update short link",
+        )
+      }
     }
   }
 
@@ -140,12 +153,29 @@ export function EditShortLinkModal({
               name="expires_at"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>Expiration (optional)</FormLabel>
+                  <div className="flex items-center justify-between gap-2">
+                    <FormLabel>Expiration (optional)</FormLabel>
+                    {!canExpireLinks ? (
+                      <Link
+                        href="/pricing"
+                        className="inline-flex items-center gap-0.5 rounded-full bg-amber-500/15 px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wide text-amber-700 hover:bg-amber-500/20 dark:text-amber-300"
+                      >
+                        <Lock className="h-2.5 w-2.5" />
+                        Upgrade
+                      </Link>
+                    ) : null}
+                  </div>
                   <FormControl>
-                    <Input type="datetime-local" {...field} />
+                    <Input
+                      type="datetime-local"
+                      disabled={!canExpireLinks}
+                      {...field}
+                    />
                   </FormControl>
                   <FormDescription>
-                    Leave empty so this short link never expires.
+                    {canExpireLinks
+                      ? "Leave empty so this short link never expires."
+                      : "Upgrade your plan to set expiration dates on short links."}
                   </FormDescription>
                   <FormMessage />
                 </FormItem>

@@ -5,6 +5,7 @@ import Link from "next/link"
 import type { PlanRecord } from "@workspace/api-client"
 import { ArrowRight, Check, Sparkles } from "lucide-react"
 
+import { useAuthStore } from "@/features/auth/store/auth-store"
 import { cn } from "@workspace/ui/lib/utils"
 
 interface PlanCard {
@@ -143,6 +144,16 @@ export function PricingGrid({
   initialPlans?: PlanRecord[] | null
 }) {
   const [annual, setAnnual] = React.useState(true)
+  const currentUser = useAuthStore((s) => s.user)
+  const hydrate = useAuthStore((s) => s.hydrate)
+
+  React.useEffect(() => {
+    if (!currentUser) {
+      void hydrate()
+    }
+  }, [currentUser, hydrate])
+
+  const currentPlanSlug = currentUser?.plan?.toLowerCase() ?? null
 
   const cards = React.useMemo(() => {
     if (initialPlans && initialPlans.length > 0) {
@@ -207,6 +218,9 @@ export function PricingGrid({
       >
         {cards.map((plan) => {
           const inr = annual ? plan.annualINR : plan.monthlyINR
+          const isCurrent = Boolean(
+            currentPlanSlug && currentPlanSlug === plan.id.toLowerCase(),
+          )
 
           return (
             <div
@@ -253,18 +267,24 @@ export function PricingGrid({
                     : "Billed monthly (INR)"}
               </p>
 
-              <Link
-                href={plan.ctaHref}
-                className={cn(
-                  "group mt-6 inline-flex h-11 w-full items-center justify-center gap-2 rounded-full text-sm font-semibold transition",
-                  plan.featured
-                    ? "bg-zinc-950 text-white hover:bg-zinc-800 dark:bg-white dark:text-zinc-950 dark:hover:bg-zinc-200"
-                    : "border border-border bg-background text-foreground hover:bg-accent",
-                )}
-              >
-                <span>{plan.ctaLabel}</span>
-                <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" />
-              </Link>
+              {isCurrent ? (
+                <div className="mt-6 inline-flex h-11 w-full items-center justify-center rounded-full border border-emerald-500/40 bg-emerald-500/10 text-sm font-semibold text-emerald-700 dark:text-emerald-300">
+                  Current plan
+                </div>
+              ) : (
+                <Link
+                  href={plan.ctaHref}
+                  className={cn(
+                    "group mt-6 inline-flex h-11 w-full items-center justify-center gap-2 rounded-full text-sm font-semibold transition",
+                    plan.featured
+                      ? "bg-zinc-950 text-white hover:bg-zinc-800 dark:bg-white dark:text-zinc-950 dark:hover:bg-zinc-200"
+                      : "border border-border bg-background text-foreground hover:bg-accent",
+                  )}
+                >
+                  <span>{plan.ctaLabel}</span>
+                  <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" />
+                </Link>
+              )}
 
               <ul className="mt-7 space-y-3 text-sm">
                 {plan.features.map((feat) => (

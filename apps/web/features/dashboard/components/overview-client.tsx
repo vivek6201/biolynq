@@ -1,5 +1,6 @@
 "use client"
 
+import * as React from "react"
 import dynamic from "next/dynamic"
 import Link from "next/link"
 import {
@@ -16,6 +17,13 @@ import { KpiCard } from "@/features/dashboard/components/kpi-card"
 import { BlurFade, SpotlightCard } from "@/components/motion/primitives"
 import { Badge, Skeleton } from "@/components/ui/primitives"
 import { useBioLinks, useOwnerAnalytics } from "@/hooks/use-biolynq-data"
+import { useEntitlements } from "@/hooks/use-entitlements"
+
+function isoDaysAgo(days: number) {
+  const d = new Date()
+  d.setUTCDate(d.getUTCDate() - (days - 1))
+  return d.toISOString().slice(0, 10)
+}
 
 const ClickTrendChart = dynamic(
   () =>
@@ -29,9 +37,23 @@ const ClickTrendChart = dynamic(
 )
 
 export function OverviewClient() {
-  const { data: overview, isLoading } = useOwnerAnalytics({
-    include_bots: false,
-  })
+  const { has, limit, loaded: entitlementsLoaded } = useEntitlements()
+  const maxDays = entitlementsLoaded ? limit("max_analytics_days") : 30
+  const canFilterBots = !entitlementsLoaded || has("bot_filter")
+  const rangeDays = maxDays > 0 && maxDays < 30 ? maxDays : 30
+
+  const to = React.useMemo(() => new Date().toISOString().slice(0, 10), [])
+  const from = React.useMemo(() => isoDaysAgo(rangeDays), [rangeDays])
+
+  const { data: overview, isLoading: overviewLoading } = useOwnerAnalytics(
+    {
+      from,
+      to,
+      include_bots: !canFilterBots,
+    },
+    entitlementsLoaded,
+  )
+  const isLoading = !entitlementsLoaded || overviewLoading
   const { data: links = [] } = useBioLinks()
 
   return (
@@ -39,7 +61,11 @@ export function OverviewClient() {
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <BlurFade>
           <KpiCard
-            label="Human Clicks (30d)"
+            label={
+              canFilterBots
+                ? `Human Clicks (${rangeDays}d)`
+                : `Total Clicks (${rangeDays}d)`
+            }
             value={overview?.summary.total_clicks ?? 0}
             icon={MousePointerClick}
             loading={isLoading}
@@ -65,7 +91,7 @@ export function OverviewClient() {
         </BlurFade>
         <BlurFade delay={0.12}>
           <KpiCard
-            label="Bot Clicks Filtered"
+            label={canFilterBots ? "Bot Clicks Filtered" : "Bot Clicks"}
             value={overview?.summary.bot_clicks ?? 0}
             icon={Bot}
             loading={isLoading}
@@ -81,7 +107,9 @@ export function OverviewClient() {
               <div>
                 <h2 className="text-sm font-semibold">Click Activity</h2>
                 <p className="text-xs text-muted-foreground">
-                  Daily human clicks across your bio &amp; short links
+                  {canFilterBots
+                    ? `Daily human clicks across your bio & short links (${rangeDays}d)`
+                    : `Daily clicks across your bio & short links (${rangeDays}d)`}
                 </p>
               </div>
               <Link

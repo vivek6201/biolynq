@@ -404,7 +404,7 @@ export function ProfileEditor() {
                           {!canHideBranding ? (
                             <span className="inline-flex items-center gap-0.5 rounded-full bg-amber-500/15 px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wide text-amber-700 dark:text-amber-300">
                               <Lock className="h-2.5 w-2.5" />
-                              Pro
+                              Upgrade
                             </span>
                           ) : null}
                         </div>
@@ -413,7 +413,7 @@ export function ProfileEditor() {
                             ? "Remove the Join BioLynq footer badge from your public page."
                             : (
                               <>
-                                Available on Pro.{" "}
+                                Requires an upgraded plan.{" "}
                                 <Link
                                   href="/pricing"
                                   className="underline underline-offset-2 hover:text-foreground"

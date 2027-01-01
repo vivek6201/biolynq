@@ -78,7 +78,7 @@ export function ThemePicker({
               onClick={() => {
                 if (locked) {
                   toastUpgradeRequired(
-                    `${theme.name} is a Basic/Pro theme. Upgrade to unlock all 14 themes.`,
+                    `${theme.name} requires an upgraded plan to unlock all themes.`,
                   )
                   return
                 }
@@ -149,7 +149,7 @@ export function ThemePicker({
                   {locked ? (
                     <span className="inline-flex shrink-0 items-center gap-0.5 rounded-full bg-amber-500/15 px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wide text-amber-700 dark:text-amber-300">
                       <Lock className="h-2.5 w-2.5" />
-                      Pro
+                      Upgrade
                     </span>
                   ) : null}
                   {theme.category === "anime" ? (

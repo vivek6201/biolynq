@@ -159,7 +159,7 @@ export function AnalyticsClient() {
               onCheckedChange={(checked) => {
                 if (!canFilterBots) {
                   toastUpgradeRequired(
-                    "Bot filtering is available on Basic and Pro plans.",
+                    "Bot filtering requires an upgraded plan.",
                   )
                   return
                 }
@@ -239,7 +239,7 @@ export function AnalyticsClient() {
               </h3>
               <p className="mt-0.5 text-xs text-muted-foreground">
                 See top referrers, devices, browsers, OS, countries, cities, and
-                UTM sources on Basic and Pro plans.
+                UTM sources on an upgraded plan.
               </p>
             </div>
           </div>

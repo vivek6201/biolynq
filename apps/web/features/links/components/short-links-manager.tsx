@@ -104,14 +104,16 @@ export function ShortLinksManager() {
           <Form {...form}>
             <form
               onSubmit={form.handleSubmit(onSubmit)}
-              className="grid items-start gap-5 sm:grid-cols-12"
+              className="grid items-start gap-4 sm:grid-cols-12"
             >
               <FormField
                 control={form.control}
                 name="target_url"
                 render={({ field }) => (
-                  <FormItem className="sm:col-span-6">
-                    <FormLabel>Target URL</FormLabel>
+                  <FormItem className="space-y-1.5 sm:col-span-6">
+                    <div className="flex h-5 items-center">
+                      <FormLabel className="leading-none">Target URL</FormLabel>
+                    </div>
                     <FormControl>
                       <Input
                         type="url"
@@ -128,13 +130,13 @@ export function ShortLinksManager() {
                 control={form.control}
                 name="alias"
                 render={({ field }) => (
-                  <FormItem className="sm:col-span-3">
-                    <div className="flex items-center justify-between gap-1">
-                      <FormLabel>Custom alias</FormLabel>
+                  <FormItem className="space-y-1.5 sm:col-span-3">
+                    <div className="flex h-5 items-center justify-between gap-1.5">
+                      <FormLabel className="leading-none">Custom alias</FormLabel>
                       {!canCustomAlias ? (
                         <Link
                           href="/pricing"
-                          className="inline-flex items-center gap-0.5 rounded-full bg-amber-500/15 px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wide text-amber-700 hover:bg-amber-500/20 dark:text-amber-300"
+                          className="inline-flex h-5 shrink-0 items-center gap-0.5 rounded-full bg-amber-500/15 px-1.5 text-[9px] font-semibold uppercase leading-none tracking-wide text-amber-700 hover:bg-amber-500/20 dark:text-amber-300"
                         >
                           <Lock className="h-2.5 w-2.5" />
                           Upgrade
@@ -143,7 +145,7 @@ export function ShortLinksManager() {
                     </div>
                     <FormControl>
                       <Input
-                        placeholder={canCustomAlias ? "promo26" : "Basic/Pro"}
+                        placeholder={canCustomAlias ? "promo26" : "Upgrade to unlock"}
                         disabled={!canCustomAlias}
                         {...field}
                       />
@@ -162,7 +164,8 @@ export function ShortLinksManager() {
                 )}
               />
 
-              <div className="pt-5 sm:col-span-3">
+              <div className="flex flex-col space-y-1.5 sm:col-span-3">
+                <div className="hidden h-5 sm:block" aria-hidden />
                 <button
                   type="submit"
                   disabled={form.formState.isSubmitting || atLimit}

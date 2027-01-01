@@ -273,12 +273,12 @@ export function EditBioLinkModal({
                           <span className="text-[11px] text-muted-foreground">
                             {canCustomAlias
                               ? "Optional — auto-generated if empty"
-                              : "Auto Base62 code on Free"}
+                              : "Auto Base62 code on current plan"}
                           </span>
                         </div>
                         <FormControl>
                           <Input
-                            placeholder={canCustomAlias ? "my-portfolio" : "Basic/Pro"}
+                            placeholder={canCustomAlias ? "my-portfolio" : "Upgrade to unlock"}
                             disabled={!canCustomAlias}
                             {...field}
                           />

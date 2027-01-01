@@ -1,8 +1,8 @@
 "use client"
 
 import { ApiError } from "@workspace/api-client"
-import { toast } from "sonner"
 
+import { openUpgradeDialog } from "@/components/shared/upgrade-dialog"
 import { useAuthStore } from "@/features/auth/store/auth-store"
 
 /** Core presets included on the Free plan (must match backend freeThemePresets). */
@@ -19,15 +19,8 @@ export function isPlanUpgradeError(err: unknown): err is ApiError {
   return err instanceof ApiError && err.code === "PLAN_UPGRADE_REQUIRED"
 }
 
-export function toastUpgradeRequired(message: string) {
-  toast.error(message, {
-    action: {
-      label: "View plans",
-      onClick: () => {
-        window.location.href = "/pricing"
-      },
-    },
-  })
+export function toastUpgradeRequired(message: string, title?: string) {
+  openUpgradeDialog(message, title)
 }
 
 /**
