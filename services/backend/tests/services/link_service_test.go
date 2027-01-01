@@ -72,6 +72,14 @@ func (s *stubShortLinkRepo) Create(_ context.Context, sl *models.ShortLink) erro
 	return nil
 }
 
+func (s *stubShortLinkRepo) CreateWithActiveLimit(ctx context.Context, sl *models.ShortLink, _ int) error {
+	return s.Create(ctx, sl)
+}
+
+func (s *stubShortLinkRepo) UpdateWithActiveLimit(ctx context.Context, sl *models.ShortLink, _ int) error {
+	return s.Update(ctx, sl)
+}
+
 func (s *stubShortLinkRepo) Update(_ context.Context, sl *models.ShortLink) error {
 	s.byID[sl.ID] = sl
 	s.byCode[strings.ToLower(sl.Code)] = sl
@@ -157,6 +165,10 @@ func (s *stubBioLinkRepo) CreateWithShortLink(ctx context.Context, l *models.Bio
 	l.ShortLink = sl
 	s.byID[l.ID] = l
 	return nil
+}
+
+func (s *stubBioLinkRepo) CreateWithShortLinkLimit(ctx context.Context, l *models.BioLink, sl *models.ShortLink, _ int) error {
+	return s.CreateWithShortLink(ctx, l, sl)
 }
 
 func (s *stubBioLinkRepo) Update(_ context.Context, l *models.BioLink) error {

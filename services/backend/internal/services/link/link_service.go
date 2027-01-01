@@ -148,7 +148,11 @@ func (s *LinkService) CreateBioLink(ctx context.Context, userID uuid.UUID, in Cr
 		if err != nil {
 			return nil, err
 		}
-		if err := s.bioLinks.CreateWithShortLink(ctx, link, shortLink); err != nil {
+		maxActive, err := s.shortener.MaxActiveShortLinks(ctx, userID)
+		if err != nil {
+			return nil, err
+		}
+		if err := s.bioLinks.CreateWithShortLinkLimit(ctx, link, shortLink, maxActive); err != nil {
 			if errors.Is(err, dberr.ErrConflict) {
 				return nil, shared.ErrAliasNotAvailable
 			}

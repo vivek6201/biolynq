@@ -260,8 +260,8 @@ func (s *Service) ResolveEntitlements(ctx context.Context, slug string) (*Entitl
 	}
 
 	p, err := s.repo.FindPlanBySlug(ctx, normalized)
-	if err != nil {
-		if errors.Is(err, dberr.ErrNotFound) && normalized != models.UserPlanFree {
+	if err != nil || !p.IsActive {
+		if (errors.Is(err, dberr.ErrNotFound) || (err == nil && !p.IsActive)) && normalized != models.UserPlanFree {
 			p, err = s.repo.FindPlanBySlug(ctx, models.UserPlanFree)
 		}
 		if err != nil {

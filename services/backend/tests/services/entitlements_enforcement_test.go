@@ -114,6 +114,29 @@ func TestShortenerEntitlementsEnforcement(t *testing.T) {
 	if !created.IsCustomAlias || created.ExpiresAt == nil {
 		t.Fatalf("expected custom alias and expiry to be set, got %+v", created)
 	}
+
+	// Clearing expiry works cleanly.
+	cleared, err := proSvc.UpdateShortLink(ctx, userID, created.ID, shortener.UpdateShortLinkInput{
+		ClearExpiresAt: true,
+	})
+	if err != nil || cleared.ExpiresAt != nil {
+		t.Fatalf("expected ClearExpiresAt to clear expiry, got %v (err=%v)", cleared.ExpiresAt, err)
+	}
+
+	// Pause -> try to re-enable while Free user is already over max_short_links=1 -> blocked.
+	inactive := false
+	active := true
+	paused, err := proSvc.UpdateShortLink(ctx, userID, created.ID, shortener.UpdateShortLinkInput{
+		IsActive: &inactive,
+	})
+	if err != nil || paused.IsActive {
+		t.Fatalf("expected short link to pause, got active=%v err=%v", paused.IsActive, err)
+	}
+	if _, err := svc.UpdateShortLink(ctx, userID, created.ID, shortener.UpdateShortLinkInput{
+		IsActive: &active,
+	}); !errors.Is(err, shared.ErrPlanLimitReached) {
+		t.Fatalf("expected ErrPlanLimitReached on re-enable bypass attempt, got %v", err)
+	}
 }
 
 func TestProfileEntitlementsEnforcement(t *testing.T) {
@@ -170,6 +193,31 @@ func TestProfileEntitlementsEnforcement(t *testing.T) {
 		ThemeConfig: json.RawMessage(`{"preset":"sakura","background_image":"https://cdn.example.com/bg.png","hide_branding":true}`),
 	}); err != nil {
 		t.Fatalf("expected pro theme update to succeed, got %v", err)
+	}
+
+	// Mark profile published and verify expired/Free plan masks paid visual perks on public bio page.
+	published := true
+	if _, err := proSvc.UpdateMyProfile(ctx, userID, profilesvc.UpdateProfileInput{
+		IsPublished: &published,
+	}); err != nil {
+		t.Fatalf("expected publish to succeed, got %v", err)
+	}
+	pub, err := freeSvc.GetPublicProfile(ctx, "creator")
+	if err != nil {
+		t.Fatalf("expected public profile to load, got %v", err)
+	}
+	var masked map[string]any
+	if err := json.Unmarshal(pub.ThemeConfig, &masked); err != nil {
+		t.Fatalf("invalid masked theme_config: %v", err)
+	}
+	if masked["preset"] != "midnight" {
+		t.Fatalf("expected paid preset to fall back to midnight, got %v", masked["preset"])
+	}
+	if _, hasBG := masked["background_image"]; hasBG {
+		t.Fatalf("expected background_image to be masked on Free, got %v", masked["background_image"])
+	}
+	if hide, _ := masked["hide_branding"].(bool); hide {
+		t.Fatalf("expected hide_branding to be masked to false on Free")
 	}
 }
 

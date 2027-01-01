@@ -279,7 +279,48 @@ func (s *ProfileService) GetPublicProfile(ctx context.Context, username string) 
 	}
 	result := out.PublicProfile
 	result.OwnerUserID = out.OwnerUserID
+	if s.entitlements != nil && result.OwnerUserID != uuid.Nil {
+		if ent, entErr := s.entitlements(ctx, result.OwnerUserID); entErr == nil && ent != nil {
+			result.ThemeConfig = maskThemeForEntitlements(result.ThemeConfig, ent)
+		}
+	}
 	return &result, nil
+}
+
+// maskThemeForEntitlements hides paid visual perks (hide_branding, custom_bg, non-free presets)
+// on public bio pages once a creator's paid plan expires, without erasing their saved preferences.
+func maskThemeForEntitlements(raw json.RawMessage, ent *shared.EntitlementsSnapshot) json.RawMessage {
+	if len(raw) == 0 || ent == nil {
+		return raw
+	}
+	var cfg map[string]any
+	if err := json.Unmarshal(raw, &cfg); err != nil {
+		return raw
+	}
+	changed := false
+	if preset, ok := cfg["preset"].(string); ok {
+		norm := strings.ToLower(strings.TrimSpace(preset))
+		if _, isFree := freeThemePresets[norm]; !isFree && norm != "" && !ent.Has("all_themes") {
+			cfg["preset"] = "midnight"
+			changed = true
+		}
+	}
+	if bg, ok := cfg["background_image"].(string); ok && strings.TrimSpace(bg) != "" && !ent.Has("custom_bg") {
+		delete(cfg, "background_image")
+		changed = true
+	}
+	if hide, ok := cfg["hide_branding"].(bool); ok && hide && !ent.Has("hide_branding") {
+		cfg["hide_branding"] = false
+		changed = true
+	}
+	if !changed {
+		return raw
+	}
+	out, err := json.Marshal(cfg)
+	if err != nil {
+		return raw
+	}
+	return out
 }
 
 func (s *ProfileService) enforceThemeEntitlements(ctx context.Context, userID uuid.UUID, existingRaw, nextRaw json.RawMessage) error {
