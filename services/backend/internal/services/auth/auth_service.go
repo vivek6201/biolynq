@@ -86,15 +86,15 @@ type PlanResolver func(ctx context.Context, slug string) (any, error)
 
 // UserPrincipal represents an authenticated creator/user on a request.
 type UserPrincipal struct {
-	UserID        uuid.UUID `json:"user_id"`
-	SessionID     uuid.UUID `json:"session_id"`
-	Email         string    `json:"email"`
-	Username      string    `json:"username"`
-	EmailVerified bool      `json:"email_verified"`
+	UserID        uuid.UUID  `json:"user_id"`
+	SessionID     uuid.UUID  `json:"session_id"`
+	Email         string     `json:"email"`
+	Username      string     `json:"username"`
+	EmailVerified bool       `json:"email_verified"`
 	Plan          string     `json:"plan"`
 	PlanExpiresAt *time.Time `json:"plan_expires_at,omitempty"`
 	Entitlements  any        `json:"entitlements,omitempty"`
-	ExpiresAt     time.Time `json:"expires_at"`
+	ExpiresAt     time.Time  `json:"expires_at"`
 }
 
 // AuthService orchestrates user registration, login, and stateful session management.
@@ -254,7 +254,9 @@ func (s *AuthService) Authenticate(ctx context.Context, rawToken string) (*UserP
 	now := time.Now().UTC()
 
 	if p, ok := shared.ReadCachedJSON[UserPrincipal](ctx, s.cache, cacheKey); ok && p.ExpiresAt.After(now) {
-		return p, nil
+		if s.planResolver == nil || p.Entitlements != nil {
+			return p, nil
+		}
 	}
 
 	sess, err := s.sessions.FindByTokenHash(ctx, tokenHash)
@@ -298,7 +300,9 @@ func (s *AuthService) Authenticate(ctx context.Context, rawToken string) (*UserP
 		ExpiresAt:     sess.ExpiresAt,
 	}
 
-	shared.WriteCachedJSON(ctx, s.cache, cacheKey, principal, time.Until(sess.ExpiresAt))
+	if s.planResolver == nil || entitlements != nil {
+		shared.WriteCachedJSON(ctx, s.cache, cacheKey, principal, time.Until(sess.ExpiresAt))
+	}
 	_ = s.sessions.Touch(ctx, sess.ID, now)
 
 	return principal, nil
@@ -942,7 +946,6 @@ func (s *AuthService) ResetPassword(ctx context.Context, rawEmail, code, newPass
 	}
 	return nil
 }
-
 func accountSuspendedError(user *models.User) error {
 	if user != nil {
 		if reason := strings.TrimSpace(user.StatusReason); reason != "" {
@@ -1039,7 +1042,9 @@ func (s *AuthService) issueSession(ctx context.Context, user *models.User, meta 
 		Entitlements:  entitlements,
 		ExpiresAt:     expiresAt,
 	}
-	shared.WriteCachedJSON(ctx, s.cache, s.keys.Build("sess", "user", tokenHash), principal, s.sessionTTL)
+	if s.planResolver == nil || entitlements != nil {
+		shared.WriteCachedJSON(ctx, s.cache, s.keys.Build("sess", "user", tokenHash), principal, s.sessionTTL)
+	}
 
 	return rawToken, expiresAt, nil
 }
