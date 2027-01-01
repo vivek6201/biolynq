@@ -6,6 +6,7 @@ import type { AdminRole } from "@workspace/api-client"
 import { cn } from "@workspace/ui/lib/utils"
 import {
   BarChart3,
+  CreditCard,
   Layers,
   Link2,
   ScrollText,
@@ -25,6 +26,7 @@ const NAV_ITEMS: Array<{
   { href: "/users", label: "Users", icon: Users },
   { href: "/links", label: "Links", icon: Link2 },
   { href: "/plans", label: "Plans", icon: Layers },
+  { href: "/payments", label: "Payments", icon: CreditCard },
   {
     href: "/admins",
     label: "Admins",
