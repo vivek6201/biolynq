@@ -53,11 +53,15 @@ function DialogContent({
       <DialogPrimitive.Popup
         data-slot="dialog-content"
         className={cn(
-          "fixed top-1/2 left-1/2 z-50 grid w-full max-w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 gap-4 rounded-3xl border border-border bg-card p-6 text-sm text-card-foreground shadow-2xl duration-150 outline-none sm:max-w-md data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95",
+          "fixed inset-x-0 bottom-0 z-50 grid max-h-[88dvh] w-full gap-4 overflow-y-auto rounded-t-3xl rounded-b-none border border-b-0 border-border bg-card p-6 pb-[max(1.5rem,env(safe-area-inset-bottom))] text-sm text-card-foreground shadow-2xl duration-200 outline-none data-open:animate-in data-open:fade-in-0 data-open:slide-in-from-bottom-6 data-closed:animate-out data-closed:fade-out-0 data-closed:slide-out-to-bottom-6 lg:inset-x-auto lg:top-1/2 lg:bottom-auto lg:left-1/2 lg:max-h-[90vh] lg:max-w-[calc(100%-2rem)] lg:-translate-x-1/2 lg:-translate-y-1/2 lg:rounded-3xl lg:border-b lg:pb-6 lg:sm:max-w-md lg:data-open:slide-in-from-bottom-0 lg:data-open:zoom-in-95 lg:data-closed:slide-out-to-bottom-0 lg:data-closed:zoom-out-95",
           className
         )}
         {...props}
       >
+        <div
+          aria-hidden
+          className="mx-auto -mt-2 mb-1 h-1.5 w-12 shrink-0 rounded-full bg-muted-foreground/25 lg:hidden"
+        />
         {children}
         {showCloseButton && (
           <DialogPrimitive.Close
@@ -102,7 +106,7 @@ function DialogFooter({
     <div
       data-slot="dialog-footer"
       className={cn(
-        "-mx-4 -mb-4 flex flex-col-reverse gap-2 rounded-b-xl border-t bg-muted/50 p-4 sm:flex-row sm:justify-end",
+        "-mx-6 -mb-6 flex flex-col-reverse gap-2 border-t bg-muted/50 p-4 sm:flex-row sm:justify-end lg:rounded-b-3xl",
         className
       )}
       {...props}
