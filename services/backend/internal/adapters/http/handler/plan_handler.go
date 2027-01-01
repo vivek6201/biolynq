@@ -1,12 +1,16 @@
 package handler
 
 import (
+	"encoding/json"
 	"errors"
 	"log/slog"
+	"time"
 
 	"github.com/gofiber/fiber/v2"
 	"github.com/google/uuid"
 
+	"github.com/vivek6201/biolynq/internal/adapters/http/middleware"
+	"github.com/vivek6201/biolynq/internal/adapters/stream"
 	plansvc "github.com/vivek6201/biolynq/internal/services/plan"
 	"github.com/vivek6201/biolynq/internal/shared"
 	"github.com/vivek6201/biolynq/internal/utils"
@@ -14,12 +18,19 @@ import (
 
 // PlanHandler serves public pricing plans and admin plan/feature management endpoints.
 type PlanHandler struct {
-	plans *plansvc.Service
+	plans    *plansvc.Service
+	auditPub stream.AuditPublisher
 }
 
 // NewPlanHandler constructs a PlanHandler.
 func NewPlanHandler(plans *plansvc.Service) *PlanHandler {
 	return &PlanHandler{plans: plans}
+}
+
+// WithAuditPublisher enables async Redis Stream audit logging for admin plan mutations.
+func (h *PlanHandler) WithAuditPublisher(pub stream.AuditPublisher) *PlanHandler {
+	h.auditPub = pub
+	return h
 }
 
 // ListPublicPlans returns active public plans for the /pricing page.
@@ -66,6 +77,13 @@ func (h *PlanHandler) CreatePlan(c *fiber.Ctx) error {
 		slog.Error("failed to create plan", "slug", req.Slug, "error", err)
 		return utils.FailMessage(c, fiber.StatusInternalServerError, "PLAN_CREATE_FAILED", "failed to create plan")
 	}
+	h.recordAudit(c, "plan.created", "plan", p.ID.String(), map[string]any{
+		"slug":              p.Slug,
+		"name":              p.Name,
+		"is_public":         p.IsPublic,
+		"price_monthly_inr": p.PriceMonthlyINR,
+		"price_annual_inr":  p.PriceAnnualINR,
+	})
 	return utils.Created(c, p)
 }
 
@@ -90,6 +108,14 @@ func (h *PlanHandler) UpdatePlan(c *fiber.Ctx) error {
 		slog.Error("failed to update plan", "plan_id", id, "error", err)
 		return utils.FailMessage(c, fiber.StatusInternalServerError, "PLAN_UPDATE_FAILED", "failed to update plan")
 	}
+	h.recordAudit(c, "plan.updated", "plan", p.ID.String(), map[string]any{
+		"slug":              p.Slug,
+		"name":              p.Name,
+		"is_public":         p.IsPublic,
+		"is_active":         p.IsActive,
+		"price_monthly_inr": p.PriceMonthlyINR,
+		"price_annual_inr":  p.PriceAnnualINR,
+	})
 	return utils.OK(c, p)
 }
 
@@ -109,6 +135,7 @@ func (h *PlanHandler) DeletePlan(c *fiber.Ctx) error {
 		slog.Error("failed to delete plan", "plan_id", id, "error", err)
 		return utils.FailMessage(c, fiber.StatusInternalServerError, "PLAN_DELETE_FAILED", "failed to delete plan")
 	}
+	h.recordAudit(c, "plan.deleted", "plan", id.String(), map[string]any{})
 	return utils.OK(c, fiber.Map{"deleted": true})
 }
 
@@ -133,9 +160,39 @@ func (h *PlanHandler) AssignUserPlan(c *fiber.Ctx) error {
 		slog.Error("failed to assign user plan", "user_id", userID, "plan_slug", req.PlanSlug, "error", err)
 		return utils.FailMessage(c, fiber.StatusInternalServerError, "ASSIGN_PLAN_FAILED", "failed to assign plan")
 	}
+	h.recordAudit(c, "user.plan_assigned", "user", userID.String(), map[string]any{
+		"plan_slug":  p.Slug,
+		"expires_at": req.ExpiresAt,
+	})
 	return utils.OK(c, fiber.Map{
 		"user_id": userID,
 		"plan":    p.Slug,
 		"expires_at": req.ExpiresAt,
 	})
+}
+
+func (h *PlanHandler) recordAudit(c *fiber.Ctx, action, targetType, targetID string, meta map[string]any) {
+	if h.auditPub == nil {
+		return
+	}
+	actor, ok := middleware.AdminFromCtx(c)
+	if !ok {
+		return
+	}
+	raw, _ := json.Marshal(meta)
+	if len(raw) == 0 {
+		raw = []byte("{}")
+	}
+	if err := h.auditPub.PublishAuditJob(c.UserContext(), stream.AuditJob{
+		AdminID:    actor.AdminID,
+		AdminEmail: actor.Email,
+		Action:     action,
+		TargetType: targetType,
+		TargetID:   targetID,
+		Metadata:   raw,
+		IPAddress:  c.IP(),
+		CreatedAt:  time.Now().UTC(),
+	}); err != nil {
+		slog.Error("failed to enqueue async plan audit log", "action", action, "target_id", targetID, "error", err)
+	}
 }

@@ -32,6 +32,7 @@ type Services struct {
 	Link         *linksvc.LinkService
 	Redirect     *redirectsvc.RedirectService
 	Analytics    *analyticssvc.AnalyticsService
+	AuditPub     stream.AuditPublisher
 }
 
 func newServices(
@@ -49,9 +50,10 @@ func newServices(
 			return planSvc.ResolveEntitlements(ctx, slug)
 		})
 
+	auditPub := stream.NewAuditPublisher(streamAdapter)
 	adminAuthSvc := authsvc.NewAdminAuthService(repos.Admin, repos.AdminSession, cacheStore)
 	adminConsoleSvc := adminsvc.NewConsoleService(repos.AdminConsole, repos.Session, repos.AdminSession, cacheStore).
-		WithAuditPublisher(stream.NewAuditPublisher(streamAdapter))
+		WithAuditPublisher(auditPub)
 	slog.Info("async audit log publisher enabled", "stream", stream.StreamKey(stream.AuditStreamName))
 
 	entitlementResolver := newEntitlementResolver(repos, planSvc)
@@ -84,6 +86,7 @@ func newServices(
 		Link:         linkSvc,
 		Redirect:     redirectSvc,
 		Analytics:    analyticsSvc,
+		AuditPub:     auditPub,
 	}
 }
 
