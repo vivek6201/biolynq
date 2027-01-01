@@ -2,10 +2,19 @@
 
 import * as React from "react"
 import Link from "next/link"
-import type { PlanRecord } from "@workspace/api-client"
-import { ArrowRight, Check, Sparkles } from "lucide-react"
+import type {
+  BillingDurationMonths,
+  PlanRecord,
+} from "@workspace/api-client"
+import { ArrowRight, Check, Loader2, Sparkles } from "lucide-react"
+import { toast } from "sonner"
 
 import { useAuthStore } from "@/features/auth/store/auth-store"
+import {
+  launchProviderCheckout,
+  pollOrderUntilSettled,
+} from "@/features/billing/lib/checkout"
+import { api } from "@/lib/api"
 import { cn } from "@workspace/ui/lib/utils"
 
 interface PlanCard {
@@ -148,9 +157,16 @@ export function PricingGrid({
 }: {
   initialPlans?: PlanRecord[] | null
 }) {
-  const [annual, setAnnual] = React.useState(true)
+  const [duration, setDuration] = React.useState<BillingDurationMonths>(12)
+  const [busyPlan, setBusyPlan] = React.useState<string | null>(null)
   const currentUser = useAuthStore((s) => s.user)
   const hydrate = useAuthStore((s) => s.hydrate)
+
+  const annual = duration === 12
+
+  function openBillingInNewTab() {
+    window.open("/dashboard/billing", "_blank", "noopener,noreferrer")
+  }
 
   React.useEffect(() => {
     if (!currentUser) {
@@ -159,6 +175,77 @@ export function PricingGrid({
   }, [currentUser, hydrate])
 
   const currentPlanSlug = currentUser?.plan?.toLowerCase() ?? null
+
+  async function handleCheckout(planSlug: string) {
+    setBusyPlan(planSlug)
+    try {
+      const checkout = await api.billing.createCheckout({
+        plan_slug: planSlug,
+        duration_months: duration,
+      })
+      const outcome = await launchProviderCheckout(checkout)
+
+      if (outcome.kind === "dismissed") {
+        toast.info("Checkout closed. You can resume or check status in Billing.")
+        return
+      }
+      if (outcome.kind === "failed") {
+        toast.error(outcome.message)
+        return
+      }
+      if (outcome.kind === "mock") {
+        toast.success(
+          `Mock order created (${checkout.provider_order_id}). Send a signed webhook or open Billing to complete.`,
+          {
+            action: {
+              label: "Open Billing",
+              onClick: openBillingInNewTab,
+            },
+          },
+        )
+        openBillingInNewTab()
+        return
+      }
+
+      toast.loading("Payment received — activating your plan...", {
+        id: "billing-activate",
+      })
+      const settled = await pollOrderUntilSettled(checkout.order_id)
+      if (settled?.status === "paid") {
+        await hydrate(true)
+        toast.success("Your plan is now active!", {
+          id: "billing-activate",
+          action: {
+            label: "Open Billing",
+            onClick: openBillingInNewTab,
+          },
+        })
+        openBillingInNewTab()
+      } else if (settled?.status === "failed") {
+        toast.error(settled.failure_reason || "Payment failed.", {
+          id: "billing-activate",
+        })
+      } else {
+        toast.info(
+          "Payment is confirming. Your plan will activate automatically — check status in Billing.",
+          {
+            id: "billing-activate",
+            action: {
+              label: "Open Billing",
+              onClick: openBillingInNewTab,
+            },
+          },
+        )
+        openBillingInNewTab()
+      }
+    } catch (err) {
+      const msg =
+        err instanceof Error ? err.message : "Could not start checkout"
+      toast.error(msg)
+    } finally {
+      setBusyPlan(null)
+    }
+  }
 
   const cards = React.useMemo(() => {
     if (initialPlans && initialPlans.length > 0) {
@@ -175,10 +262,10 @@ export function PricingGrid({
         <div className="inline-flex items-center rounded-full border border-border/80 bg-card/70 p-1 backdrop-blur-md">
           <button
             type="button"
-            onClick={() => setAnnual(false)}
+            onClick={() => setDuration(1)}
             className={cn(
               "rounded-full px-4 py-1.5 text-xs font-medium transition",
-              !annual
+              duration === 1
                 ? "bg-foreground text-background shadow-xs"
                 : "text-muted-foreground hover:text-foreground",
             )}
@@ -187,10 +274,22 @@ export function PricingGrid({
           </button>
           <button
             type="button"
-            onClick={() => setAnnual(true)}
+            onClick={() => setDuration(6)}
+            className={cn(
+              "rounded-full px-4 py-1.5 text-xs font-medium transition",
+              duration === 6
+                ? "bg-foreground text-background shadow-xs"
+                : "text-muted-foreground hover:text-foreground",
+            )}
+          >
+            6 Months
+          </button>
+          <button
+            type="button"
+            onClick={() => setDuration(12)}
             className={cn(
               "inline-flex items-center gap-1.5 rounded-full px-4 py-1.5 text-xs font-medium transition",
-              annual
+              duration === 12
                 ? "bg-foreground text-background shadow-xs"
                 : "text-muted-foreground hover:text-foreground",
             )}
@@ -199,7 +298,7 @@ export function PricingGrid({
             <span
               className={cn(
                 "rounded-full px-1.5 py-0.5 text-[10px] font-semibold",
-                annual
+                duration === 12
                   ? "bg-emerald-500/20 text-emerald-300 dark:text-emerald-700"
                   : "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400",
               )}
@@ -287,17 +386,45 @@ export function PricingGrid({
               <p className="mt-1 font-mono text-xs text-muted-foreground">
                 {inr === 0
                   ? "Free forever"
-                  : hasDiscount
-                    ? `Billed ₹${plan.annualINR * 12}/yr · save ₹${yearlySavings}/yr`
-                    : annual
-                      ? `Billed ₹${inr * 12}/yr (INR)`
-                      : "Billed monthly (INR)"}
+                  : duration === 6
+                    ? `Billed ₹${plan.monthlyINR * 6} for 6 months (INR)`
+                    : hasDiscount
+                      ? `Billed ₹${plan.annualINR * 12}/yr · save ₹${yearlySavings}/yr`
+                      : annual
+                        ? `Billed ₹${inr * 12}/yr (INR)`
+                        : "Billed monthly (INR)"}
               </p>
 
-              {isCurrent ? (
+              {isCurrent && inr === 0 ? (
                 <div className="mt-6 inline-flex h-11 w-full items-center justify-center rounded-full border border-emerald-500/40 bg-emerald-500/10 text-sm font-semibold text-emerald-700 dark:text-emerald-300">
                   Current plan
                 </div>
+              ) : currentUser && inr > 0 ? (
+                <button
+                  type="button"
+                  disabled={busyPlan !== null}
+                  onClick={() => handleCheckout(plan.id)}
+                  className={cn(
+                    "group mt-6 inline-flex h-11 w-full items-center justify-center gap-2 rounded-full text-sm font-semibold transition disabled:opacity-60",
+                    plan.featured
+                      ? "bg-zinc-950 text-white hover:bg-zinc-800 dark:bg-white dark:text-zinc-950 dark:hover:bg-zinc-200"
+                      : "border border-border bg-background text-foreground hover:bg-accent",
+                  )}
+                >
+                  {busyPlan === plan.id ? (
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                  ) : null}
+                  <span>
+                    {busyPlan === plan.id
+                      ? "Opening checkout..."
+                      : isCurrent
+                        ? `Extend ${plan.name}`
+                        : plan.ctaLabel}
+                  </span>
+                  {busyPlan !== plan.id ? (
+                    <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" />
+                  ) : null}
+                </button>
               ) : (
                 <Link
                   href={plan.ctaHref}
@@ -334,8 +461,8 @@ export function PricingGrid({
       </div>
 
       <p className="text-center text-xs text-muted-foreground">
-        Payments are rolling out soon. Start free today—early accounts keep
-        seamless upgrade access when billing goes live.
+        Secure INR payments via UPI, cards, and netbanking. Plans activate
+        automatically once confirmed.
       </p>
     </div>
   )

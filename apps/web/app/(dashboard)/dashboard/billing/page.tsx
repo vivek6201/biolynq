@@ -9,10 +9,10 @@ export const metadata: Metadata = {
 export default function BillingPage() {
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold tracking-tight">Plan &amp; Billing</h1>
-        <p className="mt-1 text-sm text-muted-foreground">
-          Review your current plan, active perks, and available upgrades.
+      <div className="space-y-1">
+        <h1 className="text-2xl font-semibold tracking-tight">Plan &amp; Billing</h1>
+        <p className="text-sm text-muted-foreground">
+          Manage your subscription, active perks, and invoices.
         </p>
       </div>
       <BillingClient />
