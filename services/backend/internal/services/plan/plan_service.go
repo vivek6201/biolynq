@@ -427,7 +427,12 @@ func (s *Service) AssignUserPlan(ctx context.Context, userID uuid.UUID, in Assig
 		return nil, fmt.Errorf("%w: cannot assign an inactive plan", shared.ErrInvalidInput)
 	}
 
-	hashes, err := s.repo.AssignUserPlan(ctx, userID, p.Slug, in.ExpiresAt)
+	expiresAt := in.ExpiresAt
+	if p.IsDefault {
+		expiresAt = nil
+	}
+
+	hashes, err := s.repo.AssignUserPlan(ctx, userID, p.Slug, expiresAt)
 	if err != nil {
 		if errors.Is(err, dberr.ErrNotFound) {
 			return nil, shared.ErrNotFound
