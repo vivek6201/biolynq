@@ -11,11 +11,13 @@ import type {
   AdminUsersQuery,
   AssignUserPlanInput,
   CreateAdminInput,
+  CreateFeatureInput,
   CreatePlanInput,
   FeatureCatalogItem,
   PaginatedResponse,
   PlanRecord,
   UpdateAdminInput,
+  UpdateFeatureInput,
   UpdatePlanInput,
   UserAccountStatus,
 } from "./admin.types";
@@ -113,6 +115,20 @@ export function createAdminModule(http: HttpClient) {
 
     listFeatures: (signal?: AbortSignal) =>
       http.get<FeatureCatalogItem[]>("/v1/admin/features", { signal }),
+
+    createFeature: (input: CreateFeatureInput, signal?: AbortSignal) =>
+      http.post<FeatureCatalogItem>("/v1/admin/features", input, { signal }),
+
+    updateFeature: (
+      key: string,
+      input: UpdateFeatureInput,
+      signal?: AbortSignal,
+    ) =>
+      http.patch<FeatureCatalogItem>(
+        `/v1/admin/features/${encodeURIComponent(key)}`,
+        input,
+        { signal },
+      ),
 
     listPlans: (signal?: AbortSignal) =>
       http.get<PlanRecord[]>("/v1/admin/plans", { signal }),

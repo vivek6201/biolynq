@@ -141,6 +141,23 @@ export interface FeatureCatalogItem {
   updated_at: string;
 }
 
+export interface CreateFeatureInput {
+  key: string;
+  name: string;
+  description?: string;
+  value_type: FeatureValueType;
+  category?: string;
+  is_available: boolean;
+}
+
+export interface UpdateFeatureInput {
+  name?: string;
+  description?: string;
+  value_type?: FeatureValueType;
+  category?: string;
+  is_available?: boolean;
+}
+
 export interface PlanFeatureRecord {
   plan_id: string;
   feature_key: string;
