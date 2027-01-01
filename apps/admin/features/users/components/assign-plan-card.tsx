@@ -12,7 +12,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@workspace/ui/components/card"
-import { Input } from "@workspace/ui/components/input"
+import { DatePicker } from "@workspace/ui/components/date-picker"
 import {
   Select,
   SelectContent,
@@ -31,6 +31,22 @@ interface AssignPlanCardProps {
   currentExpiresAt: string | null
   canManage: boolean
   onAssigned: () => Promise<unknown> | void
+}
+
+type DurationPreset = "1m" | "6m" | "1y" | "lifetime" | "custom"
+
+const DURATION_ITEMS: { value: DurationPreset; label: string }[] = [
+  { value: "1m", label: "1 month" },
+  { value: "6m", label: "6 months" },
+  { value: "1y", label: "1 year" },
+  { value: "lifetime", label: "Lifetime (no expiry)" },
+  { value: "custom", label: "Custom date" },
+]
+
+function addMonthsDateInput(months: number): string {
+  const d = new Date()
+  d.setUTCMonth(d.getUTCMonth() + months)
+  return d.toISOString().slice(0, 10)
 }
 
 function toDateInputValue(iso: string | null): string {
@@ -52,6 +68,9 @@ export function AssignPlanCard({
   )
 
   const [selectedSlug, setSelectedSlug] = React.useState(currentPlan || "free")
+  const [duration, setDuration] = React.useState<DurationPreset>(() =>
+    currentExpiresAt ? "custom" : "lifetime",
+  )
   const [expiresDate, setExpiresDate] = React.useState(() =>
     toDateInputValue(currentExpiresAt),
   )
@@ -62,8 +81,18 @@ export function AssignPlanCard({
   }, [currentPlan])
 
   React.useEffect(() => {
-    setExpiresDate(toDateInputValue(currentExpiresAt))
+    const dateVal = toDateInputValue(currentExpiresAt)
+    setExpiresDate(dateVal)
+    setDuration(dateVal ? "custom" : "lifetime")
   }, [currentExpiresAt])
+
+  function handleDurationChange(next: DurationPreset) {
+    setDuration(next)
+    if (next === "1m") setExpiresDate(addMonthsDateInput(1))
+    else if (next === "6m") setExpiresDate(addMonthsDateInput(6))
+    else if (next === "1y") setExpiresDate(addMonthsDateInput(12))
+    else if (next === "lifetime") setExpiresDate("")
+  }
 
   const activePlans = React.useMemo(
     () => (plans ?? []).filter((p) => p.is_active),
@@ -80,17 +109,22 @@ export function AssignPlanCard({
   )
 
   const activePlanMeta = activePlans.find((p) => p.slug === (currentPlan || "free"))
+  const selectedPlanMeta = activePlans.find((p) => p.slug === selectedSlug)
+  const isDefaultSelected = Boolean(
+    selectedPlanMeta?.is_default || selectedSlug === "free",
+  )
   const hasChanges =
     selectedSlug !== (currentPlan || "free") ||
-    expiresDate !== toDateInputValue(currentExpiresAt)
+    (!isDefaultSelected && expiresDate !== toDateInputValue(currentExpiresAt))
 
   async function handleSave() {
     if (!selectedSlug) return
     setSaving(true)
     try {
-      const expiresAt = expiresDate
-        ? new Date(`${expiresDate}T23:59:59.000Z`).toISOString()
-        : null
+      const expiresAt =
+        isDefaultSelected || duration === "lifetime" || !expiresDate
+          ? null
+          : new Date(`${expiresDate}T23:59:59.000Z`).toISOString()
       await api.admin.assignUserPlan(userId, {
         plan_slug: selectedSlug,
         expires_at: expiresAt,
@@ -179,36 +213,67 @@ export function AssignPlanCard({
               </Select>
             </div>
 
-            <div className="space-y-1.5 sm:w-48">
-              <label className="text-xs font-medium text-muted-foreground">
-                Expires on (optional)
-              </label>
-              <Input
-                type="date"
-                value={expiresDate}
-                disabled={saving}
-                onChange={(e) => setExpiresDate(e.target.value)}
-                className="h-9 text-xs"
-              />
-            </div>
+            {isDefaultSelected ? (
+              <div className="flex h-9 items-center rounded-lg border border-dashed border-border/80 bg-muted/30 px-3 text-xs text-muted-foreground sm:w-48">
+                No expiry (default plan)
+              </div>
+            ) : (
+              <>
+                <div className="space-y-1.5 sm:w-48">
+                  <label className="text-xs font-medium text-muted-foreground">
+                    Duration
+                  </label>
+                  <Select
+                    value={duration}
+                    onValueChange={(value) =>
+                      handleDurationChange((value as DurationPreset) || "lifetime")
+                    }
+                    disabled={saving}
+                    items={DURATION_ITEMS}
+                  >
+                    <SelectTrigger className="h-9 w-full text-xs">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent align="start">
+                      {DURATION_ITEMS.map((item) => (
+                        <SelectItem
+                          key={item.value}
+                          value={item.value}
+                          className="text-xs"
+                        >
+                          {item.label}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+
+                {duration === "custom" ? (
+                  <div className="space-y-1.5 sm:w-48">
+                    <label className="text-xs font-medium text-muted-foreground">
+                      Expires on
+                    </label>
+                    <DatePicker
+                      value={expiresDate}
+                      disabled={saving}
+                      onChange={setExpiresDate}
+                      placeholder="Pick expiry date"
+                    />
+                  </div>
+                ) : null}
+              </>
+            )}
 
             <div className="flex items-center gap-2">
-              {expiresDate ? (
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  disabled={saving}
-                  onClick={() => setExpiresDate("")}
-                  className="h-9 text-xs"
-                >
-                  Clear date
-                </Button>
-              ) : null}
               <Button
                 type="button"
                 size="sm"
-                disabled={saving || !selectedSlug || !hasChanges}
+                disabled={
+                  saving ||
+                  !selectedSlug ||
+                  !hasChanges ||
+                  (!isDefaultSelected && duration === "custom" && !expiresDate)
+                }
                 onClick={() => void handleSave()}
                 className="h-9"
               >
