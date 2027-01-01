@@ -1,7 +1,8 @@
+import * as React from "react"
 import type { Metadata } from "next"
-import Link from "next/link"
+import { Skeleton } from "@workspace/ui/components/skeleton"
 
-import { BrandLogo } from "@/components/brand-logo"
+import { SiteFooter } from "@/components/site-footer"
 import { SiteNavbar } from "@/components/site-navbar"
 import { PricingGrid } from "@/features/pricing/components/pricing-grid"
 import { createServerApi } from "@/lib/api"
@@ -15,20 +16,50 @@ export const metadata: Metadata = {
   alternates: { canonical: "/pricing" },
 }
 
-export default async function PricingPage() {
+async function PricingPlansContent() {
   let plans = null
   try {
     plans = await createServerApi().plans.listPublic()
   } catch {
     plans = null
   }
+  return <PricingGrid initialPlans={plans} />
+}
+
+function PricingGridSkeleton() {
+  return (
+    <div className="space-y-10" aria-busy="true" aria-label="Loading plans">
+      <div className="flex justify-center">
+        <Skeleton className="h-9 w-64 rounded-full" />
+      </div>
+      <div className="grid gap-5 lg:grid-cols-3">
+        {[0, 1, 2].map((i) => (
+          <div
+            key={i}
+            className="flex flex-col rounded-3xl border border-border/70 bg-card/60 p-6 sm:p-7"
+          >
+            <Skeleton className="mb-4 h-5 w-24 rounded-full" />
+            <Skeleton className="h-6 w-28" />
+            <Skeleton className="mt-2 h-4 w-full" />
+            <Skeleton className="mt-6 h-10 w-32" />
+            <Skeleton className="mt-2 h-3 w-40" />
+            <Skeleton className="mt-6 h-11 w-full rounded-full" />
+            <div className="mt-7 space-y-3">
+              {[0, 1, 2, 3, 4].map((j) => (
+                <Skeleton key={j} className="h-4 w-5/6" />
+              ))}
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
+  )
+}
+
+export default function PricingPage() {
   return (
     <div className="min-h-screen bg-background text-foreground">
-      <SiteNavbar
-        backHref="/"
-        backLabel="Back home"
-        showAuthActions
-      />
+      <SiteNavbar backHref="/" backLabel="Back home" showAuthActions />
 
       <main className="mx-auto max-w-6xl px-4 py-14 sm:px-6 sm:py-20">
         <div className="mx-auto mb-10 max-w-2xl text-center">
@@ -44,26 +75,18 @@ export default async function PricingPage() {
           </p>
         </div>
 
-        <PricingGrid initialPlans={plans} />
+        <React.Suspense fallback={<PricingGridSkeleton />}>
+          <PricingPlansContent />
+        </React.Suspense>
       </main>
 
-      <footer className="border-t border-border/50 py-8">
-        <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-4 px-4 text-xs text-muted-foreground sm:flex-row sm:px-6">
-          <BrandLogo size={24} />
-          <div className="flex flex-wrap items-center justify-center gap-5">
-            <Link href="/privacy" className="transition hover:text-foreground">
-              Privacy
-            </Link>
-            <Link href="/terms" className="transition hover:text-foreground">
-              Terms
-            </Link>
-            <Link href="/abuse" className="transition hover:text-foreground">
-              Abuse
-            </Link>
-          </div>
-          <p>© {new Date().getFullYear()} BioLynq</p>
-        </div>
-      </footer>
+      <SiteFooter
+        links={[
+          { label: "Privacy", href: "/privacy" },
+          { label: "Terms", href: "/terms" },
+          { label: "Abuse", href: "/abuse" },
+        ]}
+      />
     </div>
   )
 }

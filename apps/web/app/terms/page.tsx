@@ -16,7 +16,7 @@ export default function TermsPage() {
       activeHref="/terms"
       title="Terms of Service"
       subtitle="Clear, straightforward terms for using BioLynq's link-in-bio pages, URL shortener, and analytics."
-      lastUpdated="December 31, 2026"
+      lastUpdated="January 1, 2027"
     >
       <section>
         <h2>1. Your account</h2>
@@ -56,7 +56,34 @@ export default function TermsPage() {
       </section>
 
       <section>
-        <h2>4. Availability &amp; liability</h2>
+        <h2>4. Payments, billing &amp; refunds</h2>
+        <p>
+          Paid BioLynq plans are billed in Indian Rupees (INR) as one-time
+          purchases for the selected duration (1, 6, or 12 months) through our
+          payment partner (such as Razorpay). There is no silent
+          auto-renewal—when your paid period ends, your account automatically
+          reverts to the Free plan with your saved links intact.
+        </p>
+        <p>
+          If a payment is deducted without activating your plan, or you are
+          charged more than once for the same order, please email{" "}
+          <a
+            href="mailto:support@biolynq.in"
+            className="font-medium text-foreground underline underline-offset-4"
+          >
+            support@biolynq.in
+          </a>{" "}
+          with your order ID. Verified duplicate or failed-activation charges
+          are refunded to the original payment method within 5–7 business days.
+          Because paid plans are prepaid digital access, partial-period refunds
+          are generally not issued once a plan is activated. You may stop using
+          a paid plan at any time—access continues until the end of the paid
+          term with no further charges.
+        </p>
+      </section>
+
+      <section>
+        <h2>5. Availability &amp; liability</h2>
         <p>
           BioLynq is provided on an &ldquo;as is&rdquo; and &ldquo;as
           available&rdquo; basis without warranties of uninterrupted uptime or
@@ -68,7 +95,7 @@ export default function TermsPage() {
       </section>
 
       <section>
-        <h2>5. Changes &amp; governing law</h2>
+        <h2>6. Changes &amp; governing law</h2>
         <p>
           We may update these terms as BioLynq evolves; continued use after
           updates constitutes acceptance. These terms are governed by the laws

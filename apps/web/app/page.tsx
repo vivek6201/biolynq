@@ -13,8 +13,8 @@ import {
   Zap,
 } from "lucide-react"
 
+import { SiteFooter } from "@/components/site-footer"
 import { SiteNavbar } from "@/components/site-navbar"
-import { BrandLogo } from "@/components/brand-logo"
 import { SpotlightCard } from "@/components/motion/primitives"
 import { ThemeToggle } from "@/components/theme-toggle"
 import { ClaimHandleBar } from "@/features/landing/components/claim-handle-bar"
@@ -337,35 +337,19 @@ export default function LandingPage() {
         </section>
       </main>
 
-      <footer className="border-t border-border/50 py-8">
-        <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-4 px-4 text-xs text-muted-foreground sm:flex-row sm:px-6">
-          <BrandLogo size={26} />
-          <div className="flex flex-wrap items-center justify-center gap-5">
-            <a href="#themes" className="transition hover:text-foreground">
-              Themes
-            </a>
-            <a href="#features" className="transition hover:text-foreground">
-              Features
-            </a>
-            <Link href="/pricing" className="transition hover:text-foreground">
-              Pricing
-            </Link>
-            <Link href="/privacy" className="transition hover:text-foreground">
-              Privacy
-            </Link>
-            <Link href="/terms" className="transition hover:text-foreground">
-              Terms
-            </Link>
-            <Link href="/abuse" className="transition hover:text-foreground">
-              Abuse
-            </Link>
-            <Link href="/login" className="transition hover:text-foreground">
-              Sign in
-            </Link>
-          </div>
-          <p>© {new Date().getFullYear()} BioLynq · Built for creators.</p>
-        </div>
-      </footer>
+      <SiteFooter
+        logoSize={26}
+        note="Built for creators."
+        links={[
+          { label: "Themes", href: "#themes" },
+          { label: "Features", href: "#features" },
+          { label: "Pricing", href: "/pricing" },
+          { label: "Privacy", href: "/privacy" },
+          { label: "Terms", href: "/terms" },
+          { label: "Abuse", href: "/abuse" },
+          { label: "Sign in", href: "/login" },
+        ]}
+      />
     </div>
   )
 }

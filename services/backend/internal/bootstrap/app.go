@@ -40,7 +40,8 @@ func New(ctx context.Context, cfg *config.Config) (*App, error) {
 	streamAdapter := stream.NewRedisStream(cacheClient.Raw)
 
 	repos := newRepositories(gdb)
-	svcs := newServices(cfg, repos, cacheStore, streamAdapter)
+	paymentRegistry := newPaymentRegistry(cfg)
+	svcs := newServices(cfg, repos, cacheStore, streamAdapter, paymentRegistry)
 
 	uploadHandler, err := newUploadHandler(cfg)
 	if err != nil {

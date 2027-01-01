@@ -2,9 +2,12 @@ package bootstrap
 
 import (
 	"log/slog"
+	"os"
+	"strings"
 
 	"github.com/vivek6201/biolynq/internal/adapters/http/handler"
 	"github.com/vivek6201/biolynq/internal/adapters/oauth"
+	"github.com/vivek6201/biolynq/internal/adapters/payment"
 	"github.com/vivek6201/biolynq/internal/adapters/storage"
 	"github.com/vivek6201/biolynq/internal/config"
 )
@@ -52,6 +55,40 @@ func newOAuthRegistry(cfg *config.Config) *oauth.Registry {
 		slog.Info("google oauth enabled", "redirect_url", redirectURL)
 	} else {
 		slog.Warn("GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET not set; Google OAuth disabled")
+	}
+	return registry
+}
+
+// newPaymentRegistry registers configured payment providers using the swappable adapter pattern.
+// Set PAYMENT_PROVIDER (e.g. "razorpay", "mock") to choose the active checkout provider.
+func newPaymentRegistry(cfg *config.Config) *payment.Registry {
+	registry := payment.NewRegistry()
+
+	if cfg.RazorpayKeyID != "" && cfg.RazorpayKeySecret != "" {
+		registry.Register(payment.NewRazorpayProvider(payment.RazorpayConfig{
+			KeyID:         cfg.RazorpayKeyID,
+			KeySecret:     cfg.RazorpayKeySecret,
+			WebhookSecret: cfg.RazorpayWebhookSecret,
+		}))
+		slog.Info("razorpay payment adapter enabled")
+	}
+
+	isProd := strings.EqualFold(os.Getenv("ENV"), "production")
+	if !isProd && (cfg.PaymentProvider == "mock" || cfg.PaymentMockWebhookSecret != "") {
+		registry.Register(payment.NewMockProvider(cfg.PaymentMockWebhookSecret))
+		slog.Info("mock payment adapter enabled")
+	} else if isProd && (cfg.PaymentProvider == "mock" || cfg.PaymentMockWebhookSecret != "") {
+		slog.Warn("ignoring mock payment adapter in production")
+	}
+
+	if cfg.PaymentProvider != "" {
+		if !registry.SetDefault(cfg.PaymentProvider) {
+			slog.Warn("configured PAYMENT_PROVIDER is not registered; payments may be disabled", "provider", cfg.PaymentProvider)
+		}
+	}
+
+	if len(registry.List()) == 0 {
+		slog.Warn("no payment providers configured; /v1/billing/checkout disabled")
 	}
 	return registry
 }

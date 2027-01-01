@@ -8,6 +8,7 @@ import { createAdminModule } from "./modules/admin/admin.api";
 import { createAdminAuthModule } from "./modules/admin-auth/admin-auth.api";
 import { createAnalyticsModule } from "./modules/analytics/analytics.api";
 import { createAuthModule } from "./modules/auth/auth.api";
+import { createBillingModule } from "./modules/billing/billing.api";
 import { createLinksModule } from "./modules/links/links.api";
 import { createPlansModule } from "./modules/plans/plans.api";
 import { createProfileModule } from "./modules/profile/profile.api";
@@ -31,6 +32,7 @@ export function createBioLynqClient(config: BioLynqClientConfig) {
         http.get<{ status: string }>("/readyz", { signal }),
     },
     auth: createAuthModule(http),
+    billing: createBillingModule(http),
     admin: createAdminModule(http),
     adminAuth: createAdminAuthModule(http),
     profile: createProfileModule(http),
@@ -62,6 +64,7 @@ export * from "./core/types";
 export * from "./core/validation";
 export * from "./modules/auth/auth.types";
 export * from "./modules/auth/auth.schemas";
+export * from "./modules/billing/billing.types";
 export * from "./modules/admin/admin.types";
 export * from "./modules/admin-auth/admin-auth.types";
 export * from "./modules/profile/profile.types";
