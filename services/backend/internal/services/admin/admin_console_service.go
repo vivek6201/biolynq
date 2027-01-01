@@ -246,7 +246,11 @@ func (s *ConsoleService) SetUserStatus(
 		return shared.ErrInvalidInput
 	}
 
-	if err := s.repo.UpdateUserStatus(ctx, userID, status); err != nil {
+	reason := strings.TrimSpace(in.Reason)
+	if status == models.UserStatusActive {
+		reason = ""
+	}
+	if err := s.repo.UpdateUserStatus(ctx, userID, status, reason); err != nil {
 		if errors.Is(err, dberr.ErrNotFound) {
 			return shared.ErrNotFound
 		}
@@ -265,6 +269,25 @@ func (s *ConsoleService) SetUserStatus(
 				for _, h := range hashes {
 					keys = append(keys, s.keys.Build("sess", "user", h))
 				}
+				_ = s.cache.Delete(ctx, keys...)
+			}
+		}
+	}
+
+	// Purge cached public bio page and link redirect keys immediately on suspend/reactivate.
+	if s.cache != nil {
+		if detail, err := s.repo.GetUserDetail(ctx, userID); err == nil && detail != nil {
+			keys := make([]string, 0, 1+len(detail.BioLinks)+len(detail.ShortLinks))
+			if detail.User.Username != "" {
+				keys = append(keys, s.keys.Build("pub", "profile", strings.ToLower(detail.User.Username)))
+			}
+			for _, bl := range detail.BioLinks {
+				keys = append(keys, s.keys.Build("redirect", "bio", bl.ID.String()))
+			}
+			for _, sl := range detail.ShortLinks {
+				keys = append(keys, s.keys.Build("redirect", "short", strings.ToLower(sl.Code)))
+			}
+			if len(keys) > 0 {
 				_ = s.cache.Delete(ctx, keys...)
 			}
 		}

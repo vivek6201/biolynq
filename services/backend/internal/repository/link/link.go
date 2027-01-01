@@ -93,6 +93,7 @@ func (r *gormBioLinkRepo) FindActiveTargetByID(ctx context.Context, id uuid.UUID
 		Table("bio_links").
 		Select("bio_links.id AS link_id, profiles.user_id AS owner_user_id, bio_links.url, bio_links.is_active").
 		Joins("JOIN profiles ON profiles.id = bio_links.profile_id AND profiles.deleted_at IS NULL").
+		Joins("JOIN users ON users.id = profiles.user_id AND users.status = ? AND users.deleted_at IS NULL", models.UserStatusActive).
 		Where("bio_links.id = ? AND bio_links.is_active = true AND bio_links.deleted_at IS NULL", id).
 		Take(&target).Error
 	if errors.Is(err, gorm.ErrRecordNotFound) {
@@ -218,7 +219,8 @@ func (r *gormShortLinkRepo) FindByIDAndUser(ctx context.Context, id, userID uuid
 func (r *gormShortLinkRepo) FindByCode(ctx context.Context, code string) (*models.ShortLink, error) {
 	var l models.ShortLink
 	err := r.db.WithContext(ctx).
-		Where("LOWER(code) = ?", strings.ToLower(strings.TrimSpace(code))).
+		Joins("JOIN users ON users.id = short_links.user_id AND users.status = ? AND users.deleted_at IS NULL", models.UserStatusActive).
+		Where("LOWER(short_links.code) = ?", strings.ToLower(strings.TrimSpace(code))).
 		First(&l).Error
 	if errors.Is(err, gorm.ErrRecordNotFound) {
 		return nil, dberr.ErrNotFound
