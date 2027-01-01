@@ -2,12 +2,23 @@
 
 import * as React from "react"
 import useSWR from "swr"
-import { ApiError, type PlanRecord } from "@workspace/api-client"
+import {
+  ApiError,
+  type FeatureCatalogItem,
+  type PlanRecord,
+} from "@workspace/api-client"
 import { Button } from "@workspace/ui/components/button"
 import { ConfirmDialog } from "@workspace/ui/components/confirm-dialog"
-import { Check, Lock, Pencil, Plus, Trash2 } from "lucide-react"
+import {
+  Tabs,
+  TabsContent,
+  TabsList,
+  TabsTrigger,
+} from "@workspace/ui/components/tabs"
+import { Check, Layers, Lock, Pencil, Plus, Sparkles, Trash2 } from "lucide-react"
 import { toast } from "sonner"
 
+import { FeatureFormDialog } from "@/features/plans/components/feature-form-dialog"
 import { PlanFormDialog } from "@/features/plans/components/plan-form-dialog"
 import { api } from "@/lib/api"
 
@@ -18,10 +29,15 @@ export function PlansClient({ canManage }: { canManage: boolean }) {
     mutate: mutatePlans,
   } = useSWR("admin-plans", () => api.admin.listPlans())
 
-  const { data: catalog } = useSWR("admin-features", () =>
-    api.admin.listFeatures(),
+  const { data: catalog, mutate: mutateFeatures } = useSWR(
+    "admin-features",
+    () => api.admin.listFeatures(),
   )
 
+  const [activeTab, setActiveTab] = React.useState<"plans" | "features">("plans")
+  const [featureDialogOpen, setFeatureDialogOpen] = React.useState(false)
+  const [editingFeature, setEditingFeature] =
+    React.useState<FeatureCatalogItem | null>(null)
   const [dialogOpen, setDialogOpen] = React.useState(false)
   const [editing, setEditing] = React.useState<PlanRecord | null>(null)
   const [pendingDelete, setPendingDelete] = React.useState<PlanRecord | null>(
@@ -68,12 +84,53 @@ export function PlansClient({ canManage }: { canManage: boolean }) {
           </p>
         </div>
         {canManage ? (
-          <Button onClick={openCreate} className="w-full sm:w-auto">
-            <Plus className="mr-1.5 h-4 w-4" />
-            <span>Create plan</span>
-          </Button>
+          activeTab === "plans" ? (
+            <Button onClick={openCreate} className="w-full sm:w-auto">
+              <Plus className="mr-1.5 h-4 w-4" />
+              <span>Create plan</span>
+            </Button>
+          ) : (
+            <Button
+              onClick={() => {
+                setEditingFeature(null)
+                setFeatureDialogOpen(true)
+              }}
+              className="w-full sm:w-auto"
+            >
+              <Plus className="mr-1.5 h-4 w-4" />
+              <span>Add feature</span>
+            </Button>
+          )
         ) : null}
       </div>
+
+      <Tabs
+        value={activeTab}
+        onValueChange={(next) => setActiveTab(next as "plans" | "features")}
+        className="space-y-5"
+      >
+        <TabsList className="w-full sm:w-fit">
+          <TabsTrigger value="plans" className="sm:flex-initial sm:px-4">
+            <Layers className="h-3.5 w-3.5" />
+            <span>Plans</span>
+            {plans ? (
+              <span className="ml-1 rounded-full bg-muted px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground">
+                {plans.length}
+              </span>
+            ) : null}
+          </TabsTrigger>
+          <TabsTrigger value="features" className="sm:flex-initial sm:px-4">
+            <Sparkles className="h-3.5 w-3.5" />
+            <span>Features</span>
+            {catalog ? (
+              <span className="ml-1 rounded-full bg-muted px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground">
+                {catalog.length}
+              </span>
+            ) : null}
+          </TabsTrigger>
+        </TabsList>
+
+        <TabsContent value="plans" className="mt-0">
 
       {plansLoading ? (
         <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
@@ -201,6 +258,81 @@ export function PlansClient({ canManage }: { canManage: boolean }) {
           ))}
         </div>
       )}
+
+      </TabsContent>
+
+        <TabsContent value="features" className="mt-0">
+          <div className="overflow-hidden rounded-2xl border border-border/70 bg-card">
+          {!catalog || catalog.length === 0 ? (
+            <p className="p-6 text-center text-xs text-muted-foreground">
+              No features registered yet.
+            </p>
+          ) : (
+            <div className="divide-y divide-border/60">
+              {catalog.map((feat) => (
+                <div
+                  key={feat.key}
+                  className="flex flex-col gap-2 px-4 py-3 sm:flex-row sm:items-center sm:justify-between"
+                >
+                  <div className="min-w-0">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="text-sm font-medium">{feat.name}</span>
+                      <span className="rounded-full bg-muted px-2 py-0.5 font-mono text-[10px] text-muted-foreground">
+                        {feat.key}
+                      </span>
+                      <span className="rounded-full border border-border px-2 py-0.5 font-mono text-[10px] uppercase text-muted-foreground">
+                        {feat.value_type}
+                      </span>
+                      <span className="rounded-full border border-border px-2 py-0.5 font-mono text-[10px] text-muted-foreground">
+                        {feat.category}
+                      </span>
+                      <span
+                        className={
+                          feat.is_available
+                            ? "rounded-full bg-emerald-500/15 px-2 py-0.5 font-mono text-[10px] font-medium text-emerald-700 dark:text-emerald-300"
+                            : "rounded-full bg-amber-500/15 px-2 py-0.5 font-mono text-[10px] font-medium text-amber-700 dark:text-amber-300"
+                        }
+                      >
+                        {feat.is_available ? "Live" : "Soon"}
+                      </span>
+                    </div>
+                    {feat.description ? (
+                      <p className="mt-0.5 text-xs text-muted-foreground">
+                        {feat.description}
+                      </p>
+                    ) : null}
+                  </div>
+                  {canManage ? (
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() => {
+                        setEditingFeature(feat)
+                        setFeatureDialogOpen(true)
+                      }}
+                      className="w-fit shrink-0"
+                    >
+                      <Pencil className="mr-1.5 h-3.5 w-3.5" />
+                      Edit
+                    </Button>
+                  ) : null}
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+        </TabsContent>
+      </Tabs>
+
+      <FeatureFormDialog
+        open={featureDialogOpen}
+        feature={editingFeature}
+        onOpenChange={setFeatureDialogOpen}
+        onSaved={() => {
+          void mutateFeatures()
+          void mutatePlans()
+        }}
+      />
 
       <PlanFormDialog
         open={dialogOpen}
