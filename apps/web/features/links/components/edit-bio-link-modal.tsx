@@ -17,7 +17,8 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@workspace/ui/components/dialog"
-import { Loader2, Pin, Save, Scissors } from "lucide-react"
+import Link from "next/link"
+import { Loader2, Lock, Pin, Save, Scissors } from "lucide-react"
 import { useForm, useWatch } from "react-hook-form"
 import { toast } from "sonner"
 
@@ -33,6 +34,11 @@ import {
 import { Badge, Input, Switch } from "@/components/ui/primitives"
 import { ThumbnailUploader } from "@/features/links/components/thumbnail-uploader"
 import { useAliasAvailability } from "@/hooks/use-availability"
+import {
+  isPlanUpgradeError,
+  toastUpgradeRequired,
+  useEntitlements,
+} from "@/hooks/use-entitlements"
 
 export function EditBioLinkModal({
   link,
@@ -58,9 +64,11 @@ export function EditBioLinkModal({
   const shorten = useWatch({ control: form.control, name: "shorten" })
   const alias = useWatch({ control: form.control, name: "alias" })
   const hasShortLink = Boolean(link?.short_link_id || link?.short_link)
+  const { has, loaded: entitlementsLoaded } = useEntitlements()
+  const canCustomAlias = !entitlementsLoaded || has("custom_aliases")
   const aliasCheck = useAliasAvailability(
     alias,
-    !hasShortLink && shorten && alias.trim().length > 0,
+    !hasShortLink && canCustomAlias && shorten && alias.trim().length > 0,
   )
 
   React.useEffect(() => {
@@ -98,9 +106,13 @@ export function EditBioLinkModal({
       })
       onClose()
     } catch (err) {
-      toast.error(
-        err instanceof ApiError ? err.message : "Could not update link",
-      )
+      if (isPlanUpgradeError(err)) {
+        toastUpgradeRequired(err.message)
+      } else {
+        toast.error(
+          err instanceof ApiError ? err.message : "Could not update link",
+        )
+      }
     }
   }
 
@@ -245,16 +257,33 @@ export function EditBioLinkModal({
                     name="alias"
                     render={({ field }) => (
                       <FormItem>
-                        <div className="flex items-center justify-between">
-                          <FormLabel>Custom alias</FormLabel>
+                        <div className="flex items-center justify-between gap-2">
+                          <div className="flex items-center gap-2">
+                            <FormLabel>Custom alias</FormLabel>
+                            {!canCustomAlias ? (
+                              <Link
+                                href="/pricing"
+                                className="inline-flex items-center gap-0.5 rounded-full bg-amber-500/15 px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wide text-amber-700 hover:bg-amber-500/20 dark:text-amber-300"
+                              >
+                                <Lock className="h-2.5 w-2.5" />
+                                Upgrade
+                              </Link>
+                            ) : null}
+                          </div>
                           <span className="text-[11px] text-muted-foreground">
-                            Optional — auto-generated if empty
+                            {canCustomAlias
+                              ? "Optional — auto-generated if empty"
+                              : "Auto Base62 code on current plan"}
                           </span>
                         </div>
                         <FormControl>
-                          <Input placeholder="my-portfolio" {...field} />
+                          <Input
+                            placeholder={canCustomAlias ? "my-portfolio" : "Upgrade to unlock"}
+                            disabled={!canCustomAlias}
+                            {...field}
+                          />
                         </FormControl>
-                        {alias.trim().length >= 3 ? (
+                        {canCustomAlias && alias.trim().length >= 3 ? (
                           <AvailabilityStatus
                             checking={aliasCheck.checking}
                             available={aliasCheck.available}

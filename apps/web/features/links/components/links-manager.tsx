@@ -9,7 +9,8 @@ import {
   type BioLink,
   type CreateBioLinkFormValues,
 } from "@workspace/api-client"
-import { Link2, Loader2, Pin, Plus, Scissors } from "lucide-react"
+import Link from "next/link"
+import { Link2, Loader2, Lock, Pin, Plus, Scissors } from "lucide-react"
 import { AnimatePresence, motion } from "motion/react"
 import { ConfirmDialog } from "@workspace/ui/components/confirm-dialog"
 import { useForm, useWatch } from "react-hook-form"
@@ -42,6 +43,11 @@ import {
   Switch,
 } from "@/components/ui/primitives"
 import { useAliasAvailability } from "@/hooks/use-availability"
+import {
+  isPlanUpgradeError,
+  toastUpgradeRequired,
+  useEntitlements,
+} from "@/hooks/use-entitlements"
 import { useBioLinkActions } from "@/features/links/hooks/use-link-actions"
 
 export function LinksManager() {
@@ -55,6 +61,8 @@ export function LinksManager() {
     removeLink,
     moveLink,
   } = useBioLinkActions()
+  const { has, loaded: entitlementsLoaded } = useEntitlements()
+  const canCustomAlias = !entitlementsLoaded || has("custom_aliases")
   const [editingLink, setEditingLink] = React.useState<BioLink | null>(null)
   const [pendingDeleteId, setPendingDeleteId] = React.useState<string | null>(
     null,
@@ -95,7 +103,11 @@ export function LinksManager() {
       })
       form.reset()
     } catch (err) {
-      toast.error(err instanceof ApiError ? err.message : "Could not add link")
+      if (isPlanUpgradeError(err)) {
+        toastUpgradeRequired(err.message)
+      } else {
+        toast.error(err instanceof ApiError ? err.message : "Could not add link")
+      }
     }
   }
 
@@ -201,16 +213,33 @@ export function LinksManager() {
                       name="alias"
                       render={({ field }) => (
                         <FormItem>
-                          <div className="flex items-center justify-between">
-                            <FormLabel>Custom alias (optional)</FormLabel>
+                          <div className="flex items-center justify-between gap-2">
+                            <div className="flex items-center gap-2">
+                              <FormLabel>Custom alias (optional)</FormLabel>
+                              {!canCustomAlias ? (
+                                <Link
+                                  href="/pricing"
+                                  className="inline-flex items-center gap-0.5 rounded-full bg-amber-500/15 px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wide text-amber-700 hover:bg-amber-500/20 dark:text-amber-300"
+                                >
+                                  <Lock className="h-2.5 w-2.5" />
+                                  Upgrade
+                                </Link>
+                              ) : null}
+                            </div>
                             <span className="text-[11px] text-muted-foreground">
-                              Leave blank for auto Base62 code
+                              {canCustomAlias
+                                ? "Leave blank for auto Base62 code"
+                                : "Auto Base62 code on current plan"}
                             </span>
                           </div>
                           <FormControl>
-                            <Input placeholder="launch26" {...field} />
+                            <Input
+                              placeholder={canCustomAlias ? "launch26" : "Upgrade to unlock"}
+                              disabled={!canCustomAlias}
+                              {...field}
+                            />
                           </FormControl>
-                          {alias.trim().length >= 3 ? (
+                          {canCustomAlias && alias.trim().length >= 3 ? (
                             <AvailabilityStatus
                               checking={aliasCheck.checking}
                               available={aliasCheck.available}

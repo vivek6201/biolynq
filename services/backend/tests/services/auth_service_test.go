@@ -58,6 +58,10 @@ func (m *memUserRepo) SoftDeleteAccount(_ context.Context, userID uuid.UUID, eve
 	return res, nil
 }
 
+func (m *memUserRepo) SuspendUnverifiedBefore(_ context.Context, _, _ time.Time) (*authrepo.SuspendedUnverifiedResult, error) {
+	return &authrepo.SuspendedUnverifiedResult{}, nil
+}
+
 func (m *memUserRepo) CreateWithProfile(_ context.Context, u *models.User, p *models.Profile) error {
 	if _, exists := m.byEmail[u.Email]; exists {
 		return dberr.ErrConflict

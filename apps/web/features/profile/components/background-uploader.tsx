@@ -1,6 +1,7 @@
 "use client"
 
-import { ImagePlus, Loader2, Trash2 } from "lucide-react"
+import Link from "next/link"
+import { ImagePlus, Loader2, Lock, Trash2 } from "lucide-react"
 
 import {
   ALLOWED_BG_IMAGE_ACCEPT,
@@ -13,9 +14,11 @@ const MAX_BG_BYTES = 10 * 1024 * 1024 // 10 MB (allows animated GIFs)
 export function BackgroundUploader({
   value,
   onChange,
+  locked = false,
 }: {
   value: string
   onChange: (nextUrl: string) => void
+  locked?: boolean
 }) {
   const { inputRef, uploading, handleFile, openPicker } = useImageUpload({
     purpose: "background",
@@ -61,15 +64,25 @@ export function BackgroundUploader({
         }}
       />
       <div className="flex shrink-0 items-center gap-2">
-        <button
-          type="button"
-          disabled={uploading}
-          onClick={openPicker}
-          className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-border bg-background px-3 text-xs font-medium shadow-xs transition hover:bg-accent disabled:opacity-60"
-        >
-          {uploading ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : null}
-          <span>{uploading ? "Uploading…" : value ? "Change" : "Upload"}</span>
-        </button>
+        {locked && !value ? (
+          <Link
+            href="/pricing"
+            className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-amber-500/40 bg-amber-500/10 px-3 text-xs font-medium text-amber-700 transition hover:bg-amber-500/15 dark:text-amber-300"
+          >
+            <Lock className="h-3.5 w-3.5" />
+            <span>Upgrade</span>
+          </Link>
+        ) : (
+          <button
+            type="button"
+            disabled={uploading || locked}
+            onClick={openPicker}
+            className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-border bg-background px-3 text-xs font-medium shadow-xs transition hover:bg-accent disabled:opacity-60"
+          >
+            {uploading ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : null}
+            <span>{uploading ? "Uploading…" : value ? "Change" : "Upload"}</span>
+          </button>
+        )}
         {value ? (
           <button
             type="button"

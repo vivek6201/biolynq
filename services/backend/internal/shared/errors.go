@@ -16,4 +16,6 @@ var (
 	ErrShortLinkNotFound    = errors.New("short link not found")
 	ErrAliasNotAvailable    = errors.New("alias is not available")
 	ErrRedirectNotFound     = errors.New("redirect target not found")
+	ErrPlanFeatureRequired  = errors.New("your current plan does not include this feature")
+	ErrPlanLimitReached     = errors.New("you have reached your plan limit")
 )

@@ -30,6 +30,11 @@ func main() {
 	}
 	defer func() { _ = db.Close(gdb) }()
 
+	if err := seedPlansAndFeatures(ctx, gdb); err != nil {
+		slog.Error("failed to seed plans and features", "error", err)
+		os.Exit(1)
+	}
+
 	isProd := os.Getenv("ENV") == "production"
 	email := os.Getenv("SEED_ADMIN_EMAIL")
 	password := os.Getenv("SEED_ADMIN_PASSWORD")

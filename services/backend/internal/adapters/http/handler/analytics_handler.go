@@ -143,6 +143,9 @@ func mapAnalyticsError(c *fiber.Ctx, err error) error {
 		errors.Is(err, shared.ErrBioLinkNotFound),
 		errors.Is(err, shared.ErrShortLinkNotFound):
 		return utils.FailMessage(c, fiber.StatusNotFound, "NOT_FOUND", err.Error())
+	case errors.Is(err, shared.ErrPlanFeatureRequired),
+		errors.Is(err, shared.ErrPlanLimitReached):
+		return utils.FailMessage(c, fiber.StatusForbidden, "PLAN_UPGRADE_REQUIRED", err.Error())
 	default:
 		return utils.FailMessage(c, fiber.StatusInternalServerError, "INTERNAL_ERROR", "analytics query failed")
 	}

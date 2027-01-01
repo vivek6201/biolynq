@@ -65,11 +65,12 @@ func (r *gormRepo) FindByUserID(ctx context.Context, userID uuid.UUID) (*models.
 func (r *gormRepo) FindPublicByUsername(ctx context.Context, username string) (*models.Profile, error) {
 	var p models.Profile
 	err := r.db.WithContext(ctx).
+		Joins("JOIN users ON users.id = profiles.user_id AND users.status = ? AND users.deleted_at IS NULL", models.UserStatusActive).
 		Preload("BioLinks", func(tx *gorm.DB) *gorm.DB {
 			return tx.Where("is_active = true").Order("position ASC, created_at ASC")
 		}).
 		Preload("BioLinks.ShortLink", "is_active = true").
-		Where("LOWER(username) = ? AND is_published = true", strings.ToLower(strings.TrimSpace(username))).
+		Where("LOWER(profiles.username) = ? AND profiles.is_published = true", strings.ToLower(strings.TrimSpace(username))).
 		First(&p).Error
 	if errors.Is(err, gorm.ErrRecordNotFound) {
 		return nil, dberr.ErrNotFound
@@ -87,9 +88,10 @@ func (r *gormRepo) ListPublishedUsernames(ctx context.Context, limit int) ([]Pub
 	var entries []PublishedProfileEntry
 	err := r.db.WithContext(ctx).
 		Model(&models.Profile{}).
-		Select("username, updated_at").
-		Where("is_published = true AND deleted_at IS NULL").
-		Order("updated_at DESC").
+		Select("profiles.username, profiles.updated_at").
+		Joins("JOIN users ON users.id = profiles.user_id AND users.status = ? AND users.deleted_at IS NULL", models.UserStatusActive).
+		Where("profiles.is_published = true AND profiles.deleted_at IS NULL").
+		Order("profiles.updated_at DESC").
 		Limit(limit).
 		Find(&entries).Error
 	return entries, err

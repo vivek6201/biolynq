@@ -1,8 +1,7 @@
 import Link from "next/link"
-import { ArrowLeft } from "lucide-react"
 
 import { BrandLogo } from "@/components/brand-logo"
-import { ThemeToggle } from "@/components/theme-toggle"
+import { SiteNavbar } from "@/components/site-navbar"
 import { cn } from "@workspace/ui/lib/utils"
 
 const LEGAL_LINKS = [
@@ -26,27 +25,11 @@ export function LegalShell({
 }) {
   return (
     <div className="min-h-screen bg-background text-foreground">
-      <header className="sticky top-0 z-40 border-b border-border/50 bg-background/80 backdrop-blur-xl">
-        <div className="mx-auto flex h-14 max-w-5xl items-center justify-between gap-4 px-4 sm:h-16 sm:px-6">
-          <div className="flex items-center gap-4">
-            <BrandLogo />
-            <span className="hidden text-border sm:inline">|</span>
-            <span className="hidden text-xs font-medium tracking-wide text-muted-foreground uppercase sm:inline">
-              Trust Center
-            </span>
-          </div>
-          <div className="flex items-center gap-3">
-            <Link
-              href="/"
-              className="hidden items-center gap-1.5 text-xs font-medium text-muted-foreground transition hover:text-foreground sm:inline-flex"
-            >
-              <ArrowLeft className="h-3.5 w-3.5" />
-              <span>Back home</span>
-            </Link>
-            <ThemeToggle />
-          </div>
-        </div>
-      </header>
+      <SiteNavbar
+        backHref="/"
+        backLabel="Back home"
+        maxWidthClass="max-w-5xl"
+      />
 
       <main className="mx-auto max-w-3xl px-4 py-12 sm:px-6 sm:py-16">
         <nav

@@ -3,6 +3,7 @@ package link
 import (
 	"context"
 	"errors"
+	"fmt"
 	"strings"
 
 	"github.com/google/uuid"
@@ -10,6 +11,7 @@ import (
 
 	"github.com/vivek6201/biolynq/internal/models"
 	"github.com/vivek6201/biolynq/internal/repository/dberr"
+	"github.com/vivek6201/biolynq/internal/shared"
 )
 
 // BioLinkTarget holds the minimal projection needed for fast bio-link redirects and telemetry.
@@ -28,6 +30,7 @@ type BioLinkRepository interface {
 	FindActiveTargetByID(ctx context.Context, id uuid.UUID) (*BioLinkTarget, error)
 	Create(ctx context.Context, link *models.BioLink) error
 	CreateWithShortLink(ctx context.Context, link *models.BioLink, shortLink *models.ShortLink) error
+	CreateWithShortLinkLimit(ctx context.Context, link *models.BioLink, shortLink *models.ShortLink, maxActive int) error
 	Update(ctx context.Context, link *models.BioLink) error
 	Delete(ctx context.Context, id, profileID uuid.UUID) error
 	Reorder(ctx context.Context, profileID uuid.UUID, orderedIDs []uuid.UUID) error
@@ -40,7 +43,9 @@ type ShortLinkRepository interface {
 	FindByIDAndUser(ctx context.Context, id, userID uuid.UUID) (*models.ShortLink, error)
 	FindByCode(ctx context.Context, code string) (*models.ShortLink, error)
 	Create(ctx context.Context, shortLink *models.ShortLink) error
+	CreateWithActiveLimit(ctx context.Context, shortLink *models.ShortLink, maxActive int) error
 	Update(ctx context.Context, shortLink *models.ShortLink) error
+	UpdateWithActiveLimit(ctx context.Context, shortLink *models.ShortLink, maxActive int) error
 	Delete(ctx context.Context, id, userID uuid.UUID) error
 }
 
@@ -93,6 +98,7 @@ func (r *gormBioLinkRepo) FindActiveTargetByID(ctx context.Context, id uuid.UUID
 		Table("bio_links").
 		Select("bio_links.id AS link_id, profiles.user_id AS owner_user_id, bio_links.url, bio_links.is_active").
 		Joins("JOIN profiles ON profiles.id = bio_links.profile_id AND profiles.deleted_at IS NULL").
+		Joins("JOIN users ON users.id = profiles.user_id AND users.status = ? AND users.deleted_at IS NULL", models.UserStatusActive).
 		Where("bio_links.id = ? AND bio_links.is_active = true AND bio_links.deleted_at IS NULL", id).
 		Take(&target).Error
 	if errors.Is(err, gorm.ErrRecordNotFound) {
@@ -109,7 +115,14 @@ func (r *gormBioLinkRepo) Create(ctx context.Context, l *models.BioLink) error {
 }
 
 func (r *gormBioLinkRepo) CreateWithShortLink(ctx context.Context, l *models.BioLink, shortLink *models.ShortLink) error {
+	return r.CreateWithShortLinkLimit(ctx, l, shortLink, -1)
+}
+
+func (r *gormBioLinkRepo) CreateWithShortLinkLimit(ctx context.Context, l *models.BioLink, shortLink *models.ShortLink, maxActive int) error {
 	return r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		if err := enforceShortLinkLimitTx(tx, shortLink.UserID, maxActive); err != nil {
+			return err
+		}
 		if err := tx.Create(shortLink).Error; err != nil {
 			return dberr.MapPGError(err)
 		}
@@ -218,7 +231,8 @@ func (r *gormShortLinkRepo) FindByIDAndUser(ctx context.Context, id, userID uuid
 func (r *gormShortLinkRepo) FindByCode(ctx context.Context, code string) (*models.ShortLink, error) {
 	var l models.ShortLink
 	err := r.db.WithContext(ctx).
-		Where("LOWER(code) = ?", strings.ToLower(strings.TrimSpace(code))).
+		Joins("JOIN users ON users.id = short_links.user_id AND users.status = ? AND users.deleted_at IS NULL", models.UserStatusActive).
+		Where("LOWER(short_links.code) = ?", strings.ToLower(strings.TrimSpace(code))).
 		First(&l).Error
 	if errors.Is(err, gorm.ErrRecordNotFound) {
 		return nil, dberr.ErrNotFound
@@ -231,6 +245,55 @@ func (r *gormShortLinkRepo) FindByCode(ctx context.Context, code string) (*model
 
 func (r *gormShortLinkRepo) Create(ctx context.Context, shortLink *models.ShortLink) error {
 	return dberr.MapPGError(r.db.WithContext(ctx).Create(shortLink).Error)
+}
+
+// CreateWithActiveLimit atomically enforces maxActive active short links per user using a
+// transaction-scoped advisory lock, eliminating TOCTOU races on concurrent creates.
+func (r *gormShortLinkRepo) CreateWithActiveLimit(ctx context.Context, shortLink *models.ShortLink, maxActive int) error {
+	if maxActive < 0 {
+		return r.Create(ctx, shortLink)
+	}
+	return r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		if err := enforceShortLinkLimitTx(tx, shortLink.UserID, maxActive); err != nil {
+			return err
+		}
+		return dberr.MapPGError(tx.Create(shortLink).Error)
+	})
+}
+
+// UpdateWithActiveLimit atomically enforces maxActive when re-enabling a paused short link.
+func (r *gormShortLinkRepo) UpdateWithActiveLimit(ctx context.Context, shortLink *models.ShortLink, maxActive int) error {
+	if maxActive < 0 {
+		return r.Update(ctx, shortLink)
+	}
+	return r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		if err := enforceShortLinkLimitTx(tx, shortLink.UserID, maxActive); err != nil {
+			return err
+		}
+		return dberr.MapPGError(tx.Model(shortLink).
+			Select("target_url", "is_active", "deep_link_config", "expires_at").
+			Updates(shortLink).Error)
+	})
+}
+
+func enforceShortLinkLimitTx(tx *gorm.DB, userID uuid.UUID, maxActive int) error {
+	if maxActive < 0 {
+		return nil
+	}
+	lockKey := "short_links:" + userID.String()
+	if err := tx.Exec("SELECT pg_advisory_xact_lock(hashtext(?))", lockKey).Error; err != nil {
+		return err
+	}
+	var activeCount int64
+	if err := tx.Model(&models.ShortLink{}).
+		Where("user_id = ? AND is_active = true AND deleted_at IS NULL", userID).
+		Count(&activeCount).Error; err != nil {
+		return err
+	}
+	if activeCount >= int64(maxActive) {
+		return fmt.Errorf("%w: maximum of %d active short links reached", shared.ErrPlanLimitReached, maxActive)
+	}
+	return nil
 }
 
 func (r *gormShortLinkRepo) Update(ctx context.Context, shortLink *models.ShortLink) error {

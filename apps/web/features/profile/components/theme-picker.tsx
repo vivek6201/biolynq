@@ -1,7 +1,7 @@
 "use client"
 
 import * as React from "react"
-import { Check } from "lucide-react"
+import { Check, Lock } from "lucide-react"
 import { motion } from "motion/react"
 
 import {
@@ -10,14 +10,20 @@ import {
   type BioThemeCategory,
   type BioThemeId,
 } from "@/features/bio/themes"
+import {
+  FREE_THEME_PRESETS,
+  toastUpgradeRequired,
+} from "@/hooks/use-entitlements"
 import { cn } from "@workspace/ui/lib/utils"
 
 export function ThemePicker({
   value,
   onChange,
+  canUseAllThemes = true,
 }: {
   value: BioThemeId
   onChange: (next: BioThemeId) => void
+  canUseAllThemes?: boolean
 }) {
   const [category, setCategory] = React.useState<"all" | BioThemeCategory>("all")
 
@@ -61,6 +67,7 @@ export function ThemePicker({
       <div className="grid gap-3 sm:grid-cols-2">
         {filtered.map((theme) => {
           const selected = value === theme.id
+          const locked = !canUseAllThemes && !FREE_THEME_PRESETS.has(theme.id)
           return (
             <motion.button
               key={theme.id}
@@ -68,12 +75,22 @@ export function ThemePicker({
               type="button"
               whileHover={{ y: -1 }}
               whileTap={{ scale: 0.98 }}
-              onClick={() => onChange(theme.id)}
+              onClick={() => {
+                if (locked) {
+                  toastUpgradeRequired(
+                    `${theme.name} requires an upgraded plan to unlock all themes.`,
+                  )
+                  return
+                }
+                onChange(theme.id)
+              }}
               className={cn(
                 "relative flex items-center gap-3 rounded-2xl border p-3 text-left transition-colors",
                 selected
                   ? "border-indigo-500 bg-indigo-500/5"
-                  : "border-border/70 bg-background/60 hover:border-foreground/30",
+                  : locked
+                    ? "border-border/50 bg-muted/20 opacity-80 hover:border-violet-500/40"
+                    : "border-border/70 bg-background/60 hover:border-foreground/30",
               )}
             >
               {selected ? (
@@ -129,6 +146,12 @@ export function ThemePicker({
               <div className="min-w-0">
                 <div className="flex items-center gap-1.5">
                   <p className="truncate text-xs font-semibold">{theme.name}</p>
+                  {locked ? (
+                    <span className="inline-flex shrink-0 items-center gap-0.5 rounded-full bg-amber-500/15 px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wide text-amber-700 dark:text-amber-300">
+                      <Lock className="h-2.5 w-2.5" />
+                      Upgrade
+                    </span>
+                  ) : null}
                   {theme.category === "anime" ? (
                     <span className="shrink-0 rounded-full bg-violet-500/12 px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wide text-violet-600 dark:text-violet-300">
                       Anime

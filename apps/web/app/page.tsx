@@ -13,6 +13,7 @@ import {
   Zap,
 } from "lucide-react"
 
+import { SiteNavbar } from "@/components/site-navbar"
 import { BrandLogo } from "@/components/brand-logo"
 import { SpotlightCard } from "@/components/motion/primitives"
 import { ThemeToggle } from "@/components/theme-toggle"
@@ -105,29 +106,15 @@ export default function LandingPage() {
       />
 
       {/* Sticky Studio Navbar */}
-      <header className="sticky top-0 z-40 border-b border-border/50 bg-background/75 backdrop-blur-xl">
-        <div className="mx-auto flex h-14 max-w-6xl items-center justify-between gap-3 px-4 sm:h-16 sm:px-6">
-          <BrandLogo />
-          <nav className="hidden items-center gap-7 text-sm text-muted-foreground md:flex">
-            <a href="#themes" className="transition hover:text-foreground">
-              Themes
-            </a>
-            <a href="#features" className="transition hover:text-foreground">
-              Features
-            </a>
-            <a
-              href="#how-it-works"
-              className="transition hover:text-foreground"
-            >
-              Workflow
-            </a>
-          </nav>
-          <div className="flex shrink-0 items-center gap-2 sm:gap-2.5">
-            <ThemeToggle />
-            <LandingNavActions />
-          </div>
-        </div>
-      </header>
+      <SiteNavbar
+        navLinks={[
+          { label: "Themes", href: "#themes" },
+          { label: "Features", href: "#features" },
+          { label: "Workflow", href: "#how-it-works" },
+          { label: "Pricing", href: "/pricing" },
+        ]}
+        showAuthActions
+      />
 
       <main className="relative z-10">
         {/* Studio Hero — centered editorial typography + live interactive stage */}
@@ -360,6 +347,9 @@ export default function LandingPage() {
             <a href="#features" className="transition hover:text-foreground">
               Features
             </a>
+            <Link href="/pricing" className="transition hover:text-foreground">
+              Pricing
+            </Link>
             <Link href="/privacy" className="transition hover:text-foreground">
               Privacy
             </Link>

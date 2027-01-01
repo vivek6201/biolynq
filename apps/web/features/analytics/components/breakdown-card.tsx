@@ -9,19 +9,20 @@ export function BreakdownCard({
   items,
 }: {
   title: string
-  items: BreakdownItem[]
+  items?: BreakdownItem[] | null
 }) {
-  const max = Math.max(1, ...items.map((i) => i.count))
+  const safeItems = items ?? []
+  const max = Math.max(1, ...safeItems.map((i) => i.count))
   return (
     <SpotlightCard className="p-5">
       <h3 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
         {title}
       </h3>
-      {items.length === 0 ? (
+      {safeItems.length === 0 ? (
         <p className="mt-4 text-xs text-muted-foreground">No data yet.</p>
       ) : (
         <div className="mt-4 space-y-3">
-          {items.map((item) => (
+          {safeItems.map((item) => (
             <div key={item.value} className="space-y-1">
               <div className="flex items-center justify-between text-xs">
                 <span className="truncate font-medium">{item.value}</span>

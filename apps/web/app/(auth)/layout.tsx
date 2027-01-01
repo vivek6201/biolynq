@@ -1,7 +1,6 @@
 import { redirect } from "next/navigation"
 
-import { BrandLogo } from "@/components/brand-logo"
-import { ThemeToggle } from "@/components/theme-toggle"
+import { SiteNavbar } from "@/components/site-navbar"
 import { AuthShowcase } from "@/features/auth/components/auth-showcase"
 import { getServerSession } from "@/features/auth/lib/session"
 
@@ -19,10 +18,12 @@ export default async function AuthLayout({
     <div className="grid min-h-screen bg-background lg:grid-cols-12">
       {/* Left: Form Column */}
       <div className="flex flex-col lg:col-span-6 xl:col-span-5">
-        <header className="flex h-16 items-center justify-between px-6 sm:px-10">
-          <BrandLogo />
-          <ThemeToggle />
-        </header>
+        <SiteNavbar
+          sticky={false}
+          bordered={false}
+          maxWidthClass=""
+          containerClassName="h-16 px-6 sm:px-10"
+        />
         <main className="flex flex-1 items-center justify-center px-6 pb-12 pt-4 sm:px-10">
           <div className="w-full max-w-sm">{children}</div>
         </main>

@@ -74,6 +74,14 @@ func (f *fakeShortLinkRepo) Create(_ context.Context, sl *models.ShortLink) erro
 	return nil
 }
 
+func (f *fakeShortLinkRepo) CreateWithActiveLimit(ctx context.Context, sl *models.ShortLink, _ int) error {
+	return f.Create(ctx, sl)
+}
+
+func (f *fakeShortLinkRepo) UpdateWithActiveLimit(ctx context.Context, sl *models.ShortLink, _ int) error {
+	return f.Update(ctx, sl)
+}
+
 func (f *fakeShortLinkRepo) Update(_ context.Context, sl *models.ShortLink) error {
 	if _, ok := f.byID[sl.ID]; !ok {
 		return dberr.ErrNotFound

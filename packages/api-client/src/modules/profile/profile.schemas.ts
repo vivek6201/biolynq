@@ -49,5 +49,6 @@ export const profileSchema = z.object({
       "Background URL must be a valid http or https URL",
     )
     .optional(),
+  hide_branding: z.boolean().optional(),
 });
 export type ProfileFormValues = z.infer<typeof profileSchema>;

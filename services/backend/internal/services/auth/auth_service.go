@@ -80,6 +80,10 @@ type AuthResult struct {
 	ExpiresAt time.Time
 }
 
+// PlanResolver resolves a plan slug to its dynamic entitlement payload.
+// Kept as an interface so billing/plan storage can be swapped freely.
+type PlanResolver func(ctx context.Context, slug string) (any, error)
+
 // UserPrincipal represents an authenticated creator/user on a request.
 type UserPrincipal struct {
 	UserID        uuid.UUID `json:"user_id"`
@@ -87,6 +91,9 @@ type UserPrincipal struct {
 	Email         string    `json:"email"`
 	Username      string    `json:"username"`
 	EmailVerified bool      `json:"email_verified"`
+	Plan          string     `json:"plan"`
+	PlanExpiresAt *time.Time `json:"plan_expires_at,omitempty"`
+	Entitlements  any        `json:"entitlements,omitempty"`
 	ExpiresAt     time.Time `json:"expires_at"`
 }
 
@@ -101,6 +108,13 @@ type AuthService struct {
 	sessionTTL    time.Duration
 	emailSender   email.Sender
 	appURL        string
+	planResolver  PlanResolver
+}
+
+// WithPlanResolver attaches a dynamic DB-driven entitlement resolver to AuthService.
+func (s *AuthService) WithPlanResolver(resolver PlanResolver) *AuthService {
+	s.planResolver = resolver
+	return s
 }
 
 // NewAuthService constructs an AuthService.
@@ -214,7 +228,7 @@ func (s *AuthService) Login(ctx context.Context, in LoginInput, meta ClientMeta)
 		return nil, shared.ErrInvalidCredentials
 	}
 	if user.Status != models.UserStatusActive {
-		return nil, shared.ErrAccountSuspended
+		return nil, accountSuspendedError(user)
 	}
 
 	rawToken, expiresAt, err := s.issueSession(ctx, user, meta)
@@ -261,12 +275,26 @@ func (s *AuthService) Authenticate(ctx context.Context, rawToken string) (*UserP
 		username = user.Profile.Username
 	}
 
+	plan := user.EffectivePlan()
+	var entitlements any
+	if s.planResolver != nil {
+		if resolved, err := s.planResolver(ctx, plan); err == nil {
+			entitlements = resolved
+		}
+	}
+	var planExpiresAt *time.Time
+	if plan != models.UserPlanFree {
+		planExpiresAt = user.PlanExpiresAt
+	}
 	principal := &UserPrincipal{
 		UserID:        user.ID,
 		SessionID:     sess.ID,
 		Email:         user.Email,
 		Username:      username,
 		EmailVerified: user.EmailVerifiedAt != nil,
+		Plan:          plan,
+		PlanExpiresAt: planExpiresAt,
+		Entitlements:  entitlements,
 		ExpiresAt:     sess.ExpiresAt,
 	}
 
@@ -717,7 +745,7 @@ func (s *AuthService) VerifyEmailOTP(ctx context.Context, rawEmail, code string,
 		}
 	} else {
 		if user.Status != models.UserStatusActive {
-			return nil, shared.ErrAccountSuspended
+			return nil, accountSuspendedError(user)
 		}
 		if user.EmailVerifiedAt == nil {
 			if err := s.users.MarkEmailVerified(ctx, user.ID, now); err == nil {
@@ -915,6 +943,15 @@ func (s *AuthService) ResetPassword(ctx context.Context, rawEmail, code, newPass
 	return nil
 }
 
+func accountSuspendedError(user *models.User) error {
+	if user != nil {
+		if reason := strings.TrimSpace(user.StatusReason); reason != "" {
+			return fmt.Errorf("%w: %s", shared.ErrAccountSuspended, reason)
+		}
+	}
+	return shared.ErrAccountSuspended
+}
+
 func (s *AuthService) evictSessions(ctx context.Context, hashes []string) {
 	if s.cache == nil || len(hashes) == 0 {
 		return
@@ -980,12 +1017,26 @@ func (s *AuthService) issueSession(ctx context.Context, user *models.User, meta 
 		username = user.Profile.Username
 	}
 
+	plan := user.EffectivePlan()
+	var entitlements any
+	if s.planResolver != nil {
+		if resolved, err := s.planResolver(ctx, plan); err == nil {
+			entitlements = resolved
+		}
+	}
+	var planExpiresAt *time.Time
+	if plan != models.UserPlanFree {
+		planExpiresAt = user.PlanExpiresAt
+	}
 	principal := &UserPrincipal{
 		UserID:        user.ID,
 		SessionID:     sess.ID,
 		Email:         user.Email,
 		Username:      username,
 		EmailVerified: user.EmailVerifiedAt != nil,
+		Plan:          plan,
+		PlanExpiresAt: planExpiresAt,
+		Entitlements:  entitlements,
 		ExpiresAt:     expiresAt,
 	}
 	shared.WriteCachedJSON(ctx, s.cache, s.keys.Build("sess", "user", tokenHash), principal, s.sessionTTL)

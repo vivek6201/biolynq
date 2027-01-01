@@ -1,11 +1,24 @@
 export type UserStatus = "active" | "suspended";
 
+export type UserPlan = string;
+
+export interface FeatureValue {
+  enabled: boolean;
+  limit?: number; // -1 means unlimited
+}
+
+export interface PlanEntitlements {
+  plan: UserPlan;
+  features: Record<string, FeatureValue>;
+}
+
 export interface AuthUserSummary {
   id: string;
   email: string;
   status: UserStatus;
   username: string;
   email_verified: boolean;
+  plan?: UserPlan;
 }
 
 export interface AuthSessionResponse {
@@ -19,6 +32,9 @@ export interface UserPrincipal {
   email: string;
   username: string;
   email_verified: boolean;
+  plan: UserPlan;
+  plan_expires_at?: string | null;
+  entitlements: PlanEntitlements;
   expires_at: string;
 }
 

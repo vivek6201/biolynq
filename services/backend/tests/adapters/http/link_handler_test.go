@@ -68,6 +68,14 @@ func (s *stubHTTPShortLinkRepo) Create(_ context.Context, sl *models.ShortLink) 
 	return nil
 }
 
+func (s *stubHTTPShortLinkRepo) CreateWithActiveLimit(ctx context.Context, sl *models.ShortLink, _ int) error {
+	return s.Create(ctx, sl)
+}
+
+func (s *stubHTTPShortLinkRepo) UpdateWithActiveLimit(ctx context.Context, sl *models.ShortLink, _ int) error {
+	return s.Update(ctx, sl)
+}
+
 func (s *stubHTTPShortLinkRepo) Update(_ context.Context, sl *models.ShortLink) error {
 	s.byID[sl.ID] = sl
 	return nil
@@ -145,6 +153,10 @@ func (s *stubHTTPBioLinkRepo) CreateWithShortLink(ctx context.Context, l *models
 	l.ShortLink = sl
 	s.byID[l.ID] = l
 	return nil
+}
+
+func (s *stubHTTPBioLinkRepo) CreateWithShortLinkLimit(ctx context.Context, l *models.BioLink, sl *models.ShortLink, _ int) error {
+	return s.CreateWithShortLink(ctx, l, sl)
 }
 
 func (s *stubHTTPBioLinkRepo) Update(_ context.Context, l *models.BioLink) error {

@@ -79,12 +79,13 @@ type TopLinksReport struct {
 
 // AnalyticsService serves creator and platform-wide analytics reports with short-TTL caching.
 type AnalyticsService struct {
-	repo       analyticsrepo.Repository
-	profiles   profilerepo.Repository
-	bioLinks   linkrepo.BioLinkRepository
-	shortLinks linkrepo.ShortLinkRepository
-	cache      *cache.Cache
-	keys       cache.Keys
+	repo         analyticsrepo.Repository
+	profiles     profilerepo.Repository
+	bioLinks     linkrepo.BioLinkRepository
+	shortLinks   linkrepo.ShortLinkRepository
+	cache        *cache.Cache
+	keys         cache.Keys
+	entitlements shared.UserEntitlementResolver
 }
 
 // NewAnalyticsService constructs an AnalyticsService.
@@ -104,6 +105,12 @@ func NewAnalyticsService(
 	}
 }
 
+// WithEntitlements enables DB-driven plan retention, bot filter, and breakdown gating.
+func (s *AnalyticsService) WithEntitlements(fn shared.UserEntitlementResolver) *AnalyticsService {
+	s.entitlements = fn
+	return s
+}
+
 // GetOwnerOverview returns aggregated analytics across all bio links, short links, and profile views owned by userID.
 func (s *AnalyticsService) GetOwnerOverview(ctx context.Context, userID uuid.UUID, q QueryParams) (*OwnerOverviewReport, error) {
 	dr, err := parseDateRange(q.From, q.To)
@@ -112,30 +119,46 @@ func (s *AnalyticsService) GetOwnerOverview(ctx context.Context, userID uuid.UUI
 	}
 	limit := normalizeLimit(q.Limit)
 
+	includeBots := q.IncludeBots
+	fullBreakdowns := true
+	if s.entitlements != nil {
+		ent, err := s.entitlements(ctx, userID)
+		if err != nil {
+			return nil, err
+		}
+		if err := enforceAnalyticsEntitlements(dr, includeBots, ent); err != nil {
+			return nil, err
+		}
+		fullBreakdowns = ent.Has("full_breakdowns")
+	}
+
 	loader := func(loadCtx context.Context) (OwnerOverviewReport, error) {
 		summary, series, err := s.repo.GetOwnerSummaryAndSeries(loadCtx, userID, dr)
 		if err != nil {
 			return OwnerOverviewReport{}, err
 		}
-		if !q.IncludeBots {
+		if !includeBots {
 			summary, series = filterOutBots(summary, series)
 		}
 		topLinks, err := s.repo.GetTopLinksByOwner(loadCtx, userID, dr, limit)
 		if err != nil {
 			return OwnerOverviewReport{}, err
 		}
-		breakdowns, err := s.repo.GetOwnerBreakdowns(loadCtx, userID, analyticsrepo.BreakdownFilter{
-			Range:       dr,
-			IncludeBots: q.IncludeBots,
-			Limit:       limit,
-		})
-		if err != nil {
-			return OwnerOverviewReport{}, err
+		breakdowns := emptyBreakdowns()
+		if fullBreakdowns {
+			breakdowns, err = s.repo.GetOwnerBreakdowns(loadCtx, userID, analyticsrepo.BreakdownFilter{
+				Range:       dr,
+				IncludeBots: includeBots,
+				Limit:       limit,
+			})
+			if err != nil {
+				return OwnerOverviewReport{}, err
+			}
 		}
 		return OwnerOverviewReport{
 			From:        dr.From.Format(dateLayoutISO),
 			To:          dr.To.Format(dateLayoutISO),
-			IncludeBots: q.IncludeBots,
+			IncludeBots: includeBots,
 			Summary:     summary,
 			TimeSeries:  series,
 			TopLinks:    topLinks,
@@ -143,7 +166,7 @@ func (s *AnalyticsService) GetOwnerOverview(ctx context.Context, userID uuid.UUI
 		}, nil
 	}
 
-	key := s.keys.Build("analytics", "owner", userID.String(), dr.From.Format(dateLayoutISO), dr.To.Format(dateLayoutISO), strconv.FormatBool(q.IncludeBots), strconv.Itoa(limit))
+	key := s.keys.Build("analytics", "owner", userID.String(), dr.From.Format(dateLayoutISO), dr.To.Format(dateLayoutISO), strconv.FormatBool(includeBots), strconv.FormatBool(fullBreakdowns), strconv.Itoa(limit))
 	return s.getOrLoadOwner(ctx, key, loader)
 }
 
@@ -285,6 +308,18 @@ func (s *AnalyticsService) loadTargetReport(
 	includeBots bool,
 	limit int,
 ) (*TargetAnalyticsReport, error) {
+	fullBreakdowns := true
+	if s.entitlements != nil {
+		ent, err := s.entitlements(ctx, ownerID)
+		if err != nil {
+			return nil, err
+		}
+		if err := enforceAnalyticsEntitlements(dr, includeBots, ent); err != nil {
+			return nil, err
+		}
+		fullBreakdowns = ent.Has("full_breakdowns")
+	}
+
 	loader := func(loadCtx context.Context) (TargetAnalyticsReport, error) {
 		summary, series, err := s.repo.GetTargetSummaryAndSeries(loadCtx, targetType, targetID, ownerID, dr)
 		if err != nil {
@@ -293,13 +328,16 @@ func (s *AnalyticsService) loadTargetReport(
 		if !includeBots {
 			summary, series = filterOutBots(summary, series)
 		}
-		breakdowns, err := s.repo.GetTargetBreakdowns(loadCtx, targetType, targetID, ownerID, analyticsrepo.BreakdownFilter{
-			Range:       dr,
-			IncludeBots: includeBots,
-			Limit:       limit,
-		})
-		if err != nil {
-			return TargetAnalyticsReport{}, err
+		breakdowns := emptyBreakdowns()
+		if fullBreakdowns {
+			breakdowns, err = s.repo.GetTargetBreakdowns(loadCtx, targetType, targetID, ownerID, analyticsrepo.BreakdownFilter{
+				Range:       dr,
+				IncludeBots: includeBots,
+				Limit:       limit,
+			})
+			if err != nil {
+				return TargetAnalyticsReport{}, err
+			}
 		}
 		return TargetAnalyticsReport{
 			TargetType:  targetType,
@@ -313,8 +351,40 @@ func (s *AnalyticsService) loadTargetReport(
 		}, nil
 	}
 
-	key := s.keys.Build("analytics", "target", string(targetType), targetID.String(), dr.From.Format(dateLayoutISO), dr.To.Format(dateLayoutISO), strconv.FormatBool(includeBots), strconv.Itoa(limit))
+	key := s.keys.Build("analytics", "target", string(targetType), targetID.String(), dr.From.Format(dateLayoutISO), dr.To.Format(dateLayoutISO), strconv.FormatBool(includeBots), strconv.FormatBool(fullBreakdowns), strconv.Itoa(limit))
 	return getOrLoad(ctx, s.cache, key, loader)
+}
+
+func emptyBreakdowns() analyticsrepo.Breakdowns {
+	return analyticsrepo.Breakdowns{
+		Referrers:    []analyticsrepo.BreakdownItem{},
+		Devices:      []analyticsrepo.BreakdownItem{},
+		OS:           []analyticsrepo.BreakdownItem{},
+		Browsers:     []analyticsrepo.BreakdownItem{},
+		Countries:    []analyticsrepo.BreakdownItem{},
+		Cities:       []analyticsrepo.BreakdownItem{},
+		UTMSources:   []analyticsrepo.BreakdownItem{},
+		UTMMediums:   []analyticsrepo.BreakdownItem{},
+		UTMCampaigns: []analyticsrepo.BreakdownItem{},
+	}
+}
+
+func enforceAnalyticsEntitlements(dr analyticsrepo.DateRange, includeBots bool, ent *shared.EntitlementsSnapshot) error {
+	if ent == nil {
+		return nil
+	}
+	if days := ent.Limit("max_analytics_days"); days > 0 {
+		now := time.Now().UTC()
+		today := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, time.UTC)
+		minFrom := today.AddDate(0, 0, -(days - 1))
+		if dr.From.Before(minFrom) {
+			return fmt.Errorf("%w: analytics history beyond %d days requires an upgraded plan", shared.ErrPlanLimitReached, days)
+		}
+	}
+	if !includeBots && !ent.Has("bot_filter") {
+		return fmt.Errorf("%w: bot filtering requires an upgraded plan", shared.ErrPlanFeatureRequired)
+	}
+	return nil
 }
 
 func (s *AnalyticsService) getOrLoadOwner(ctx context.Context, key string, loader func(context.Context) (OwnerOverviewReport, error)) (*OwnerOverviewReport, error) {

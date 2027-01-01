@@ -16,9 +16,11 @@ import (
 	"github.com/vivek6201/biolynq/internal/config"
 	"github.com/vivek6201/biolynq/internal/db"
 	adminrepo "github.com/vivek6201/biolynq/internal/repository/admin"
+	authrepo "github.com/vivek6201/biolynq/internal/repository/auth"
 	telemetryrepo "github.com/vivek6201/biolynq/internal/repository/telemetry"
 	"github.com/vivek6201/biolynq/internal/services/auditworker"
 	"github.com/vivek6201/biolynq/internal/services/emailworker"
+	"github.com/vivek6201/biolynq/internal/services/maintenance"
 	telemetrysvc "github.com/vivek6201/biolynq/internal/services/telemetry"
 )
 
@@ -110,11 +112,20 @@ func main() {
 	)
 	emailWorker := emailworker.NewEmailWorker(streamClient, emailMailer, hostname)
 	auditWorker := auditworker.NewAuditWorker(streamClient, adminrepo.NewConsoleRepository(gdb), hostname)
+	asyncEmailSender := email.NewAsyncSender(stream.NewEmailPublisher(streamClient))
+	maintenanceWorker := maintenance.NewWorker(
+		maintenance.DisableUnverifiedAccountsTask(
+			authrepo.NewUserRepository(gdb),
+			cache.NewCache(cacheClient),
+			asyncEmailSender,
+		),
+	)
 
 	eg, gCtx := errgroup.WithContext(ctx)
 	eg.Go(func() error { return telemetryWorker.Run(gCtx) })
 	eg.Go(func() error { return emailWorker.Run(gCtx) })
 	eg.Go(func() error { return auditWorker.Run(gCtx) })
+	eg.Go(func() error { return maintenanceWorker.Run(gCtx) })
 
 	if err := eg.Wait(); err != nil {
 		slog.Error("worker exited with error", "error", err)

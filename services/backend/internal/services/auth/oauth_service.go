@@ -41,7 +41,7 @@ func (s *AuthService) LoginOrCreateOAuth(ctx context.Context, profile *oauth.Pro
 			return nil, shared.ErrUnauthenticated
 		}
 		if user.Status != models.UserStatusActive {
-			return nil, shared.ErrAccountSuspended
+			return nil, accountSuspendedError(user)
 		}
 		rawToken, expiresAt, err := s.issueSession(ctx, user, meta)
 		if err != nil {
@@ -78,7 +78,7 @@ func (s *AuthService) LoginOrCreateOAuth(ctx context.Context, profile *oauth.Pro
 		}
 	} else {
 		if user.Status != models.UserStatusActive {
-			return nil, shared.ErrAccountSuspended
+			return nil, accountSuspendedError(user)
 		}
 		if profile.EmailVerified && user.EmailVerifiedAt == nil {
 			if err := s.users.MarkEmailVerified(ctx, user.ID, now); err == nil {

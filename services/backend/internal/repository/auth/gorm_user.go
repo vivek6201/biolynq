@@ -20,6 +20,18 @@ type SoftDeleteResult struct {
 	RevokedTokenHashes []string
 }
 
+// SuspendedUser identifies a user account disabled by the unverified-account sweep.
+type SuspendedUser struct {
+	ID    uuid.UUID
+	Email string
+}
+
+// SuspendedUnverifiedResult captures disabled users and their revoked session token hashes for cache eviction.
+type SuspendedUnverifiedResult struct {
+	Users              []SuspendedUser
+	RevokedTokenHashes []string
+}
+
 // UserRepository defines persistence operations for creator/end-user accounts.
 type UserRepository interface {
 	CreateWithProfile(ctx context.Context, user *models.User, profile *models.Profile) error
@@ -28,6 +40,7 @@ type UserRepository interface {
 	UpdatePasswordHash(ctx context.Context, id uuid.UUID, passwordHash string) error
 	MarkEmailVerified(ctx context.Context, id uuid.UUID, verifiedAt time.Time) error
 	SoftDeleteAccount(ctx context.Context, userID uuid.UUID, event *models.AccountDeletionEvent) (*SoftDeleteResult, error)
+	SuspendUnverifiedBefore(ctx context.Context, cutoff, now time.Time) (*SuspendedUnverifiedResult, error)
 }
 
 type gormUserRepo struct {
@@ -162,6 +175,61 @@ func (r *gormUserRepo) SoftDeleteAccount(ctx context.Context, userID uuid.UUID, 
 			return err
 		}
 		return tx.Delete(&user).Error
+	})
+	if err != nil {
+		return nil, err
+	}
+	return res, nil
+}
+
+// SuspendUnverifiedBefore disables active accounts whose email has not been verified
+// and that were created on or before cutoff, revoking all of their active sessions.
+func (r *gormUserRepo) SuspendUnverifiedBefore(ctx context.Context, cutoff, now time.Time) (*SuspendedUnverifiedResult, error) {
+	res := &SuspendedUnverifiedResult{}
+
+	err := r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		var users []models.User
+		if err := tx.Select("id", "email").
+			Where("status = ? AND email_verified_at IS NULL AND created_at <= ?", models.UserStatusActive, cutoff).
+			Find(&users).Error; err != nil {
+			return err
+		}
+		if len(users) == 0 {
+			return nil
+		}
+
+		ids := make([]uuid.UUID, 0, len(users))
+		res.Users = make([]SuspendedUser, 0, len(users))
+		for _, u := range users {
+			ids = append(ids, u.ID)
+			res.Users = append(res.Users, SuspendedUser{ID: u.ID, Email: u.Email})
+		}
+
+		if err := tx.Model(&models.User{}).
+			Where("id IN ?", ids).
+			Updates(map[string]any{
+				"status":        models.UserStatusSuspended,
+				"status_reason": "Email address was not verified within 12 hours of signing up.",
+			}).Error; err != nil {
+			return err
+		}
+
+		var tokenHashes []string
+		if err := tx.Model(&models.Session{}).
+			Where("user_id IN ? AND revoked_at IS NULL", ids).
+			Pluck("token_hash", &tokenHashes).Error; err != nil {
+			return err
+		}
+		res.RevokedTokenHashes = tokenHashes
+
+		if len(tokenHashes) > 0 {
+			if err := tx.Model(&models.Session{}).
+				Where("user_id IN ? AND revoked_at IS NULL", ids).
+				Update("revoked_at", now).Error; err != nil {
+				return err
+			}
+		}
+		return nil
 	})
 	if err != nil {
 		return nil, err
