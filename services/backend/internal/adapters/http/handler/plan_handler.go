@@ -53,6 +53,56 @@ func (h *PlanHandler) ListFeatures(c *fiber.Ctx) error {
 	return utils.OK(c, features)
 }
 
+// CreateFeature registers a new feature in the platform catalog.
+func (h *PlanHandler) CreateFeature(c *fiber.Ctx) error {
+	req, ok := utils.ParseAndValidate[plansvc.CreateFeatureInput](c)
+	if !ok {
+		return nil
+	}
+	f, err := h.plans.CreateFeature(c.UserContext(), *req)
+	if err != nil {
+		if errors.Is(err, shared.ErrInvalidInput) {
+			return utils.FailMessage(c, fiber.StatusBadRequest, "INVALID_INPUT", err.Error())
+		}
+		slog.Error("failed to create feature", "key", req.Key, "error", err)
+		return utils.FailMessage(c, fiber.StatusInternalServerError, "FEATURE_CREATE_FAILED", "failed to create feature")
+	}
+	h.recordAudit(c, "feature.created", "feature", f.Key, map[string]any{
+		"name":         f.Name,
+		"value_type":   f.ValueType,
+		"category":     f.Category,
+		"is_available": f.IsAvailable,
+	})
+	return utils.Created(c, f)
+}
+
+// UpdateFeature edits an existing feature in the platform catalog.
+func (h *PlanHandler) UpdateFeature(c *fiber.Ctx) error {
+	key := c.Params("key")
+	req, ok := utils.ParseAndValidate[plansvc.UpdateFeatureInput](c)
+	if !ok {
+		return nil
+	}
+	f, err := h.plans.UpdateFeature(c.UserContext(), key, *req)
+	if err != nil {
+		if errors.Is(err, shared.ErrNotFound) {
+			return utils.FailMessage(c, fiber.StatusNotFound, "NOT_FOUND", "feature not found")
+		}
+		if errors.Is(err, shared.ErrInvalidInput) {
+			return utils.FailMessage(c, fiber.StatusBadRequest, "INVALID_INPUT", err.Error())
+		}
+		slog.Error("failed to update feature", "key", key, "error", err)
+		return utils.FailMessage(c, fiber.StatusInternalServerError, "FEATURE_UPDATE_FAILED", "failed to update feature")
+	}
+	h.recordAudit(c, "feature.updated", "feature", f.Key, map[string]any{
+		"name":         f.Name,
+		"value_type":   f.ValueType,
+		"category":     f.Category,
+		"is_available": f.IsAvailable,
+	})
+	return utils.OK(c, f)
+}
+
 // ListAllPlans returns all plans (including private enterprise and inactive) for the admin console.
 func (h *PlanHandler) ListAllPlans(c *fiber.Ctx) error {
 	plans, err := h.plans.ListAllPlans(c.UserContext())

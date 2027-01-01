@@ -43,6 +43,31 @@ func (f *fakePlanRepo) ListFeatures(_ context.Context) ([]models.Feature, error)
 	return out, nil
 }
 
+func (f *fakePlanRepo) CreateFeature(_ context.Context, ft *models.Feature) error {
+	if _, exists := f.features[ft.Key]; exists {
+		return dberr.ErrConflict
+	}
+	f.features[ft.Key] = *ft
+	return nil
+}
+
+func (f *fakePlanRepo) FindFeatureByKey(_ context.Context, key string) (*models.Feature, error) {
+	ft, ok := f.features[strings.ToLower(strings.TrimSpace(key))]
+	if !ok {
+		return nil, dberr.ErrNotFound
+	}
+	cp := ft
+	return &cp, nil
+}
+
+func (f *fakePlanRepo) UpdateFeature(_ context.Context, ft *models.Feature) error {
+	if _, ok := f.features[ft.Key]; !ok {
+		return dberr.ErrNotFound
+	}
+	f.features[ft.Key] = *ft
+	return nil
+}
+
 func (f *fakePlanRepo) FeaturesExist(_ context.Context, keys []string) (bool, error) {
 	for _, k := range keys {
 		if _, ok := f.features[k]; !ok {

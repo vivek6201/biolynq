@@ -68,6 +68,25 @@ type PlanFeatureInput struct {
 	LimitValue *int   `json:"limit_value"`
 }
 
+// CreateFeatureInput holds fields to register a new feature in the platform catalog.
+type CreateFeatureInput struct {
+	Key         string                  `json:"key" validate:"required,min=3,max=64"`
+	Name        string                  `json:"name" validate:"required,min=2,max=120"`
+	Description string                  `json:"description" validate:"omitempty,max=300"`
+	ValueType   models.FeatureValueType `json:"value_type" validate:"required,oneof=boolean limit"`
+	Category    string                  `json:"category" validate:"omitempty,max=40"`
+	IsAvailable bool                    `json:"is_available"`
+}
+
+// UpdateFeatureInput holds partial updates for an existing feature catalog item.
+type UpdateFeatureInput struct {
+	Name        *string                  `json:"name" validate:"omitempty,min=2,max=120"`
+	Description *string                  `json:"description" validate:"omitempty,max=300"`
+	ValueType   *models.FeatureValueType `json:"value_type" validate:"omitempty,oneof=boolean limit"`
+	Category    *string                  `json:"category" validate:"omitempty,max=40"`
+	IsAvailable *bool                    `json:"is_available"`
+}
+
 // CreatePlanInput holds fields to create a new public or custom enterprise plan.
 type CreatePlanInput struct {
 	Slug            string             `json:"slug" validate:"required,min=3,max=64"`
@@ -124,6 +143,80 @@ func (s *Service) ListFeatures(ctx context.Context) ([]models.Feature, error) {
 		items = []models.Feature{}
 	}
 	return items, nil
+}
+
+// CreateFeature registers a new capability in the platform feature catalog.
+func (s *Service) CreateFeature(ctx context.Context, in CreateFeatureInput) (*models.Feature, error) {
+	in.Key = strings.ToLower(strings.TrimSpace(in.Key))
+	in.Name = strings.TrimSpace(in.Name)
+	in.Description = strings.TrimSpace(in.Description)
+	in.Category = strings.ToLower(strings.TrimSpace(in.Category))
+	if in.Category == "" {
+		in.Category = "general"
+	}
+
+	if errs := utils.ValidateStruct(&in); errs != nil {
+		return nil, fmt.Errorf("%w: %v", shared.ErrInvalidInput, errs)
+	}
+	if !slugRegex.MatchString(in.Key) {
+		return nil, fmt.Errorf("%w: key must be 3-64 lowercase letters, numbers, _ or -", shared.ErrInvalidInput)
+	}
+
+	f := &models.Feature{
+		Key:         in.Key,
+		Name:        in.Name,
+		Description: in.Description,
+		ValueType:   in.ValueType,
+		Category:    in.Category,
+		IsAvailable: in.IsAvailable,
+	}
+	if err := s.repo.CreateFeature(ctx, f); err != nil {
+		if errors.Is(err, dberr.ErrConflict) {
+			return nil, fmt.Errorf("%w: feature key already exists", shared.ErrInvalidInput)
+		}
+		return nil, err
+	}
+	return f, nil
+}
+
+// UpdateFeature modifies a catalog feature's metadata, value type, or availability status.
+func (s *Service) UpdateFeature(ctx context.Context, key string, in UpdateFeatureInput) (*models.Feature, error) {
+	if errs := utils.ValidateStruct(&in); errs != nil {
+		return nil, fmt.Errorf("%w: %v", shared.ErrInvalidInput, errs)
+	}
+	f, err := s.repo.FindFeatureByKey(ctx, key)
+	if err != nil {
+		if errors.Is(err, dberr.ErrNotFound) {
+			return nil, shared.ErrNotFound
+		}
+		return nil, err
+	}
+	if in.Name != nil {
+		f.Name = strings.TrimSpace(*in.Name)
+	}
+	if in.Description != nil {
+		f.Description = strings.TrimSpace(*in.Description)
+	}
+	if in.ValueType != nil {
+		f.ValueType = *in.ValueType
+	}
+	if in.Category != nil {
+		cat := strings.ToLower(strings.TrimSpace(*in.Category))
+		if cat == "" {
+			cat = "general"
+		}
+		f.Category = cat
+	}
+	if in.IsAvailable != nil {
+		f.IsAvailable = *in.IsAvailable
+	}
+	if err := s.repo.UpdateFeature(ctx, f); err != nil {
+		return nil, err
+	}
+	if s.cache != nil {
+		_ = s.cache.Delete(ctx, s.keys.Build("plan", "public"))
+	}
+	return f, nil
 }
 
 // ListPublicPlans returns active public plans for /pricing, cached in Redis.

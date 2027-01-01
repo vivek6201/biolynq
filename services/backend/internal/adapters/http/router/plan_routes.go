@@ -30,6 +30,8 @@ func RegisterPlanRoutes(
 	admin.Get("/plans", h.ListAllPlans)
 
 	manage := v1.Group("/admin", middleware.RequireAdmin(adminSvc, models.AdminRoleAdmin, models.AdminRoleSuperAdmin))
+	manage.Post("/features", h.CreateFeature)
+	manage.Patch("/features/:key", h.UpdateFeature)
 	manage.Post("/plans", h.CreatePlan)
 	manage.Patch("/plans/:id", h.UpdatePlan)
 	manage.Delete("/plans/:id", h.DeletePlan)

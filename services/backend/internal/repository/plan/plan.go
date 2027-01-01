@@ -16,6 +16,9 @@ import (
 // Repository defines the swappable persistence contract for plans, features, and user plan assignments.
 type Repository interface {
 	ListFeatures(ctx context.Context) ([]models.Feature, error)
+	FindFeatureByKey(ctx context.Context, key string) (*models.Feature, error)
+	CreateFeature(ctx context.Context, f *models.Feature) error
+	UpdateFeature(ctx context.Context, f *models.Feature) error
 	FeaturesExist(ctx context.Context, keys []string) (bool, error)
 	ListPlans(ctx context.Context, includePrivate, includeInactive bool) ([]models.Plan, error)
 	FindPlanByID(ctx context.Context, id uuid.UUID) (*models.Plan, error)
@@ -42,6 +45,37 @@ func (r *gormRepo) ListFeatures(ctx context.Context) ([]models.Feature, error) {
 		Order("is_available DESC, category ASC, name ASC").
 		Find(&items).Error
 	return items, err
+}
+
+func (r *gormRepo) CreateFeature(ctx context.Context, f *models.Feature) error {
+	return dberr.MapPGError(r.db.WithContext(ctx).Create(f).Error)
+}
+
+func (r *gormRepo) FindFeatureByKey(ctx context.Context, key string) (*models.Feature, error) {
+	var f models.Feature
+	err := r.db.WithContext(ctx).
+		Where("LOWER(key) = ?", strings.ToLower(strings.TrimSpace(key))).
+		First(&f).Error
+	if errors.Is(err, gorm.ErrRecordNotFound) {
+		return nil, dberr.ErrNotFound
+	}
+	if err != nil {
+		return nil, err
+	}
+	return &f, nil
+}
+
+func (r *gormRepo) UpdateFeature(ctx context.Context, f *models.Feature) error {
+	return r.db.WithContext(ctx).
+		Model(&models.Feature{}).
+		Where("key = ?", f.Key).
+		Updates(map[string]any{
+			"name":         f.Name,
+			"description":  f.Description,
+			"value_type":   f.ValueType,
+			"category":     f.Category,
+			"is_available": f.IsAvailable,
+		}).Error
 }
 
 func (r *gormRepo) FeaturesExist(ctx context.Context, keys []string) (bool, error) {
