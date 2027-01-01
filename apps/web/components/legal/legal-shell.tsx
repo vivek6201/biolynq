@@ -1,6 +1,6 @@
 import Link from "next/link"
 
-import { BrandLogo } from "@/components/brand-logo"
+import { SiteFooter } from "@/components/site-footer"
 import { SiteNavbar } from "@/components/site-navbar"
 import { cn } from "@workspace/ui/lib/utils"
 
@@ -72,29 +72,13 @@ export function LegalShell({
         </article>
       </main>
 
-      <footer className="border-t border-border/50 py-8">
-        <div className="mx-auto flex max-w-5xl flex-col items-center justify-between gap-4 px-4 text-xs text-muted-foreground sm:flex-row sm:px-6">
-          <BrandLogo size={24} />
-          <div className="flex flex-wrap items-center justify-center gap-5">
-            {LEGAL_LINKS.map((item) => (
-              <Link
-                key={item.href}
-                href={item.href}
-                className="transition hover:text-foreground"
-              >
-                {item.label}
-              </Link>
-            ))}
-            <a
-              href="mailto:support@biolynq.in"
-              className="transition hover:text-foreground"
-            >
-              support@biolynq.in
-            </a>
-          </div>
-          <p>© {new Date().getFullYear()} BioLynq</p>
-        </div>
-      </footer>
+      <SiteFooter
+        maxWidthClass="max-w-5xl"
+        links={[
+          ...LEGAL_LINKS,
+          { label: "support@biolynq.in", href: "mailto:support@biolynq.in" },
+        ]}
+      />
     </div>
   )
 }
