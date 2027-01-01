@@ -227,7 +227,7 @@ func (s *AuthService) Login(ctx context.Context, in LoginInput, meta ClientMeta)
 		return nil, shared.ErrInvalidCredentials
 	}
 	if user.Status != models.UserStatusActive {
-		return nil, shared.ErrAccountSuspended
+		return nil, accountSuspendedError(user)
 	}
 
 	rawToken, expiresAt, err := s.issueSession(ctx, user, meta)
@@ -739,7 +739,7 @@ func (s *AuthService) VerifyEmailOTP(ctx context.Context, rawEmail, code string,
 		}
 	} else {
 		if user.Status != models.UserStatusActive {
-			return nil, shared.ErrAccountSuspended
+			return nil, accountSuspendedError(user)
 		}
 		if user.EmailVerifiedAt == nil {
 			if err := s.users.MarkEmailVerified(ctx, user.ID, now); err == nil {
@@ -935,6 +935,15 @@ func (s *AuthService) ResetPassword(ctx context.Context, rawEmail, code, newPass
 		}
 	}
 	return nil
+}
+
+func accountSuspendedError(user *models.User) error {
+	if user != nil {
+		if reason := strings.TrimSpace(user.StatusReason); reason != "" {
+			return fmt.Errorf("%w: %s", shared.ErrAccountSuspended, reason)
+		}
+	}
+	return shared.ErrAccountSuspended
 }
 
 func (s *AuthService) evictSessions(ctx context.Context, hashes []string) {

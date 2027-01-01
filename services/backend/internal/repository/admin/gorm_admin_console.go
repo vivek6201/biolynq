@@ -26,6 +26,7 @@ type AdminUserRow struct {
 	ID              uuid.UUID         `json:"id"`
 	Email           string            `json:"email"`
 	Status          models.UserStatus `json:"status"`
+	StatusReason    string            `json:"status_reason,omitempty"`
 	Plan            string            `json:"plan"`
 	PlanExpiresAt   *time.Time        `json:"plan_expires_at"`
 	EmailVerifiedAt *time.Time        `json:"email_verified_at"`
@@ -83,7 +84,7 @@ type AdminUserDetail struct {
 type ConsoleRepository interface {
 	ListUsers(ctx context.Context, f ListUsersFilter) ([]AdminUserRow, int64, error)
 	GetUserDetail(ctx context.Context, userID uuid.UUID) (*AdminUserDetail, error)
-	UpdateUserStatus(ctx context.Context, userID uuid.UUID, status models.UserStatus) error
+	UpdateUserStatus(ctx context.Context, userID uuid.UUID, status models.UserStatus, reason string) error
 	ListLinks(ctx context.Context, f ListLinksFilter) ([]AdminLinkRow, int64, error)
 	SetBioLinkActive(ctx context.Context, id uuid.UUID, active bool) (*models.BioLink, string, error)
 	SetShortLinkActive(ctx context.Context, id uuid.UUID, active bool) (*models.ShortLink, error)
@@ -125,7 +126,7 @@ func (r *gormConsoleRepo) ListUsers(ctx context.Context, f ListUsersFilter) ([]A
 	offset := (f.Page - 1) * f.Limit
 	var rows []AdminUserRow
 	err := base.
-		Select(`u.id, u.email, u.status, u.plan, u.plan_expires_at, u.email_verified_at,
+		Select(`u.id, u.email, u.status, COALESCE(u.status_reason, '') AS status_reason, u.plan, u.plan_expires_at, u.email_verified_at,
 			COALESCE(p.username, '') AS username,
 			COALESCE(p.display_name, '') AS display_name,
 			(SELECT COUNT(*) FROM bio_links bl WHERE bl.profile_id = p.id AND bl.deleted_at IS NULL) AS bio_link_count,
@@ -186,6 +187,7 @@ func (r *gormConsoleRepo) GetUserDetail(ctx context.Context, userID uuid.UUID) (
 			ID:              user.ID,
 			Email:           user.Email,
 			Status:          user.Status,
+			StatusReason:    user.StatusReason,
 			Plan:            user.Plan,
 			PlanExpiresAt:   user.PlanExpiresAt,
 			EmailVerifiedAt: user.EmailVerifiedAt,
@@ -236,11 +238,18 @@ func (r *gormConsoleRepo) UpdateAdmin(ctx context.Context, id uuid.UUID, updates
 	return &admin, nil
 }
 
-func (r *gormConsoleRepo) UpdateUserStatus(ctx context.Context, userID uuid.UUID, status models.UserStatus) error {
+func (r *gormConsoleRepo) UpdateUserStatus(ctx context.Context, userID uuid.UUID, status models.UserStatus, reason string) error {
+	var storedReason *string
+	if trimmed := strings.TrimSpace(reason); trimmed != "" {
+		storedReason = &trimmed
+	}
 	res := r.db.WithContext(ctx).
 		Model(&models.User{}).
 		Where("id = ? AND deleted_at IS NULL", userID).
-		Update("status", status)
+		Updates(map[string]any{
+			"status":        status,
+			"status_reason": storedReason,
+		})
 	if res.Error != nil {
 		return res.Error
 	}

@@ -129,6 +129,12 @@ export function UserDetailClient({
             {user.email}
             {user.username ? ` · @${user.username}` : ""}
           </p>
+          {isSuspended && user.status_reason ? (
+            <p className="rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-1.5 text-xs text-destructive">
+              <span className="font-semibold">Status reason:</span>{" "}
+              {user.status_reason}
+            </p>
+          ) : null}
         </div>
 
         <Button

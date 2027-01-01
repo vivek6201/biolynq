@@ -14,6 +14,7 @@ export interface AdminUserRow {
   id: string;
   email: string;
   status: UserAccountStatus;
+  status_reason?: string;
   plan: string;
   plan_expires_at: string | null;
   email_verified_at: string | null;

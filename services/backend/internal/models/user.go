@@ -32,6 +32,7 @@ type User struct {
 	Email           string         `gorm:"type:varchar(255);uniqueIndex;not null" json:"email"`
 	PasswordHash    string         `gorm:"type:text;not null" json:"-"`
 	Status          UserStatus     `gorm:"type:varchar(20);not null;default:'active';index" json:"status"`
+	StatusReason    string         `gorm:"type:varchar(500)" json:"status_reason,omitempty"`
 	Plan            string         `gorm:"type:varchar(64);not null;default:'free';index" json:"plan"`
 	PlanExpiresAt   *time.Time     `gorm:"type:timestamptz" json:"plan_expires_at"`
 	EmailVerifiedAt *time.Time     `gorm:"type:timestamptz" json:"email_verified_at"`
