@@ -16,10 +16,6 @@ import { ReasonDialog } from "@/components/reason-dialog"
 import { SearchInput } from "@/components/search-input"
 import { api } from "@/lib/api"
 
-const API_BASE = (
-  process.env.NEXT_PUBLIC_API_URL || "http://localhost:8080"
-).replace(/\/+$/, "")
-
 const STATUS_OPTIONS = [
   { value: "all", label: "All" },
   { value: "paid", label: "Paid" },
@@ -271,7 +267,7 @@ export function PaymentsClient() {
                     {item.status === "paid" ? (
                       <>
                         <a
-                          href={`${API_BASE}/v1/admin/payments/${encodeURIComponent(item.id)}/invoice`}
+                          href={`/payments/invoice/${encodeURIComponent(item.id)}`}
                           target="_blank"
                           rel="noopener noreferrer"
                           className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-border bg-background px-3 text-xs font-medium text-foreground transition hover:bg-accent"
