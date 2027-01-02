@@ -46,6 +46,10 @@ export function PaymentHistoryCard() {
     isLoading,
     mutate,
   } = useSWR("billing-payments", () => api.billing.listPayments(25))
+  const { data: vouchers = [], isLoading: vouchersLoading } = useSWR(
+    "billing-vouchers",
+    () => api.billing.listMyVouchers(25),
+  )
   const [checkingId, setCheckingId] = React.useState<string | null>(null)
 
   async function handleCheckStatus(item: PaymentSummary) {
@@ -74,7 +78,7 @@ export function PaymentHistoryCard() {
     }
   }
 
-  if (isLoading) {
+  if (isLoading || vouchersLoading) {
     return (
       <div className="rounded-2xl border border-border/70 bg-card/60 px-6 py-8 text-sm text-muted-foreground">
         Loading payment history…
@@ -82,12 +86,13 @@ export function PaymentHistoryCard() {
     )
   }
 
-  if (payments.length === 0) {
+  if (payments.length === 0 && vouchers.length === 0) {
     return (
       <div className="rounded-2xl border border-dashed border-border/80 bg-muted/15 px-6 py-12 text-center">
         <p className="text-sm font-medium text-foreground">No payments yet</p>
         <p className="mt-1 text-xs text-muted-foreground">
-          Your completed orders and printable invoices will appear here.
+          Your completed orders, redeemed vouchers, and printable invoices will
+          appear here.
         </p>
       </div>
     )
@@ -96,6 +101,44 @@ export function PaymentHistoryCard() {
   return (
     <div className="overflow-hidden rounded-2xl border border-border/70 bg-card/70">
       <div className="divide-y divide-border/60">
+        {vouchers.map((v) => (
+          <div
+            key={`voucher-${v.id}`}
+            className="flex flex-col gap-3 px-5 py-4 transition-colors hover:bg-muted/20 sm:flex-row sm:items-center sm:justify-between sm:px-6"
+          >
+            <div className="min-w-0 space-y-1">
+              <div className="flex flex-wrap items-center gap-2.5">
+                <span className="text-sm font-medium capitalize text-foreground">
+                  {v.grant_plan_slug} plan
+                </span>
+                <span className="text-xs text-muted-foreground">
+                  {v.grant_duration_months} month
+                  {v.grant_duration_months === 1 ? "" : "s"}
+                </span>
+                <Badge variant="default" className="font-mono text-[10px]">
+                  Voucher
+                </Badge>
+              </div>
+              <p className="truncate font-mono text-[11px] text-muted-foreground">
+                {formatDate(v.redeemed_at)} · {v.code}
+              </p>
+            </div>
+            <div className="flex shrink-0 items-center justify-between gap-4 sm:justify-end">
+              <span className="text-sm font-semibold tabular-nums text-emerald-600 dark:text-emerald-400">
+                Free
+              </span>
+              <a
+                href={`/dashboard/billing/voucher/${encodeURIComponent(v.id)}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex h-8 items-center gap-1.5 rounded-full border border-border bg-background px-3.5 text-xs font-medium text-foreground transition hover:bg-accent"
+              >
+                <FileText className="h-3.5 w-3.5 text-muted-foreground" />
+                <span>Receipt</span>
+              </a>
+            </div>
+          </div>
+        ))}
         {payments.map((item) => {
           const badge = STATUS_BADGE[item.status] ?? {
             label: item.status,

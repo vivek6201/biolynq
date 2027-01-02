@@ -3,18 +3,23 @@
 import * as React from "react"
 import { Popover as PopoverPrimitive } from "@base-ui/react/popover"
 import { cn } from "cn"
-import { CalendarIcon, ChevronLeftIcon, ChevronRightIcon } from "lucide-react"
+import { CalendarIcon, ChevronLeftIcon, ChevronRightIcon, ClockIcon } from "lucide-react"
 
 import { Button } from "@workspace/ui/components/button"
 
 const WEEKDAYS = ["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"]
 
-function parseISODate(value?: string): Date | null {
-  if (!value) return null
-  const [y, m, d] = value.split("-").map(Number)
-  if (!y || !m || !d) return null
-  const dt = new Date(y, m - 1, d)
-  return Number.isNaN(dt.getTime()) ? null : dt
+function parseDateValue(value?: string): { date: Date | null; datePart: string; timePart: string } {
+  if (!value) return { date: null, datePart: "", timePart: "23:59" }
+  const [datePart = "", rawTime = "23:59"] = value.split("T")
+  const [y, m, d] = datePart.split("-").map(Number)
+  if (!y || !m || !d) return { date: null, datePart: "", timePart: "23:59" }
+  const timePart = rawTime.slice(0, 5) || "23:59"
+  const [hh, mm] = timePart.split(":").map(Number)
+  const dt = new Date(y, m - 1, d, Number.isFinite(hh) ? hh : 0, Number.isFinite(mm) ? mm : 0)
+  return Number.isNaN(dt.getTime())
+    ? { date: null, datePart: "", timePart: "23:59" }
+    : { date: dt, datePart, timePart }
 }
 
 function formatISODate(d: Date): string {
@@ -24,12 +29,16 @@ function formatISODate(d: Date): string {
   return `${y}-${m}-${day}`
 }
 
-function formatDisplayDate(d: Date): string {
-  return d.toLocaleDateString(undefined, {
+function formatDisplayDate(d: Date, showTime: boolean): string {
+  const dateLabel = d.toLocaleDateString(undefined, {
     month: "short",
     day: "numeric",
     year: "numeric",
   })
+  if (!showTime) return dateLabel
+  const hh = String(d.getHours()).padStart(2, "0")
+  const mm = String(d.getMinutes()).padStart(2, "0")
+  return `${dateLabel} · ${hh}:${mm}`
 }
 
 export function DatePicker({
@@ -37,15 +46,18 @@ export function DatePicker({
   onChange,
   placeholder = "Pick a date",
   disabled = false,
+  showTime = false,
   className,
 }: {
-  value: string // YYYY-MM-DD
+  value: string // YYYY-MM-DD (or YYYY-MM-DDTHH:mm when showTime is true)
   onChange: (next: string) => void
   placeholder?: string
   disabled?: boolean
+  showTime?: boolean
   className?: string
 }) {
-  const selected = React.useMemo(() => parseISODate(value), [value])
+  const parsed = React.useMemo(() => parseDateValue(value), [value])
+  const selected = parsed.date
   const [open, setOpen] = React.useState(false)
   const [viewDate, setViewDate] = React.useState<Date>(() => {
     const base = selected ?? new Date()
@@ -86,7 +98,7 @@ export function DatePicker({
         )}
       >
         <span className="truncate">
-          {selected ? formatDisplayDate(selected) : placeholder}
+          {selected ? formatDisplayDate(selected, showTime) : placeholder}
         </span>
         <CalendarIcon className="size-3.5 shrink-0 text-muted-foreground" />
       </PopoverPrimitive.Trigger>
@@ -140,7 +152,7 @@ export function DatePicker({
                 if (day === null) return <span key={`empty-${idx}`} />
                 const cellDate = new Date(year, month, day)
                 const iso = formatISODate(cellDate)
-                const isSelected = value === iso
+                const isSelected = parsed.datePart === iso
                 const isToday = iso === todayISO
 
                 return (
@@ -148,8 +160,12 @@ export function DatePicker({
                     key={iso}
                     type="button"
                     onClick={() => {
-                      onChange(iso)
-                      setOpen(false)
+                      if (showTime) {
+                        onChange(`${iso}T${parsed.timePart}`)
+                      } else {
+                        onChange(iso)
+                        setOpen(false)
+                      }
                     }}
                     className={cn(
                       "flex h-8 w-8 items-center justify-center rounded-lg text-xs transition-colors outline-none hover:bg-accent hover:text-accent-foreground focus-visible:ring-2 focus-visible:ring-ring",
@@ -165,6 +181,48 @@ export function DatePicker({
                 )
               })}
             </div>
+
+            {showTime ? (
+              <div className="mt-3 flex items-center justify-between gap-2 border-t border-border/70 pt-2.5">
+                <label className="flex items-center gap-1.5 text-[11px] font-medium text-muted-foreground">
+                  <ClockIcon className="size-3.5" />
+                  <input
+                    type="time"
+                    value={parsed.timePart}
+                    onChange={(e) => {
+                      const nextTime = e.target.value || "23:59"
+                      const baseDate = parsed.datePart || todayISO
+                      onChange(`${baseDate}T${nextTime}`)
+                    }}
+                    className="h-7 rounded-md border border-input bg-background px-1.5 text-xs text-foreground outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/40"
+                  />
+                </label>
+                <div className="flex items-center gap-1">
+                  {value ? (
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      className="h-7 px-2 text-[11px]"
+                      onClick={() => {
+                        onChange("")
+                        setOpen(false)
+                      }}
+                    >
+                      Clear
+                    </Button>
+                  ) : null}
+                  <Button
+                    type="button"
+                    size="sm"
+                    className="h-7 px-2.5 text-[11px]"
+                    onClick={() => setOpen(false)}
+                  >
+                    Done
+                  </Button>
+                </div>
+              </div>
+            ) : null}
           </PopoverPrimitive.Popup>
         </PopoverPrimitive.Positioner>
       </PopoverPrimitive.Portal>
