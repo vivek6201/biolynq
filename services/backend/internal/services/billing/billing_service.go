@@ -15,6 +15,7 @@ import (
 	"github.com/vivek6201/biolynq/internal/adapters/email"
 	paymentadapter "github.com/vivek6201/biolynq/internal/adapters/payment"
 	"github.com/vivek6201/biolynq/internal/models"
+	couponrepo "github.com/vivek6201/biolynq/internal/repository/coupon"
 	"github.com/vivek6201/biolynq/internal/repository/dberr"
 	paymentrepo "github.com/vivek6201/biolynq/internal/repository/payment"
 	planrepo "github.com/vivek6201/biolynq/internal/repository/plan"
@@ -34,6 +35,7 @@ const (
 type Service struct {
 	payments    paymentrepo.Repository
 	plans       planrepo.Repository
+	coupons     couponrepo.Repository
 	registry    *paymentadapter.Registry
 	cache       cache.Store
 	keys        cache.Keys
@@ -89,6 +91,25 @@ func (s *Service) CreateCheckout(ctx context.Context, userID uuid.UUID, userEmai
 		return nil, err
 	}
 
+	var appliedCode *string
+	discountPaise := 0
+	if rawCode := strings.TrimSpace(in.CouponCode); rawCode != "" {
+		if s.coupons == nil {
+			return nil, fmt.Errorf("%w: promo codes are not available", shared.ErrInvalidInput)
+		}
+		c, disc, err := s.evaluateDiscountCoupon(ctx, userID, rawCode, plan.Slug, in.DurationMonths, amountPaise, time.Now().UTC())
+		if err != nil {
+			return nil, err
+		}
+		code := c.Code
+		appliedCode = &code
+		discountPaise = disc
+		amountPaise -= disc
+		if amountPaise < 0 {
+			amountPaise = 0
+		}
+	}
+
 	p := &models.Payment{
 		ID:             uuid.New(),
 		UserID:         userID,
@@ -96,12 +117,68 @@ func (s *Service) CreateCheckout(ctx context.Context, userID uuid.UUID, userEmai
 		PlanSlug:       plan.Slug,
 		DurationMonths: in.DurationMonths,
 		AmountPaise:    amountPaise,
+		DiscountPaise:  discountPaise,
+		CouponCode:     appliedCode,
 		Currency:       currencyINR,
 		Status:         models.PaymentStatusPending,
 		Provider:       provider.Name(),
 	}
 	if err := s.payments.Create(ctx, p); err != nil {
 		return nil, err
+	}
+
+	// If a 100%-off coupon brings the total to ₹0, settle immediately without calling Razorpay.
+	if amountPaise == 0 {
+		fakeOrder := "coupon_free_" + p.ID.String()[:12]
+		if err := s.payments.UpdateProviderOrder(ctx, p.ID, "coupon", fakeOrder); err != nil {
+			return nil, err
+		}
+		res, err := s.payments.MarkPaidAndUpgrade(ctx, paymentrepo.MarkPaidParams{
+			Provider:            "coupon",
+			ProviderOrderID:     fakeOrder,
+			AmountPaise:         0,
+			Currency:            currencyINR,
+			EnforceCouponLimits: true,
+			Now:                 time.Now().UTC(),
+		})
+		if err != nil {
+			_ = s.payments.MarkFailedByID(ctx, p.ID, err.Error())
+			switch {
+			case errors.Is(err, couponrepo.ErrCouponInactive),
+				errors.Is(err, couponrepo.ErrCouponNotStarted),
+				errors.Is(err, couponrepo.ErrCouponExpired),
+				errors.Is(err, couponrepo.ErrCouponExhausted),
+				errors.Is(err, couponrepo.ErrCouponUserLimit),
+				errors.Is(err, couponrepo.ErrCouponFirstOrderOnly):
+				return nil, fmt.Errorf("%w: %s", shared.ErrInvalidInput, rootCauseMessage(err))
+			default:
+				return nil, err
+			}
+		}
+		if s.cache != nil {
+			for _, h := range res.RevokedTokenHashes {
+				if h != "" {
+					_ = s.cache.Delete(ctx, s.keys.Build("sess", "user", h))
+				}
+			}
+		}
+		codeStr := ""
+		if appliedCode != nil {
+			codeStr = *appliedCode
+		}
+		return &CheckoutResult{
+			OrderID:         p.ID,
+			Provider:        "coupon",
+			ProviderOrderID: fakeOrder,
+			PlanSlug:        p.PlanSlug,
+			DurationMonths:  p.DurationMonths,
+			AmountPaise:     0,
+			DiscountPaise:   discountPaise,
+			CouponCode:      codeStr,
+			Currency:        p.Currency,
+			Status:          string(models.PaymentStatusPaid),
+			ClientPayload:   map[string]any{"mode": "free_coupon"},
+		}, nil
 	}
 
 	session, err := provider.CreateCheckout(ctx, paymentadapter.CheckoutRequest{
@@ -124,6 +201,10 @@ func (s *Service) CreateCheckout(ctx context.Context, userID uuid.UUID, userEmai
 		return nil, err
 	}
 
+	codeStr := ""
+	if appliedCode != nil {
+		codeStr = *appliedCode
+	}
 	return &CheckoutResult{
 		OrderID:         p.ID,
 		Provider:        session.Provider,
@@ -131,6 +212,8 @@ func (s *Service) CreateCheckout(ctx context.Context, userID uuid.UUID, userEmai
 		PlanSlug:        p.PlanSlug,
 		DurationMonths:  p.DurationMonths,
 		AmountPaise:     p.AmountPaise,
+		DiscountPaise:   discountPaise,
+		CouponCode:      codeStr,
 		Currency:        p.Currency,
 		Status:          string(models.PaymentStatusPending),
 		ClientPayload:   session.ClientPayload,

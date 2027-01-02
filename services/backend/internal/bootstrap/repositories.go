@@ -6,6 +6,7 @@ import (
 	adminrepo "github.com/vivek6201/biolynq/internal/repository/admin"
 	analyticsrepo "github.com/vivek6201/biolynq/internal/repository/analytics"
 	authrepo "github.com/vivek6201/biolynq/internal/repository/auth"
+	couponrepo "github.com/vivek6201/biolynq/internal/repository/coupon"
 	linkrepo "github.com/vivek6201/biolynq/internal/repository/link"
 	paymentrepo "github.com/vivek6201/biolynq/internal/repository/payment"
 	planrepo "github.com/vivek6201/biolynq/internal/repository/plan"
@@ -26,6 +27,7 @@ type Repositories struct {
 	Analytics    analyticsrepo.Repository
 	Plan         planrepo.Repository
 	Payment      paymentrepo.Repository
+	Coupon       couponrepo.Repository
 }
 
 func newRepositories(gdb *gorm.DB) *Repositories {
@@ -42,5 +44,6 @@ func newRepositories(gdb *gorm.DB) *Repositories {
 		Analytics:    analyticsrepo.NewRepository(gdb),
 		Plan:         planrepo.NewRepository(gdb),
 		Payment:      paymentrepo.NewRepository(gdb),
+		Coupon:       couponrepo.NewRepository(gdb),
 	}
 }

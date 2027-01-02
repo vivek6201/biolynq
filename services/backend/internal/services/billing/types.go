@@ -21,6 +21,7 @@ var ErrProviderNotFound = errors.New("payment provider not configured")
 type CheckoutInput struct {
 	PlanSlug       string `json:"plan_slug" validate:"required,min=2,max=64"`
 	DurationMonths int    `json:"duration_months" validate:"required,oneof=1 6 12"`
+	CouponCode     string `json:"coupon_code" validate:"omitempty,max=40"`
 }
 
 // CheckoutResult returns the created payment record and provider-specific checkout payload.
@@ -31,6 +32,8 @@ type CheckoutResult struct {
 	PlanSlug        string         `json:"plan_slug"`
 	DurationMonths  int            `json:"duration_months"`
 	AmountPaise     int            `json:"amount_paise"`
+	DiscountPaise   int            `json:"discount_paise"`
+	CouponCode      string         `json:"coupon_code,omitempty"`
 	Currency        string         `json:"currency"`
 	Status          string         `json:"status"`
 	ClientPayload   map[string]any `json:"client_payload"`
@@ -42,6 +45,8 @@ type PaymentSummary struct {
 	PlanSlug          string               `json:"plan_slug"`
 	DurationMonths    int                  `json:"duration_months"`
 	AmountPaise       int                  `json:"amount_paise"`
+	DiscountPaise     int                  `json:"discount_paise"`
+	CouponCode        *string              `json:"coupon_code,omitempty"`
 	Currency          string               `json:"currency"`
 	Status            models.PaymentStatus `json:"status"`
 	Provider          string               `json:"provider"`

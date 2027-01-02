@@ -79,6 +79,7 @@ func newServices(
 	authSvc.WithEmailSender(emailSender, cfg.AppURL)
 	adminConsoleSvc.WithEmailSender(emailSender)
 	billingSvc := billingsvc.NewService(repos.Payment, repos.Plan, paymentRegistry, cacheStore).
+		WithCoupons(repos.Coupon).
 		WithEmailSender(emailSender)
 	slog.Info("async email publisher enabled", "stream", stream.StreamKey(stream.EmailStreamName))
 
