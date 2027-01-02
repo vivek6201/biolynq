@@ -1,7 +1,7 @@
 "use client"
 
 import * as React from "react"
-import { useRouter } from "next/navigation"
+import { useRouter, useSearchParams } from "next/navigation"
 import { zodResolver } from "@hookform/resolvers/zod"
 import {
   ApiError,
@@ -24,12 +24,15 @@ import {
   FormMessage,
 } from "@/components/ui/form"
 import { Input } from "@/components/ui/primitives"
+import { resolvePostAuthRedirect } from "@/features/auth/lib/redirect"
 import { useAuthStore } from "@/features/auth/store/auth-store"
 import { api } from "@/lib/api"
 
 export function EmailOtpForm() {
   const router = useRouter()
+  const searchParams = useSearchParams()
   const hydrate = useAuthStore((s) => s.hydrate)
+  const postAuthDest = resolvePostAuthRedirect(searchParams)
   const [step, setStep] = React.useState<"email" | "code">("email")
   const [email, setEmail] = React.useState("")
   const [cooldown, setCooldown] = React.useState(0)
@@ -75,7 +78,7 @@ export function EmailOtpForm() {
       await api.auth.verifyOtp(email, values.code)
       await hydrate()
       toast.success("Signed in!")
-      router.replace("/dashboard")
+      router.replace(postAuthDest)
       router.refresh()
     } catch (err) {
       setServerError(
