@@ -10,10 +10,6 @@ import { toast } from "sonner"
 import { useAuthStore } from "@/features/auth/store/auth-store"
 import { api } from "@/lib/api"
 
-const API_BASE = (
-  process.env.NEXT_PUBLIC_API_URL || "http://localhost:8080"
-).replace(/\/+$/, "")
-
 const STATUS_BADGE: Record<
   PaymentStatus,
   {
@@ -144,7 +140,7 @@ export function PaymentHistoryCard() {
 
                 {item.status === "paid" ? (
                   <a
-                    href={`${API_BASE}/v1/billing/payments/${encodeURIComponent(item.id)}/invoice`}
+                    href={`/dashboard/billing/invoice/${encodeURIComponent(item.id)}`}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="inline-flex h-8 items-center gap-1.5 rounded-full border border-border bg-background px-3.5 text-xs font-medium text-foreground transition hover:bg-accent"
