@@ -1,4 +1,4 @@
-h1:5oU/4oEFdbcRDqdPWkw4WMg6+vjBnee9+llhEBnJuoQ=
+h1:McT87ylNgc6hNwKve7402VF/K9v9+rudKPVIVFdrd/4=
 20261223071549_init.sql h1:YtO5VS1lTXl5+IOu9R6TsBNzNlnqm8ZFjBMouflk2y8=
 20261223081906_add_links_and_analytics.sql h1:mkY2UTqDr1SotFMNe2OqzUJ5DBFHTYCzxuKRZbQwhYc=
 20261223082225_link_biolink_to_shortlink.sql h1:qU/turJGziN46x3uYlf93AJqdE8keE2MjX9qdGXVdaY=
@@ -17,3 +17,4 @@ h1:5oU/4oEFdbcRDqdPWkw4WMg6+vjBnee9+llhEBnJuoQ=
 20270101120000_add_user_status_reason.sql h1:JZ4Qf2ssaWLIIuYuMY2N8rmf1JAYiJcvRpGW4W2BxZM=
 20270101180000_add_payments.sql h1:hf6bs7RzgmRbjC2FW0HCH3PFJL3Y7bsn96GWoCKBxms=
 20270101190000_add_payment_invoice_number.sql h1:0oHRX97BAPCy3cY07qvZR3LEsbB52LuGt/EyWtAa7Rg=
+20270102130000_add_coupons.sql h1:HmrCigbBpNhg4HAL+vvVJvbO2/vm/zaTP2wkEN7PEHc=
