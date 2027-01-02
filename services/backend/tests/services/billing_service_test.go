@@ -140,7 +140,7 @@ func (m *memPaymentRepo) MarkPaidAndUpgrade(_ context.Context, params paymentrep
 	if !ok {
 		return nil, dberr.ErrNotFound
 	}
-	if p.Status == models.PaymentStatusPaid {
+	if p.Status == models.PaymentStatusPaid || p.Status == models.PaymentStatusRefunded {
 		return &paymentrepo.MarkPaidResult{Payment: p, AlreadyPaid: true}, nil
 	}
 	if params.AmountPaise != p.AmountPaise || params.Currency != p.Currency {
