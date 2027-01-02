@@ -1,4 +1,6 @@
+import * as React from "react"
 import type { Metadata } from "next"
+import { Skeleton } from "@workspace/ui/components/skeleton"
 
 import { BillingClient } from "@/features/billing/components/billing-client"
 
@@ -15,7 +17,16 @@ export default function BillingPage() {
           Manage your subscription, active perks, and invoices.
         </p>
       </div>
-      <BillingClient />
+      <React.Suspense
+        fallback={
+          <div className="space-y-8">
+            <Skeleton className="h-44 w-full rounded-3xl" />
+            <Skeleton className="h-64 w-full rounded-2xl" />
+          </div>
+        }
+      >
+        <BillingClient />
+      </React.Suspense>
     </div>
   )
 }

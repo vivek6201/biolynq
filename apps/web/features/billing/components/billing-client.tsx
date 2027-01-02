@@ -2,6 +2,7 @@
 
 import * as React from "react"
 import Link from "next/link"
+import { useRouter, useSearchParams } from "next/navigation"
 import useSWR from "swr"
 import type { PlanRecord } from "@workspace/api-client"
 import { Badge } from "@workspace/ui/components/badge"
@@ -17,6 +18,10 @@ import { ArrowRight, Check, Lock, Receipt, Sparkles } from "lucide-react"
 import { BlurFade } from "@/components/motion/primitives"
 import { useAuthStore } from "@/features/auth/store/auth-store"
 import { PaymentHistoryCard } from "@/features/billing/components/payment-history-card"
+import {
+  PlanUnlockedDialog,
+  type PlanUnlockedState,
+} from "@/features/billing/components/plan-unlocked-dialog"
 import { RedeemVoucherCard } from "@/features/billing/components/redeem-voucher-card"
 import { useEntitlements } from "@/hooks/use-entitlements"
 import { api } from "@/lib/api"
@@ -62,12 +67,34 @@ function formatFeatureName(
 }
 
 export function BillingClient() {
+  const router = useRouter()
+  const searchParams = useSearchParams()
   const user = useAuthStore((s) => s.user)
   const { plan: currentSlug, entitlements, loaded } = useEntitlements()
   const { data: publicPlans, isLoading: plansLoading } = useSWR(
     "public-plans",
     () => api.plans.listPublic(),
   )
+  const [unlockedState, setUnlockedState] =
+    React.useState<PlanUnlockedState | null>(null)
+
+  React.useEffect(() => {
+    if (searchParams.get("unlocked") !== "1" || !loaded) return
+    const planParam = searchParams.get("plan") || currentSlug
+    const codeParam = searchParams.get("code") || undefined
+    setUnlockedState({
+      plan: planParam,
+      code: codeParam,
+      plan_expires_at: user?.plan_expires_at ?? null,
+    })
+  }, [searchParams, loaded, currentSlug, user?.plan_expires_at])
+
+  function handleCloseUnlocked() {
+    setUnlockedState(null)
+    if (searchParams.get("unlocked") === "1") {
+      router.replace("/dashboard/billing")
+    }
+  }
 
   const currentPlanMeta = React.useMemo(
     () =>
@@ -397,6 +424,12 @@ export function BillingClient() {
           </section>
         </BlurFade>
       ) : null}
+
+      <PlanUnlockedDialog
+        unlocked={unlockedState}
+        publicPlans={publicPlans}
+        onClose={handleCloseUnlocked}
+      />
     </div>
   )
 }

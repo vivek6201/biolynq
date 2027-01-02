@@ -2,6 +2,7 @@
 
 import * as React from "react"
 import Link from "next/link"
+import { useRouter } from "next/navigation"
 import type {
   BillingDurationMonths,
   CouponValidationResult,
@@ -60,6 +61,7 @@ export function CheckoutClient({
   initialPlanSlug?: string
   initialDuration?: string
 }) {
+  const router = useRouter()
   const currentUser = useAuthStore((s) => s.user)
   const hydrate = useAuthStore((s) => s.hydrate)
 
@@ -105,8 +107,17 @@ export function CheckoutClient({
     setCouponError(null)
   }, [selectedSlug, duration])
 
-  function openBillingInNewTab() {
-    window.open("/dashboard/billing", "_blank", "noopener,noreferrer")
+  function redirectToBilling(unlocked?: { plan: string; code?: string }) {
+    if (!unlocked) {
+      router.replace("/dashboard/billing")
+      return
+    }
+    const qs = new URLSearchParams({
+      unlocked: "1",
+      plan: unlocked.plan,
+    })
+    if (unlocked.code) qs.set("code", unlocked.code)
+    router.replace(`/dashboard/billing?${qs.toString()}`)
   }
 
   async function handleApplyCoupon(e: React.FormEvent) {
@@ -147,10 +158,11 @@ export function CheckoutClient({
 
       if (checkout.status === "paid") {
         await hydrate(true)
-        toast.success("Promo code applied! Your plan is now active.", {
-          action: { label: "Open Billing", onClick: openBillingInNewTab },
+        toast.success("Promo code applied! Your plan is now active.")
+        redirectToBilling({
+          plan: selectedPlan.slug,
+          code: appliedCoupon?.code,
         })
-        openBillingInNewTab()
         return
       }
 
@@ -166,9 +178,8 @@ export function CheckoutClient({
       if (outcome.kind === "mock") {
         toast.success(
           `Mock order created (${checkout.provider_order_id}). Open Billing to verify.`,
-          { action: { label: "Open Billing", onClick: openBillingInNewTab } },
         )
-        openBillingInNewTab()
+        redirectToBilling()
         return
       }
 
@@ -180,9 +191,11 @@ export function CheckoutClient({
         await hydrate(true)
         toast.success("Your plan is now active!", {
           id: "billing-activate",
-          action: { label: "Open Billing", onClick: openBillingInNewTab },
         })
-        openBillingInNewTab()
+        redirectToBilling({
+          plan: selectedPlan.slug,
+          code: appliedCoupon?.code,
+        })
       } else if (settled?.status === "failed") {
         toast.error(settled.failure_reason || "Payment failed.", {
           id: "billing-activate",
@@ -192,10 +205,9 @@ export function CheckoutClient({
           "Payment is confirming. Your plan will activate automatically — check status in Billing.",
           {
             id: "billing-activate",
-            action: { label: "Open Billing", onClick: openBillingInNewTab },
           },
         )
-        openBillingInNewTab()
+        redirectToBilling()
       }
     } catch (err) {
       toast.error(
