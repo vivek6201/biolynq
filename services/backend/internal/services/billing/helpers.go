@@ -45,6 +45,8 @@ func toPaymentSummary(p *models.Payment) PaymentSummary {
 		PlanSlug:          p.PlanSlug,
 		DurationMonths:    p.DurationMonths,
 		AmountPaise:       p.AmountPaise,
+		DiscountPaise:     p.DiscountPaise,
+		CouponCode:        p.CouponCode,
 		Currency:          p.Currency,
 		Status:            p.Status,
 		Provider:          p.Provider,

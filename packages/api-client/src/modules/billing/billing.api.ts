@@ -1,11 +1,19 @@
 import type { HttpClient } from "../../core/client";
 import type {
+  AdminCouponsResponse,
   AdminPaymentItem,
   AdminPaymentsFilter,
   AdminPaymentsResponse,
   CheckoutResult,
+  CouponRecord,
+  CouponRedemptionRow,
+  CouponValidationResult,
   CreateCheckoutInput,
+  CreateCouponInput,
+  MyVoucherRedemption,
   PaymentSummary,
+  RedeemVoucherResult,
+  UpdateCouponInput,
 } from "./billing.types";
 
 export function createBillingModule(http: HttpClient) {
@@ -59,5 +67,70 @@ export function createBillingModule(http: HttpClient) {
         input,
         { signal },
       ),
+
+    validateCoupon: (
+      input: { code: string; plan_slug: string; duration_months: 1 | 6 | 12 },
+      signal?: AbortSignal,
+    ) =>
+      http.post<CouponValidationResult>("/v1/billing/coupons/validate", input, {
+        signal,
+      }),
+
+    redeemVoucher: (code: string, signal?: AbortSignal) =>
+      http.post<RedeemVoucherResult>(
+        "/v1/billing/vouchers/redeem",
+        { code },
+        { signal },
+      ),
+
+    listMyVouchers: (limit = 25, signal?: AbortSignal) =>
+      http
+        .get<{ items: MyVoucherRedemption[] }>("/v1/billing/vouchers", {
+          query: { limit },
+          signal,
+        })
+        .then((res) => res.items ?? []),
+
+    adminListCoupons: (
+      filter: { kind?: string; status?: string; search?: string; page?: number; page_size?: number } = {},
+      signal?: AbortSignal,
+    ) =>
+      http.get<AdminCouponsResponse>("/v1/admin/coupons", {
+        query: filter,
+        signal,
+      }),
+
+    adminCreateCoupon: (input: CreateCouponInput, signal?: AbortSignal) =>
+      http.post<CouponRecord>("/v1/admin/coupons", input, { signal }),
+
+    adminUpdateCoupon: (
+      couponId: string,
+      input: UpdateCouponInput,
+      signal?: AbortSignal,
+    ) =>
+      http.patch<CouponRecord>(
+        `/v1/admin/coupons/${encodeURIComponent(couponId)}`,
+        input,
+        { signal },
+      ),
+
+    adminSetCouponStatus: (
+      couponId: string,
+      isActive: boolean,
+      signal?: AbortSignal,
+    ) =>
+      http.patch<CouponRecord>(
+        `/v1/admin/coupons/${encodeURIComponent(couponId)}/status`,
+        { is_active: isActive },
+        { signal },
+      ),
+
+    adminListCouponRedemptions: (couponId: string, signal?: AbortSignal) =>
+      http
+        .get<{ items: CouponRedemptionRow[] }>(
+          `/v1/admin/coupons/${encodeURIComponent(couponId)}/redemptions`,
+          { signal },
+        )
+        .then((res) => res.items ?? []),
   };
 }

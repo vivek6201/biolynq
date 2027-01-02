@@ -11,18 +11,20 @@ import (
 	"gorm.io/gorm/clause"
 
 	"github.com/vivek6201/biolynq/internal/models"
+	couponrepo "github.com/vivek6201/biolynq/internal/repository/coupon"
 	"github.com/vivek6201/biolynq/internal/repository/dberr"
 )
 
 // MarkPaidParams carries the verified settlement details applied atomically to a payment and user.
 type MarkPaidParams struct {
-	Provider          string
-	ProviderOrderID   string
-	ProviderPaymentID string
-	ProviderEventID   string
-	AmountPaise       int
-	Currency          string
-	Now               time.Time
+	Provider            string
+	ProviderOrderID     string
+	ProviderPaymentID   string
+	ProviderEventID     string
+	AmountPaise         int
+	Currency            string
+	EnforceCouponLimits bool
+	Now                 time.Time
 }
 
 // MarkPaidResult reports whether the payment transitioned from pending -> paid,
@@ -189,8 +191,8 @@ func (r *gormRepository) MarkPaidAndUpgrade(ctx context.Context, params MarkPaid
 			return translateErr(err)
 		}
 
-		// Strict idempotency: duplicate webhooks or racing status polls become a no-op.
-		if p.Status == models.PaymentStatusPaid {
+		// Strict idempotency: duplicate webhooks or refunded orders are terminal no-ops.
+		if p.Status == models.PaymentStatusPaid || p.Status == models.PaymentStatusRefunded {
 			result = MarkPaidResult{
 				Payment:     &p,
 				AlreadyPaid: true,
@@ -203,6 +205,57 @@ func (r *gormRepository) MarkPaidAndUpgrade(ctx context.Context, params MarkPaid
 
 		if params.AmountPaise != p.AmountPaise || (params.Currency != "" && params.Currency != p.Currency) {
 			return ErrAmountMismatch
+		}
+
+		// Lock and (when enforcing limits, e.g. 100%-off coupons) re-verify coupon eligibility
+		// atomically inside the transaction before mutating payment/user state.
+		var lockedCoupon *models.Coupon
+		if p.CouponCode != nil && *p.CouponCode != "" {
+			var c models.Coupon
+			err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).
+				Where("UPPER(code) = UPPER(?)", *p.CouponCode).
+				First(&c).Error
+			if err != nil {
+				if params.EnforceCouponLimits {
+					return translateErr(err)
+				}
+			} else {
+				if params.EnforceCouponLimits {
+					if !c.IsActive {
+						return couponrepo.ErrCouponInactive
+					}
+					if c.StartsAt != nil && now.Before(c.StartsAt.UTC()) {
+						return couponrepo.ErrCouponNotStarted
+					}
+					if c.ExpiresAt != nil && !now.Before(c.ExpiresAt.UTC()) {
+						return couponrepo.ErrCouponExpired
+					}
+					if c.MaxRedemptions != nil && c.UsedCount >= *c.MaxRedemptions {
+						return couponrepo.ErrCouponExhausted
+					}
+					var userUses int64
+					if err := tx.Model(&models.CouponRedemption{}).
+						Where("coupon_id = ? AND user_id = ?", c.ID, p.UserID).
+						Count(&userUses).Error; err != nil {
+						return translateErr(err)
+					}
+					if c.PerUserLimit > 0 && int(userUses) >= c.PerUserLimit {
+						return couponrepo.ErrCouponUserLimit
+					}
+					if c.FirstPurchaseOnly {
+						var paidOrders int64
+						if err := tx.Model(&models.Payment{}).
+							Where("user_id = ? AND status = ?", p.UserID, models.PaymentStatusPaid).
+							Count(&paidOrders).Error; err != nil {
+							return translateErr(err)
+						}
+						if paidOrders > 0 {
+							return couponrepo.ErrCouponFirstOrderOnly
+						}
+					}
+				}
+				lockedCoupon = &c
+			}
 		}
 
 		var u models.User
@@ -261,6 +314,25 @@ func (r *gormRepository) MarkPaidAndUpgrade(ctx context.Context, params MarkPaid
 				"plan_expires_at": expiresAt,
 			}).Error; err != nil {
 			return translateErr(err)
+		}
+
+		// Record coupon redemption and increment used_count atomically.
+		if lockedCoupon != nil {
+			pid := p.ID
+			if err := tx.Create(&models.CouponRedemption{
+				CouponID:      lockedCoupon.ID,
+				UserID:        u.ID,
+				PaymentID:     &pid,
+				DiscountPaise: p.DiscountPaise,
+				RedeemedAt:    now,
+			}).Error; err != nil {
+				return translateErr(err)
+			}
+			if err := tx.Model(&models.Coupon{}).
+				Where("id = ?", lockedCoupon.ID).
+				Update("used_count", gorm.Expr("used_count + 1")).Error; err != nil {
+				return translateErr(err)
+			}
 		}
 
 		var hashes []string

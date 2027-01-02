@@ -25,6 +25,8 @@ type Payment struct {
 	PlanSlug          string        `gorm:"type:varchar(64);not null" json:"plan_slug"`
 	DurationMonths    int           `gorm:"not null" json:"duration_months"`
 	AmountPaise       int           `gorm:"not null" json:"amount_paise"`
+	DiscountPaise     int           `gorm:"not null;default:0" json:"discount_paise"`
+	CouponCode        *string       `gorm:"type:varchar(40)" json:"coupon_code,omitempty"`
 	Currency          string        `gorm:"type:varchar(3);not null;default:'INR'" json:"currency"`
 	Status            PaymentStatus `gorm:"type:varchar(24);not null;default:'pending';index" json:"status"`
 	Provider          string        `gorm:"type:varchar(32);not null" json:"provider"`

@@ -17,6 +17,7 @@ import { ArrowRight, Check, Lock, Receipt, Sparkles } from "lucide-react"
 import { BlurFade } from "@/components/motion/primitives"
 import { useAuthStore } from "@/features/auth/store/auth-store"
 import { PaymentHistoryCard } from "@/features/billing/components/payment-history-card"
+import { RedeemVoucherCard } from "@/features/billing/components/redeem-voucher-card"
 import { useEntitlements } from "@/hooks/use-entitlements"
 import { api } from "@/lib/api"
 
@@ -301,6 +302,10 @@ export function BillingClient() {
             <PaymentHistoryCard />
           </TabsContent>
         </Tabs>
+      </BlurFade>
+
+      <BlurFade delay={0.08}>
+        <RedeemVoucherCard />
       </BlurFade>
 
       {/* Available Upgrades */}

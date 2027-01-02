@@ -10,6 +10,10 @@ const nextConfig: NextConfig = {
         source: "/dashboard/billing/invoice/:id",
         destination: `${API_ORIGIN}/v1/billing/payments/:id/invoice`,
       },
+      {
+        source: "/dashboard/billing/voucher/:id",
+        destination: `${API_ORIGIN}/v1/billing/vouchers/:id/receipt`,
+      },
       { source: "/v1/:path*", destination: `${API_ORIGIN}/v1/:path*` },
       { source: "/s/:code", destination: `${API_ORIGIN}/s/:code` },
       { source: "/l/:linkId", destination: `${API_ORIGIN}/l/:linkId` },

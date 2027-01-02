@@ -4,34 +4,48 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	stdhtml "html"
 	"strings"
-	"time"
 
 	"github.com/google/uuid"
 
 	"github.com/vivek6201/biolynq/internal/models"
 	"github.com/vivek6201/biolynq/internal/repository/dberr"
 	"github.com/vivek6201/biolynq/internal/shared"
+	"github.com/vivek6201/biolynq/internal/shared/htmltemplate"
 )
 
 // ErrInvoiceNotReady is returned when requesting an invoice for an unpaid payment.
 var ErrInvoiceNotReady = errors.New("invoice is only available for paid orders")
 
-// InvoiceData holds the normalized printable invoice details for a paid order.
-type InvoiceData struct {
-	InvoiceNumber     string
-	OrderID           string
-	Provider          string
-	ProviderPaymentID string
-	CustomerEmail     string
-	PlanName          string
-	DurationMonths    int
-	AmountINR         string
-	Currency          string
-	PaidAt            time.Time
-	PeriodStart       time.Time
-	PeriodEnd         *time.Time
+type receiptTemplateData struct {
+	DocTitle       string
+	Badge          string
+	DocumentNumber string
+	CustomerEmail  string
+	DateLabel      string
+	DateFormatted  string
+	PrimaryIDLabel string
+	PrimaryIDValue string
+	ReferenceLabel string
+	ReferenceValue string
+	Currency       string
+	ItemTitle      string
+	ItemSubtitle   string
+	PeriodLabel    string
+	SubtotalINR    string
+	DiscountLabel  string
+	DiscountINR    string
+	TotalLabel     string
+	TotalINR       string
+	FooterNote     string
+}
+
+func formatINRPaise(paise int) string {
+	rupees := float64(paise) / 100.0
+	if paise%100 != 0 {
+		return fmt.Sprintf("₹%.2f", rupees)
+	}
+	return fmt.Sprintf("₹%.0f", rupees)
 }
 
 // GetInvoiceHTML returns a clean, print-ready HTML invoice for a paid order owned by userID.
@@ -62,217 +76,96 @@ func (s *Service) GetInvoiceHTML(ctx context.Context, userID, paymentID uuid.UUI
 		payRef = *p.ProviderPaymentID
 	}
 
-	rupees := float64(p.AmountPaise) / 100.0
-	amountStr := fmt.Sprintf("₹%.0f", rupees)
-	if p.AmountPaise%100 != 0 {
-		amountStr = fmt.Sprintf("₹%.2f", rupees)
+	subtotalPaise := p.AmountPaise + p.DiscountPaise
+	discountLabel := ""
+	discountINR := ""
+	if p.DiscountPaise > 0 {
+		code := "COUPON"
+		if p.CouponCode != nil && strings.TrimSpace(*p.CouponCode) != "" {
+			code = strings.ToUpper(strings.TrimSpace(*p.CouponCode))
+		}
+		discountLabel = fmt.Sprintf("Discount (%s)", code)
+		discountINR = "−" + formatINRPaise(p.DiscountPaise)
 	}
 
-	data := InvoiceData{
-		InvoiceNumber:     invNum,
-		OrderID:           p.ID.String(),
-		Provider:          p.Provider,
-		ProviderPaymentID: payRef,
-		CustomerEmail:     customerEmail,
-		PlanName:          planName,
-		DurationMonths:    p.DurationMonths,
-		AmountINR:         amountStr,
-		Currency:          p.Currency,
-		PaidAt:            p.PaidAt.UTC(),
-		PeriodStart:       p.PaidAt.UTC(),
-		PeriodEnd:         p.PlanExpiresAt,
+	periodEnd := "—"
+	if p.PlanExpiresAt != nil {
+		periodEnd = p.PlanExpiresAt.UTC().Format("02 Jan 2006")
 	}
 
-	return invNum, renderInvoiceHTML(data), nil
+	htmlBody, err := htmltemplate.Render("receipt.html", receiptTemplateData{
+		DocTitle:       "Invoice",
+		Badge:          "Paid",
+		DocumentNumber: invNum,
+		CustomerEmail:  customerEmail,
+		DateLabel:      "Payment Date",
+		DateFormatted:  p.PaidAt.UTC().Format("02 Jan 2006, 15:04 UTC"),
+		PrimaryIDLabel: "Order ID",
+		PrimaryIDValue: p.ID.String(),
+		ReferenceLabel: fmt.Sprintf("Payment Reference (%s)", p.Provider),
+		ReferenceValue: payRef,
+		Currency:       p.Currency,
+		ItemTitle:      fmt.Sprintf("BioLynq %s Plan", planName),
+		ItemSubtitle:   fmt.Sprintf("%d month%s access", p.DurationMonths, plural(p.DurationMonths)),
+		PeriodLabel:    fmt.Sprintf("%s – %s", p.PaidAt.UTC().Format("02 Jan 2006"), periodEnd),
+		SubtotalINR:    formatINRPaise(subtotalPaise),
+		DiscountLabel:  discountLabel,
+		DiscountINR:    discountINR,
+		TotalLabel:     "Total Paid",
+		TotalINR:       formatINRPaise(p.AmountPaise),
+		FooterNote:     "This is a computer-generated payment invoice issued by BioLynq.",
+	})
+	if err != nil {
+		return "", "", err
+	}
+	return invNum, htmlBody, nil
 }
 
-func renderInvoiceHTML(d InvoiceData) string {
-	esc := stdhtml.EscapeString
-	periodEnd := "—"
-	if d.PeriodEnd != nil {
-		periodEnd = d.PeriodEnd.UTC().Format("02 Jan 2006")
+// GetVoucherReceiptHTML renders a printable ₹0 voucher grant receipt for a redeemed voucher.
+func (s *Service) GetVoucherReceiptHTML(ctx context.Context, userID, redemptionID uuid.UUID, customerEmail string) (string, string, error) {
+	if s.coupons == nil {
+		return "", "", shared.ErrNotFound
+	}
+	v, err := s.coupons.FindUserVoucherByID(ctx, redemptionID, userID)
+	if err != nil {
+		if errors.Is(err, dberr.ErrNotFound) {
+			return "", "", shared.ErrNotFound
+		}
+		return "", "", err
 	}
 
-	return fmt.Sprintf(`<!doctype html>
-<html lang="en">
-<head>
-  <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Invoice %s — BioLynq</title>
-  <style>
-    :root { color-scheme: light; }
-    * { box-sizing: border-box; }
-    body {
-      margin: 0;
-      padding: 32px 16px;
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, sans-serif;
-      background: #f4f4f5;
-      color: #18181b;
-    }
-    .sheet {
-      max-width: 720px;
-      margin: 0 auto;
-      background: #fff;
-      border: 1px solid #e4e4e7;
-      border-radius: 16px;
-      padding: 40px;
-    }
-    .top {
-      display: flex;
-      justify-content: space-between;
-      align-items: flex-start;
-      gap: 24px;
-      border-bottom: 1px solid #e4e4e7;
-      padding-bottom: 24px;
-    }
-    .brand { font-size: 22px; font-weight: 800; letter-spacing: -0.02em; }
-    .sub { font-size: 12px; color: #71717a; margin-top: 4px; }
-    .badge {
-      display: inline-block;
-      background: #dcfce7;
-      color: #166534;
-      font-size: 11px;
-      font-weight: 700;
-      letter-spacing: 0.06em;
-      padding: 4px 10px;
-      border-radius: 999px;
-      text-transform: uppercase;
-    }
-    .meta {
-      display: grid;
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-      gap: 16px 24px;
-      margin: 24px 0;
-      font-size: 13px;
-    }
-    .label { font-size: 11px; text-transform: uppercase; letter-spacing: 0.05em; color: #71717a; margin-bottom: 4px; }
-    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; }
-    table { width: 100%%; border-collapse: collapse; margin-top: 16px; font-size: 13px; }
-    th {
-      text-align: left;
-      font-size: 11px;
-      text-transform: uppercase;
-      letter-spacing: 0.05em;
-      color: #71717a;
-      border-bottom: 1px solid #e4e4e7;
-      padding: 10px 0;
-    }
-    td { padding: 14px 0; border-bottom: 1px solid #f4f4f5; vertical-align: top; }
-    .right { text-align: right; }
-    .total-row td { border-bottom: none; font-size: 15px; font-weight: 700; padding-top: 18px; }
-    .actions {
-      max-width: 720px;
-      margin: 16px auto 0;
-      display: flex;
-      justify-content: flex-end;
-    }
-    .btn {
-      background: #18181b;
-      color: #fff;
-      border: 0;
-      border-radius: 999px;
-      padding: 10px 18px;
-      font-size: 13px;
-      font-weight: 600;
-      cursor: pointer;
-    }
-    .footer {
-      margin-top: 32px;
-      padding-top: 16px;
-      border-top: 1px solid #e4e4e7;
-      font-size: 12px;
-      color: #71717a;
-      line-height: 1.5;
-    }
-    @media print {
-      body { background: #fff; padding: 0; }
-      .sheet { border: none; border-radius: 0; padding: 0; }
-      .actions { display: none; }
-    }
-  </style>
-</head>
-<body>
-  <div class="sheet">
-    <div class="top">
-      <div>
-        <div class="brand">BioLynq</div>
-        <div class="sub">biolynq.in · India (INR)</div>
-      </div>
-      <div class="right">
-        <div class="badge">Paid</div>
-        <div class="sub mono" style="margin-top:8px;">%s</div>
-      </div>
-    </div>
+	planName := strings.ToUpper(v.GrantPlanSlug)
+	if pl, err := s.plans.FindPlanBySlug(ctx, v.GrantPlanSlug); err == nil && strings.TrimSpace(pl.Name) != "" {
+		planName = pl.Name
+	}
 
-    <div class="meta">
-      <div>
-        <div class="label">Billed To</div>
-        <div>%s</div>
-      </div>
-      <div>
-        <div class="label">Payment Date</div>
-        <div>%s</div>
-      </div>
-      <div>
-        <div class="label">Order ID</div>
-        <div class="mono">%s</div>
-      </div>
-      <div>
-        <div class="label">Payment Reference (%s)</div>
-        <div class="mono">%s</div>
-      </div>
-    </div>
+	receiptNum := "VR-" + strings.ToUpper(v.ID.String()[:8])
+	periodEnd := v.RedeemedAt.UTC().AddDate(0, v.GrantDurationMonths, 0)
 
-    <table>
-      <thead>
-        <tr>
-          <th>Description</th>
-          <th>Billing Period</th>
-          <th class="right">Amount (%s)</th>
-        </tr>
-      </thead>
-      <tbody>
-        <tr>
-          <td>
-            <strong>BioLynq %s Plan</strong>
-            <div class="sub">%d month%s access</div>
-          </td>
-          <td>%s – %s</td>
-          <td class="right">%s</td>
-        </tr>
-        <tr class="total-row">
-          <td colspan="2">Total Paid</td>
-          <td class="right">%s</td>
-        </tr>
-      </tbody>
-    </table>
-
-    <div class="footer">
-      This is a computer-generated payment receipt / invoice issued by BioLynq.
-      For billing questions, reach out to support@biolynq.in quoting invoice <strong>%s</strong>.
-    </div>
-  </div>
-
-  <div class="actions">
-    <button class="btn" onclick="window.print()">Print / Save PDF</button>
-  </div>
-</body>
-</html>`,
-		esc(d.InvoiceNumber),
-		esc(d.InvoiceNumber),
-		esc(d.CustomerEmail),
-		esc(d.PaidAt.Format("02 Jan 2006, 15:04 UTC")),
-		esc(d.OrderID),
-		esc(d.Provider),
-		esc(d.ProviderPaymentID),
-		esc(d.Currency),
-		esc(d.PlanName),
-		d.DurationMonths,
-		plural(d.DurationMonths),
-		esc(d.PeriodStart.Format("02 Jan 2006")),
-		esc(periodEnd),
-		esc(d.AmountINR),
-		esc(d.AmountINR),
-		esc(d.InvoiceNumber),
-	)
+	htmlBody, err := htmltemplate.Render("receipt.html", receiptTemplateData{
+		DocTitle:       "Voucher Receipt",
+		Badge:          "Voucher",
+		DocumentNumber: receiptNum,
+		CustomerEmail:  customerEmail,
+		DateLabel:      "Redeemed Date",
+		DateFormatted:  v.RedeemedAt.UTC().Format("02 Jan 2006, 15:04 UTC"),
+		PrimaryIDLabel: "Redemption ID",
+		PrimaryIDValue: v.ID.String(),
+		ReferenceLabel: "Voucher Code",
+		ReferenceValue: v.Code,
+		Currency:       currencyINR,
+		ItemTitle:      fmt.Sprintf("BioLynq %s Plan", planName),
+		ItemSubtitle:   fmt.Sprintf("%d month%s promotional access", v.GrantDurationMonths, plural(v.GrantDurationMonths)),
+		PeriodLabel:    fmt.Sprintf("%s – %s", v.RedeemedAt.UTC().Format("02 Jan 2006"), periodEnd.Format("02 Jan 2006")),
+		SubtotalINR:    "₹0",
+		DiscountLabel:  fmt.Sprintf("Voucher Credit (%s)", v.Code),
+		DiscountINR:    "100% off",
+		TotalLabel:     "Total Paid",
+		TotalINR:       "₹0",
+		FooterNote:     "This is a computer-generated ₹0 promotional voucher receipt issued by BioLynq.",
+	})
+	if err != nil {
+		return "", "", err
+	}
+	return receiptNum, htmlBody, nil
 }

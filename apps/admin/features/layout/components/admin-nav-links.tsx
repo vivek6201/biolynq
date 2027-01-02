@@ -11,6 +11,7 @@ import {
   Link2,
   ScrollText,
   ShieldCheck,
+  TicketPercent,
   TrendingUp,
   Users,
 } from "lucide-react"
@@ -27,6 +28,7 @@ const NAV_ITEMS: Array<{
   { href: "/links", label: "Links", icon: Link2 },
   { href: "/plans", label: "Plans", icon: Layers },
   { href: "/payments", label: "Payments", icon: CreditCard },
+  { href: "/coupons", label: "Coupons", icon: TicketPercent },
   {
     href: "/admins",
     label: "Admins",
