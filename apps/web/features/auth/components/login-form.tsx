@@ -32,6 +32,7 @@ import {
 import { PasswordInput } from "@/components/ui/password-input"
 import { Input, Skeleton } from "@/components/ui/primitives"
 import { SocialAuthButtons } from "@/features/auth/components/social-auth-buttons"
+import { resolvePostAuthRedirect } from "@/features/auth/lib/redirect"
 import { useAuthStore } from "@/features/auth/store/auth-store"
 import { api } from "@/lib/api"
 
@@ -61,6 +62,11 @@ export function LoginForm() {
   const router = useRouter()
   const searchParams = useSearchParams()
   const hydrate = useAuthStore((s) => s.hydrate)
+  const postAuthDest = resolvePostAuthRedirect(searchParams)
+  const registerHref =
+    postAuthDest !== "/dashboard"
+      ? `/register?next=${encodeURIComponent(postAuthDest)}`
+      : "/register"
   const oauthErrorCode = searchParams.get("error")
   const oauthErrorMessage = oauthErrorCode
     ? (OAUTH_ERROR_MESSAGES[oauthErrorCode] ?? "Sign-in failed. Please try again.")
@@ -86,7 +92,7 @@ export function LoginForm() {
       await api.auth.login(values)
       await hydrate()
       toast.success("Welcome back!")
-      router.replace("/dashboard")
+      router.replace(postAuthDest)
     } catch (err) {
       const msg =
         err instanceof ApiError ? err.message : "Unable to sign in right now."
@@ -209,12 +215,12 @@ export function LoginForm() {
         </TabsContent>
       </Tabs>
 
-      <SocialAuthButtons className="mt-5" />
+      <SocialAuthButtons className="mt-5" next={postAuthDest} />
 
       <p className="mt-7 text-center text-xs text-muted-foreground">
         Don&apos;t have an account?{" "}
         <Link
-          href="/register"
+          href={registerHref}
           className="font-semibold text-foreground underline-offset-4 hover:underline"
         >
           Create your BioLynq

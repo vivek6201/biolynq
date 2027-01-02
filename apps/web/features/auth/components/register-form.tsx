@@ -27,6 +27,7 @@ import {
 import { PasswordInput } from "@/components/ui/password-input"
 import { Input } from "@/components/ui/primitives"
 import { SocialAuthButtons } from "@/features/auth/components/social-auth-buttons"
+import { resolvePostAuthRedirect } from "@/features/auth/lib/redirect"
 import { useAuthStore } from "@/features/auth/store/auth-store"
 import { useUsernameAvailability } from "@/hooks/use-availability"
 import { api } from "@/lib/api"
@@ -36,6 +37,11 @@ export function RegisterForm() {
   const searchParams = useSearchParams()
   const hydrate = useAuthStore((s) => s.hydrate)
   const [serverError, setServerError] = React.useState<string | null>(null)
+  const postAuthDest = resolvePostAuthRedirect(searchParams)
+  const loginHref =
+    postAuthDest !== "/dashboard"
+      ? `/login?next=${encodeURIComponent(postAuthDest)}`
+      : "/login"
 
   const initialUsername = (searchParams.get("username") ?? "")
     .toLowerCase()
@@ -70,7 +76,7 @@ export function RegisterForm() {
       await api.auth.register(values)
       await hydrate()
       toast.success("Account created! Welcome to BioLynq.")
-      router.replace("/dashboard")
+      router.replace(postAuthDest)
     } catch (err) {
       const msg =
         err instanceof ApiError
@@ -282,12 +288,12 @@ export function RegisterForm() {
         </form>
       </Form>
 
-      <SocialAuthButtons className="mt-5" />
+      <SocialAuthButtons className="mt-5" next={postAuthDest} />
 
       <p className="mt-7 text-center text-xs text-muted-foreground">
         Already have an account?{" "}
         <Link
-          href="/login"
+          href={loginHref}
           className="font-semibold text-foreground underline-offset-4 hover:underline"
         >
           Sign in

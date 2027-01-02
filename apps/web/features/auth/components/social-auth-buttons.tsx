@@ -27,7 +27,18 @@ function GoogleLogo({ className }: { className?: string }) {
   )
 }
 
-export function SocialAuthButtons({ className }: { className?: string }) {
+export function SocialAuthButtons({
+  className,
+  next,
+}: {
+  className?: string
+  next?: string
+}) {
+  const googleHref =
+    next && next !== "/dashboard" && next.startsWith("/") && !next.startsWith("//")
+      ? `/v1/auth/oauth/google?next=${encodeURIComponent(next)}`
+      : "/v1/auth/oauth/google"
+
   return (
     <div className={cn("space-y-4", className)}>
       <div className="relative flex items-center py-0.5">
@@ -39,7 +50,7 @@ export function SocialAuthButtons({ className }: { className?: string }) {
       </div>
 
       <a
-        href="/v1/auth/oauth/google"
+        href={googleHref}
         className="inline-flex h-11 w-full items-center justify-center gap-2.5 rounded-xl border border-border bg-background px-4 text-sm font-medium text-foreground shadow-xs transition hover:bg-accent"
       >
         <GoogleLogo className="h-4 w-4 shrink-0" />

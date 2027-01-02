@@ -19,7 +19,10 @@ import (
 	"github.com/vivek6201/biolynq/internal/shared"
 )
 
-const oauthStateCookie = "biolynq_oauth_state"
+const (
+	oauthStateCookie = "biolynq_oauth_state"
+	oauthNextCookie  = "biolynq_oauth_next"
+)
 
 // OAuthHandler handles external OAuth2 sign-in flows (Google, GitHub, etc.).
 type OAuthHandler struct {
@@ -65,6 +68,20 @@ func (h *OAuthHandler) Begin(c *fiber.Ctx) error {
 		SameSite: "Lax",
 	})
 
+	if nextPath := sanitizeOAuthNext(c.Query("next")); nextPath != "" {
+		c.Cookie(&fiber.Cookie{
+			Name:     oauthNextCookie,
+			Value:    nextPath,
+			Path:     "/",
+			Expires:  time.Now().UTC().Add(10 * time.Minute),
+			HTTPOnly: true,
+			Secure:   strings.EqualFold(os.Getenv("ENV"), "production"),
+			SameSite: "Lax",
+		})
+	} else {
+		clearOAuthCookie(c, oauthNextCookie)
+	}
+
 	return c.Redirect(provider.AuthURL(state), fiber.StatusFound)
 }
 
@@ -79,16 +96,9 @@ func (h *OAuthHandler) Callback(c *fiber.Ctx) error {
 
 	expectedState := c.Cookies(oauthStateCookie)
 	receivedState := c.Query("state")
-	c.Cookie(&fiber.Cookie{
-		Name:     oauthStateCookie,
-		Value:    "",
-		Path:     "/",
-		Expires:  time.Unix(0, 0),
-		MaxAge:   -1,
-		HTTPOnly: true,
-		Secure:   strings.EqualFold(os.Getenv("ENV"), "production"),
-		SameSite: "Lax",
-	})
+	nextPath := sanitizeOAuthNext(c.Cookies(oauthNextCookie))
+	clearOAuthCookie(c, oauthStateCookie)
+	clearOAuthCookie(c, oauthNextCookie)
 
 	if expectedState == "" || receivedState == "" || subtle.ConstantTimeCompare([]byte(expectedState), []byte(receivedState)) != 1 {
 		return c.Redirect(h.loginErrorURL("invalid_state"), fiber.StatusFound)
@@ -120,9 +130,39 @@ func (h *OAuthHandler) Callback(c *fiber.Ctx) error {
 	}
 
 	SetSessionCookie(c, middleware.UserSessionCookie, res.RawToken, res.ExpiresAt)
-	return c.Redirect(h.appURL+"/dashboard", fiber.StatusFound)
+	if nextPath == "" {
+		nextPath = "/dashboard"
+	}
+	return c.Redirect(h.appURL+nextPath, fiber.StatusFound)
 }
 
 func (h *OAuthHandler) loginErrorURL(code string) string {
 	return h.appURL + "/login?error=" + url.QueryEscape(code)
+}
+
+func clearOAuthCookie(c *fiber.Ctx, name string) {
+	c.Cookie(&fiber.Cookie{
+		Name:     name,
+		Value:    "",
+		Path:     "/",
+		Expires:  time.Unix(0, 0),
+		MaxAge:   -1,
+		HTTPOnly: true,
+		Secure:   strings.EqualFold(os.Getenv("ENV"), "production"),
+		SameSite: "Lax",
+	})
+}
+
+func sanitizeOAuthNext(raw string) string {
+	trimmed := strings.TrimSpace(raw)
+	if trimmed == "" || len(trimmed) > 512 {
+		return ""
+	}
+	if !strings.HasPrefix(trimmed, "/") || strings.HasPrefix(trimmed, "//") || strings.Contains(trimmed, "\\") {
+		return ""
+	}
+	if strings.ContainsAny(trimmed, "\r\n") {
+		return ""
+	}
+	return trimmed
 }

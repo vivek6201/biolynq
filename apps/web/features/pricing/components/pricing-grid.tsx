@@ -320,8 +320,10 @@ export function PricingGrid({
               ) : (
                 <Link
                   href={
-                    currentUser && inr > 0
-                      ? `/checkout?plan=${encodeURIComponent(plan.id)}&duration=${duration}`
+                    inr > 0
+                      ? currentUser
+                        ? `/checkout?plan=${encodeURIComponent(plan.id)}&duration=${duration}`
+                        : `/register?next=${encodeURIComponent(`/checkout?plan=${encodeURIComponent(plan.id)}&duration=${duration}`)}`
                       : plan.ctaHref
                   }
                   className={cn(
