@@ -194,6 +194,64 @@ func (m *memPaymentRepo) MarkFailedByID(_ context.Context, id uuid.UUID, failure
 	return nil
 }
 
+func (m *memPaymentRepo) FindByID(_ context.Context, id uuid.UUID) (*paymentrepo.AdminPaymentRow, error) {
+	p, ok := m.byID[id]
+	if !ok {
+		return nil, dberr.ErrNotFound
+	}
+	email := ""
+	if u, ok := m.users[p.UserID]; ok {
+		email = u.Email
+	}
+	return &paymentrepo.AdminPaymentRow{Payment: *p, UserEmail: email}, nil
+}
+
+func (m *memPaymentRepo) ListAdmin(_ context.Context, _ paymentrepo.AdminPaymentFilter) ([]paymentrepo.AdminPaymentRow, int64, error) {
+	var out []paymentrepo.AdminPaymentRow
+	for _, p := range m.byID {
+		email := ""
+		if u, ok := m.users[p.UserID]; ok {
+			email = u.Email
+		}
+		out = append(out, paymentrepo.AdminPaymentRow{Payment: *p, UserEmail: email})
+	}
+	return out, int64(len(out)), nil
+}
+
+func (m *memPaymentRepo) GetStats(_ context.Context) (paymentrepo.AdminPaymentStats, error) {
+	var s paymentrepo.AdminPaymentStats
+	for _, p := range m.byID {
+		switch p.Status {
+		case models.PaymentStatusPaid:
+			s.PaidCount++
+			s.TotalRevenuePaise += int64(p.AmountPaise)
+		case models.PaymentStatusPending:
+			s.PendingCount++
+		case models.PaymentStatusFailed:
+			s.FailedCount++
+		case models.PaymentStatusRefunded:
+			s.RefundedCount++
+		}
+	}
+	return s, nil
+}
+
+func (m *memPaymentRepo) MarkRefundedByID(_ context.Context, id uuid.UUID, reason string, revertToFree bool) (*models.Payment, []string, error) {
+	p, ok := m.byID[id]
+	if !ok {
+		return nil, nil, dberr.ErrNotFound
+	}
+	p.Status = models.PaymentStatusRefunded
+	p.FailureReason = reason
+	if revertToFree {
+		if u, ok := m.users[p.UserID]; ok {
+			u.Plan = models.UserPlanFree
+			u.PlanExpiresAt = nil
+		}
+	}
+	return p, nil, nil
+}
+
 func TestBillingCheckoutWebhookIdempotencyAndReconcile(t *testing.T) {
 	ctx := context.Background()
 	userID := uuid.New()

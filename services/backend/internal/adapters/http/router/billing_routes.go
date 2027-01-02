@@ -8,8 +8,9 @@ import (
 	authsvc "github.com/vivek6201/biolynq/internal/services/auth"
 )
 
-// RegisterBillingRoutes mounts creator checkout/history endpoints and public webhook receivers.
-func RegisterBillingRoutes(v1 fiber.Router, h *handler.BillingHandler, authSvc *authsvc.AuthService, checkoutLimiter fiber.Handler) {
+// RegisterBillingRoutes mounts creator checkout/history endpoints, admin payment moderation routes,
+// and public webhook receivers.
+func RegisterBillingRoutes(v1 fiber.Router, h *handler.BillingHandler, authSvc *authsvc.AuthService, adminSvc *authsvc.AdminAuthService, checkoutLimiter fiber.Handler) {
 	if h == nil {
 		return
 	}
@@ -23,4 +24,13 @@ func RegisterBillingRoutes(v1 fiber.Router, h *handler.BillingHandler, authSvc *
 	billing.Get("/orders/:id", h.GetOrder)
 	billing.Get("/payments", h.ListPayments)
 	billing.Get("/payments/:id/invoice", h.GetInvoice)
+
+	// Isolated admin payment verification & moderation endpoints.
+	if adminSvc != nil {
+		adminPay := v1.Group("/admin/payments", middleware.RequireAdmin(adminSvc))
+		adminPay.Get("/", h.AdminListPayments)
+		adminPay.Post("/:id/reconcile", h.AdminReconcilePayment)
+		adminPay.Post("/:id/mark-refunded", h.AdminMarkRefunded)
+		adminPay.Get("/:id/invoice", h.AdminGetInvoice)
+	}
 }

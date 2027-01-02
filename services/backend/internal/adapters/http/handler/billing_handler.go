@@ -11,6 +11,7 @@ import (
 
 	"github.com/vivek6201/biolynq/internal/adapters/http/middleware"
 	paymentadapter "github.com/vivek6201/biolynq/internal/adapters/payment"
+	"github.com/vivek6201/biolynq/internal/adapters/stream"
 	paymentrepo "github.com/vivek6201/biolynq/internal/repository/payment"
 	billingsvc "github.com/vivek6201/biolynq/internal/services/billing"
 	"github.com/vivek6201/biolynq/internal/shared"
@@ -20,7 +21,8 @@ import (
 // BillingHandler exposes creator checkout, order status polling, payment history,
 // and signature-verified provider webhook endpoints.
 type BillingHandler struct {
-	svc *billingsvc.Service
+	svc      *billingsvc.Service
+	auditPub stream.AuditPublisher
 }
 
 // NewBillingHandler constructs a BillingHandler.
